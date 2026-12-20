@@ -18,7 +18,7 @@ export function homeScreen(node) {
     return `<div class="card store-card float" data-store="${st.id}" style="animation-delay:-${i * .4}s" tabindex="0" role="button" aria-label="Open ${esc(st.name)}">
       <div class="thumb">${floorMap(170, 118, st, { sm: 1 })}</div>
       <div style="display:flex;align-items:center"><div class="nm" data-field="name" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" data-edit title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
-      <div class="rg mut"><span data-field="region">${esc(st.region)}</span> · ${st.aisles.length} aisles</div>
+      <div class="rg mut" title="${esc(st.region)}"><span data-field="region">${esc(st.region)}</span></div><div class="rg mut">${st.aisles.length} aisles</div>
       <div class="foot"><span class="dots" title="${f}% planned">${[0, 1, 2].map(k => `<i class="${k < dots ? 'on' : ''}"></i>`).join('')}</span><span class="tag">${icon('store')} Open ${icon('arrow-right')}</span></div>
     </div>`;
   }).join('')}</div>
@@ -28,7 +28,7 @@ export function homeScreen(node) {
       <div style="opacity:.7;font-size:16px;max-width:460px">One endcap, designed once and sent to all ${S.stores.length} stores. Items come in from your ad sheet.</div>
       <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><span class="pill" style="color:var(--ink)">${icon('shopping-cart')} Open endcap ${icon('arrow-right')}</span><span class="pill" style="background:var(--acc-deep);color:#f3efe6;box-shadow:none">${lastSend ? `Last sent to ${lastSend.stores.length} stores · ${new Date(lastSend.at).toLocaleDateString()}` : 'Not sent yet'}</span></div></div>
   </div>
-  <div class="home-note mut">Store names and regions are samples. Click the pencil to rename a store.</div>`;
+  <div class="home-note mut">Aisle counts and floor layouts are samples until the real store plans arrive. Click the pencil to rename a store.</div>`;
   bindNav(node, nav);
   const so = $('[data-signout]', node);
   so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });
