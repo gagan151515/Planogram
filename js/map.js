@@ -14,7 +14,7 @@ export function mapScreen(node, route) {
   <div class="card map-card">${floorMap(1000, 760, st, { fills })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
-    <div class="mut">${esc(st.region)}</div><div class="mut">${st.aisles.length} aisles · 1 cooler wall</div>${st.phone ? `<a class="phone mut" href="tel:${esc(st.phone.replace(/[^0-9+]/g, ''))}">${icon('phone')} ${esc(st.phone)}</a>` : ''}
+    <div class="mut">${esc(st.region)}</div><div class="mut">${st.aisles.length} aisles · 1 cooler wall</div>
     <div class="mut" style="margin:20px 0 4px;font-size:13px">Aisles</div>
     <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
       <button class="arow" data-go="cooler"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>
