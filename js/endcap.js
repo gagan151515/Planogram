@@ -43,7 +43,7 @@ export function endcapScreen(node) {
     const w = itemW(it) * it.f / ec.w * 100;
     const shelfH = 213 / ec.shelves.length - 4;
     const h = Math.max(28, Math.min(100, itemH(it) / shelfH * 100));
-    const one = p && p.src ? `<img src="${p.src}" alt="" style="width:${100 / it.f}%;height:${h}%">` : `<span class="ph" style="width:${100 / it.f - 3}%;margin:0 1.5%;height:${h}%;background:#cfc9bb;display:grid;place-items:center;font-size:9px;color:#555;overflow:hidden">${esc((it.name || '').slice(0, 14))}</span>`;
+    const one = p && p.src ? `<img src="${p.src}" alt="" style="width:${100 / it.f}%;height:${h}%">` : `<span class="ph" style="width:${100 / it.f - 3}%;margin:0 1.5%;height:${h}%;background:#cbbfae;display:grid;place-items:center;font-size:9px;color:#5a4a44;overflow:hidden">${esc((it.name || '').slice(0, 14))}</span>`;
     return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)} · ${it.f} facing${it.f > 1 ? 's' : ''}" style="width:${w}%">${one.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i></div>`;
   }
 
@@ -69,7 +69,7 @@ export function endcapScreen(node) {
     const list = $('.items-list', node);
     list.innerHTML = ec.items.length ? ec.items.map(it => {
       const p = P[it.id], on = ob.has(it.key);
-      return `<button class="irow${it.key === sel ? ' hl' : ''}${on ? '' : ' off'}" data-key="${esc(it.key)}" title="${on ? 'Select on endcap' : 'Not on the endcap. Click to put it back.'}">${p && p.src ? `<img src="${p.src}" alt="">` : `<span class="ph" style="background:#cfc9bb;border-radius:4px"></span>`}<span class="n">${esc(it.name)}${p ? '' : ' <span class="mut">(no photo)</span>'}</span><span class="tag" style="font-size:11px">${esc(it.adType)}</span><b>${on ? '×' + it.f : '＋'}</b></button>`;
+      return `<button class="irow${it.key === sel ? ' hl' : ''}${on ? '' : ' off'}" data-key="${esc(it.key)}" title="${on ? 'Select on endcap' : 'Not on the endcap. Click to put it back.'}">${p && p.src ? `<img src="${p.src}" alt="">` : `<span class="ph" style="background:#cbbfae;border-radius:4px"></span>`}<span class="n">${esc(it.name)}${p ? '' : ' <span class="mut">(no photo)</span>'}</span><span class="tag" style="font-size:11px">${esc(it.adType)}</span><b>${on ? '×' + it.f : '＋'}</b></button>`;
     }).join('') : `<div class="mut" style="padding:20px 8px">No items yet. Use Import from Google Sheet.</div>`;
     $$('.irow', list).forEach(r => r.addEventListener('click', () => {
       const k = r.dataset.key;
@@ -135,7 +135,7 @@ export function endcapScreen(node) {
         onClick() { sel = sel === key ? null : key; draw(); },
         onStart() {
           const it = byKey()[key];
-          g = makeGhost(P[it.id] && P[it.id].src, '#cfc9bb', `×${it.f}`);
+          g = makeGhost(P[it.id] && P[it.id].src, '#cbbfae', `×${it.f}`);
           n.style.opacity = '.3';
           sel = key;
         },

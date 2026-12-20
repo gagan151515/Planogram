@@ -65,8 +65,8 @@ export function mapScreen(node, route) {
     $$('.arow[data-aisle]', node).forEach(r => r.classList.toggle('hl', +r.dataset.aisle === n));
     $$('[data-aisle] .aisle-body', card).forEach(b => {
       const on = +b.parentNode.dataset.aisle === n;
-      b.setAttribute('fill', on ? '#dbe4ff' : '#fff');
-      b.setAttribute('stroke', on ? '#2f5bff' : '#bdb9ae');
+      b.setAttribute('fill', on ? '#f1dcd6' : '#fff');
+      b.setAttribute('stroke', on ? '#8a2a2a' : '#c4b9a9');
     });
   }
   // rename from the side panel

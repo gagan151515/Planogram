@@ -68,7 +68,7 @@ export async function boot(onProgress) {
   const colors = {};
   planner.forEach(a => a.secs.forEach(s => s.shelves.forEach(sh => sh.blocks.forEach(b => colors[b.id] = b.color))));
   for (const [id, [name, brand, w, h]] of Object.entries(names)) {
-    P[id] = { id, name, brand, w: +w || 10, h: +h || 20, cat: catOf(id, name), src: photos[id] || null, color: colors[id] || '#d8d5cd' };
+    P[id] = { id, name, brand, w: +w || 10, h: +h || 20, cat: catOf(id, name), src: photos[id] || null, color: colors[id] || '#d9d2c5' };
     PIDS.push(id);
   }
   PIDS.sort((a, b) => +a.slice(1) - +b.slice(1));
@@ -162,7 +162,7 @@ export function secsFill(secs) {
 }
 export const aisleFill = a => secsFill([...a.sides.A, ...a.sides.B]);
 export const fillColor = f => f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--grey)';
-export const fillHex = f => f >= 85 ? '#1f9d6b' : f >= 40 ? '#e0a020' : '#d8d5cd';
+export const fillHex = f => f >= 85 ? '#5b7f4c' : f >= 40 ? '#d39b3a' : '#d9d2c5';
 export function storeFill(st) { return secsFill(st.aisles.flatMap(a => [...a.sides.A, ...a.sides.B]).concat(st.cooler.doors)); }
 
 export function persist() { S.savedAt = new Date().toISOString(); return saveState(S); }
