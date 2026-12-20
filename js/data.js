@@ -4,14 +4,14 @@ import { loadState, saveState } from './storage.js';
 export { remote } from './storage.js';
 
 export const STORE_SEED = [
-  // Real Langley Farm Market stores: [name, street address, aisle count, phone].
+  // Real Langley Farm Market stores: [name, street address, aisle count].
   // GUESS: aisle counts are still the mockup samples until real floor plans arrive.
-  ['LFM Coquitlam', '2168 Austin Ave', 8, '604-937-2168'],
-  ['LFM Burnaby', '7815 Kingsway', 10, '604-521-2883'],
-  ['LFM Pitt Meadows', '12438 Harris Rd', 8, '604-460-7122'],
-  ['LFM Maple Ridge (207 St)', '11935 207 St', 6, '604-465-5330'],
-  ['LFM Maple Ridge (Lougheed)', '22621 Lougheed Hwy #1', 9, '604-466-0281'],
-  ['LFM Richmond', 'Unit 640, 5300 No. 3 Rd', 7, '604-232-1188'],
+  ['LFM Coquitlam', '2168 Austin Ave', 8],
+  ['LFM Burnaby', '7815 Kingsway', 10],
+  ['LFM Pitt Meadows', '12438 Harris Rd', 8],
+  ['LFM Maple Ridge (207 St)', '11935 207 St', 6],
+  ['LFM Maple Ridge (Lougheed)', '22621 Lougheed Hwy #1', 9],
+  ['LFM Richmond', 'Unit 640, 5300 No. 3 Rd', 7],
 ];
 
 // GUESS: measurements until real ones arrive. Taken from the old planner export.
@@ -106,8 +106,8 @@ const fromPlanner = s => ({ w: s.w, shelves: s.shelves.map(sh => ({ h: sh.h, blo
 
 function seed(planner) {
   const aisle1 = planner.find(a => a.num === 'Aisle 1');
-  const stores = STORE_SEED.map(([name, region, n, phone], si) => ({
-    id: 's' + (si + 1), name, region, phone,
+  const stores = STORE_SEED.map(([name, region, n], si) => ({
+    id: 's' + (si + 1), name, region,
     aisles: Array.from({ length: n }, (_, i) => {
       const sides = {};
       for (const side of ['A', 'B']) {
@@ -138,7 +138,7 @@ function seed(planner) {
     sends: [],
   };
   spreadItems(endcap, endcap.items.map(it => it.key));
-  return { v: 2, stores, endcap, savedAt: null };
+  return { v: 3, stores, endcap, savedAt: null };
 }
 
 function migrate(s) {
@@ -152,9 +152,14 @@ function migrate(s) {
       if (!real) return;
       if (/^Store \d+$/.test(st.name)) st.name = real[0];
       if (SAMPLE_REGIONS.includes(st.region)) st.region = real[1];
-      if (!st.phone) st.phone = real[3];
     });
     s.v = 2;
+    changed = true;
+  }
+  // v3: phone numbers are not shown in the app, so drop any that were saved.
+  if (s.v < 3) {
+    s.stores.forEach(st => { delete st.phone; });
+    s.v = 3;
     changed = true;
   }
   return changed;
