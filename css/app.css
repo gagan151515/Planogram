@@ -239,7 +239,8 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 .edit-btn .ic{width:14px;height:14px}
 .toolbar .ic{margin-right:2px}
 .pill .ic-arrow-right,.tag .ic-arrow-right{transition:transform .2s var(--ease)}
-:is(button,.store-card,.ec-card,.pill):hover > .ic-arrow-right,:is(.store-card,.ec-card):hover .ic-arrow-right{transform:translateX(3px)}
+/* motion only when the pointer is on the control that holds the icon, never on the card around it */
+:is(button,.pill,.tag,.chip,a):hover > .ic-arrow-right{transform:translateX(3px)}
 @keyframes ic-turn{to{transform:rotate(360deg)}}
 @keyframes ic-rock{0%,100%{transform:rotate(0)}35%{transform:rotate(-22deg)}70%{transform:rotate(8deg)}}
 @keyframes ic-drop{0%{transform:translateY(-3px);opacity:.4}60%{transform:translateY(.8px);opacity:1}100%{transform:none}}
@@ -247,11 +248,10 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 @keyframes ic-shoot{0%{transform:none}45%{transform:translate(4px,-4px);opacity:0}46%{transform:translate(-4px,4px);opacity:0}100%{transform:none;opacity:1}}
 @keyframes ic-wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}50%{transform:rotate(9deg)}75%{transform:rotate(-4deg)}}
 @keyframes ic-nudge{0%,100%{transform:none}50%{transform:translateX(2px)}}
-:is(button,.pill,.chip,.store-card,.ec-card,a):hover .ic-refresh-cw,:is(button):hover .ic-snowflake{transform-origin:12px 12px;animation:ic-turn .7s var(--ease)}
-:is(button,a):hover .ic-undo-2{transform-origin:12px 12px;animation:ic-rock .5s var(--ease)}
-:is(button):hover .ic-save,:is(button):hover .ic-download{animation:ic-drop .4s var(--ease)}
-:is(button,.pill,.chip,a,.store-card):hover :is(.ic-store,.ic-package,.ic-shopping-bag,.ic-cup-soda,.ic-cookie,.ic-popcorn,.ic-croissant,.ic-soup,.ic-wheat,.ic-droplet,.ic-flame,.ic-door-open,.ic-sheet,.ic-signpost,.ic-rows-3){animation:ic-hop .45s var(--ease)}
-:is(button):hover :is(.ic-rocket,.ic-send){animation:ic-shoot .6s var(--ease)}
-:is(button):hover :is(.ic-pencil,.ic-trash-2,.ic-tag,.ic-hand){transform-origin:12px 12px;animation:ic-wobble .5s var(--ease)}
-:is(button):hover :is(.ic-map,.ic-move-horizontal,.ic-mouse-pointer-2,.ic-panel-left,.ic-panel-right,.ic-link,.ic-clipboard-paste,.ic-flask-conical){animation:ic-nudge .4s var(--ease)}
-.ec-card:hover .ic-shopping-cart{animation:ic-nudge .4s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > :is(.ic-refresh-cw,.ic-snowflake){transform-origin:12px 12px;animation:ic-turn .7s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > .ic-undo-2{transform-origin:12px 12px;animation:ic-rock .5s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > :is(.ic-save,.ic-download){animation:ic-drop .4s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > :is(.ic-store,.ic-package,.ic-shopping-bag,.ic-cup-soda,.ic-cookie,.ic-popcorn,.ic-croissant,.ic-soup,.ic-wheat,.ic-droplet,.ic-flame,.ic-door-open,.ic-sheet,.ic-signpost,.ic-rows-3,.ic-shopping-cart){animation:ic-hop .45s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > :is(.ic-rocket,.ic-send){animation:ic-shoot .6s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > :is(.ic-pencil,.ic-trash-2,.ic-tag,.ic-hand){transform-origin:12px 12px;animation:ic-wobble .5s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > :is(.ic-map,.ic-move-horizontal,.ic-mouse-pointer-2,.ic-panel-left,.ic-panel-right,.ic-link,.ic-clipboard-paste,.ic-flask-conical){animation:ic-nudge .4s var(--ease)}
