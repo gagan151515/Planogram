@@ -1,0 +1,348 @@
+import { icon } from './icons.js';
+// The one endcap, designed here and sent to every store.
+import { state, persist, P, PIDS, spreadItems, itemW, itemH } from './data.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, reduced } from './util.js';
+import { topbar, bindNav } from './ui.js';
+import { parseCSV, sheetCsvUrl, guessCol, matchProduct, sampleRows } from './sheet.js';
+import { nav } from './app.js';
+
+export function endcapScreen(node) {
+  const S = state();
+  let ec = S.endcap;
+  let sel = null;          // selected item key
+  let dropKey = null;
+  const byKey = () => Object.fromEntries(ec.items.map(i => [i.key, i]));
+  const onBoard = () => new Set(ec.shelves.flat());
+  const hist = history(() => S.endcap, v => { S.endcap = v; ec = v; draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
+  const commit = () => { persist(); };
+
+  node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
+    `<button class="pill" data-import>${icon('sheet')} Import from Google Sheet</button><button class="pill dk" data-send>${icon('rocket')} Send to ${S.stores.length} stores</button>`) + `
+  <div class="card help-card"><b style="font-size:18px">Adjusting items</b>
+    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf or down to another shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
+    <div class="sel-box" style="margin-top:20px"></div>
+  </div>
+  <div class="card ec-main">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px"><b class="ec-title" style="font-size:20px;outline:none" spellcheck="false">${esc(ec.title)}</b><span class="tag ec-meta"></span></div>
+    <div class="ec-sign" spellcheck="false">${esc(ec.sign)}</div>
+    <div class="ec-body"></div>
+  </div>
+  <div class="card items-card">
+    <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Items</b><button class="pill flat sm" data-sync>${icon('refresh-cw')} Sync sheet</button></div>
+    <div class="mut src" style="font-size:13px;margin:4px 0 8px"></div>
+    <div class="items-list"></div>
+  </div>
+  <div class="toolbar"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-import>${icon('sheet')} Import from sheet</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-signbtn>${icon('signpost')} Header sign</button><button data-undo disabled>${icon('undo-2')} Undo</button></div>`;
+  bindNav(node, nav);
+
+  const body = $('.ec-body', node);
+
+  function itemHTML(it, ri) {
+    const p = P[it.id];
+    const w = itemW(it) * it.f / ec.w * 100;
+    const shelfH = 213 / ec.shelves.length - 4;
+    const h = Math.max(28, Math.min(100, itemH(it) / shelfH * 100));
+    const one = p && p.src ? `<img src="${p.src}" alt="" style="width:${100 / it.f}%;height:${h}%">` : `<span class="ph" style="width:${100 / it.f - 3}%;margin:0 1.5%;height:${h}%;background:#cfc9bb;display:grid;place-items:center;font-size:9px;color:#555;overflow:hidden">${esc((it.name || '').slice(0, 14))}</span>`;
+    return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)} · ${it.f} facing${it.f > 1 ? 's' : ''}" style="width:${w}%">${one.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i></div>`;
+  }
+
+  function draw(stagger) {
+    const K = byKey();
+    body.innerHTML = ec.shelves.map((row, ri) => {
+      const used = row.reduce((t, k) => t + (K[k] ? itemW(K[k]) * K[k].f : 0), 0);
+      const over = used > ec.w + .01;
+      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-row="${ri}">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k], ri) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
+    }).join('');
+    if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
+    dropKey = null;
+    const n = onBoard().size;
+    $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · ${n} on endcap`;
+    $('.src', node).textContent = ec.source.label + (ec.source.column ? ` · rows where “${ec.source.column}” contains Endcap` : '');
+    drawList();
+    drawSel();
+    bindItems();
+  }
+
+  function drawList() {
+    const ob = onBoard();
+    const list = $('.items-list', node);
+    list.innerHTML = ec.items.length ? ec.items.map(it => {
+      const p = P[it.id], on = ob.has(it.key);
+      return `<button class="irow${it.key === sel ? ' hl' : ''}${on ? '' : ' off'}" data-key="${esc(it.key)}" title="${on ? 'Select on endcap' : 'Not on the endcap. Click to put it back.'}">${p && p.src ? `<img src="${p.src}" alt="">` : `<span class="ph" style="background:#cfc9bb;border-radius:4px"></span>`}<span class="n">${esc(it.name)}${p ? '' : ' <span class="mut">(no photo)</span>'}</span><span class="tag" style="font-size:11px">${esc(it.adType)}</span><b>${on ? '×' + it.f : '＋'}</b></button>`;
+    }).join('') : `<div class="mut" style="padding:20px 8px">No items yet. Use Import from Google Sheet.</div>`;
+    $$('.irow', list).forEach(r => r.addEventListener('click', () => {
+      const k = r.dataset.key;
+      if (!onBoard().has(k)) {
+        hist.push();
+        const K = byKey();
+        // put it back on the shelf with the most free space
+        let best = 0, bestFree = -1e9;
+        ec.shelves.forEach((row, ri) => { const free = ec.w - row.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0); if (free > bestFree) { bestFree = free; best = ri; } });
+        ec.shelves[best].push(k);
+        dropKey = k;
+        commit();
+      }
+      sel = k; draw();
+    }));
+  }
+
+  function drawSel() {
+    const box = $('.sel-box', node);
+    const it = sel && byKey()[sel];
+    if (!it || !onBoard().has(sel)) { box.innerHTML = `<div class="mut" style="font-size:13px">Click an item on the endcap to select it.</div>`; return; }
+    box.innerHTML = `<div style="border-top:1px solid var(--soft);padding-top:14px"><div class="mut" style="font-size:13px">Selected</div><div style="font-weight:600;margin:2px 0 10px">${esc(it.name)}</div>
+      <div class="row" style="display:flex;gap:8px;align-items:center"><button class="pill flat sm" data-f="-1" aria-label="One less facing">${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button class="pill flat sm" data-f="1" aria-label="One more facing">${icon('plus')}</button><span style="flex:1"></span><button class="pill flat sm" data-del>${icon('trash-2')} Delete</button></div></div>`;
+    $$('[data-f]', box).forEach(b => b.addEventListener('click', () => setF(it, it.f + +b.dataset.f)));
+    $('[data-del]', box).addEventListener('click', removeSel);
+  }
+
+  function setF(it, f) { if (f < 1 || f === it.f) return; hist.push(); it.f = f; commit(); draw(); }
+  function removeSel() {
+    if (!sel) return;
+    hist.push();
+    ec.shelves = ec.shelves.map(r => r.filter(k => k !== sel));
+    commit(); toast('Taken off the endcap. It is still in the items list.'); sel = null; draw();
+  }
+
+  function bindItems() {
+    $$('.it', body).forEach(n => {
+      const key = n.dataset.key;
+      // side handles: facings
+      $$('.hd', n).forEach(h => {
+        let it, w0, unit, tip;
+        drag(h, {
+          threshold: 1,
+          onStart() {
+            it = byKey()[key]; w0 = n.getBoundingClientRect().width; unit = w0 / it.f;
+            hist.push();
+            tip = el(`<div class="ftip pill ac"></div>`); document.body.appendChild(tip);
+          },
+          onMove(e, dx) {
+            const f = Math.max(1, Math.round((w0 + (h.dataset.h === 'r' ? dx : -dx)) / unit));
+            if (f !== it.f) { it.f = f; const html = itemHTML(it); const nn = el(html); n.style.width = nn.style.width; n.innerHTML = nn.innerHTML; }
+            tip.innerHTML = `${icon('move-horizontal')} ${it.f} facing${it.f > 1 ? 's' : ''}`;
+            const r = n.getBoundingClientRect();
+            tip.style.left = (r.right + 14) + 'px'; tip.style.top = (r.top + r.height / 2 - 18) + 'px';
+          },
+          onEnd() { tip.remove(); commit(); draw(); },
+        });
+      });
+      // item body: select or move
+      let g, target;
+      drag(n, {
+        filter: e => !e.target.classList.contains('hd'),
+        onClick() { sel = sel === key ? null : key; draw(); },
+        onStart() {
+          const it = byKey()[key];
+          g = makeGhost(P[it.id] && P[it.id].src, '#cfc9bb', `×${it.f}`);
+          n.style.opacity = '.3';
+          sel = key;
+        },
+        onMove(e) {
+          g.move(e.clientX, e.clientY);
+          $$('.ec-shelf.drop', body).forEach(s => s.classList.remove('drop'));
+          $$('.ins', body).forEach(x => x.remove());
+          const under = document.elementFromPoint(e.clientX, e.clientY);
+          const sh = under && under.closest('.ec-shelf');
+          if (!sh) { target = null; g.tip(''); return; }
+          const ri = +sh.dataset.row;
+          const its = $$('.it', sh).filter(x => x !== n);
+          let idx = its.length, x = null;
+          for (let k = 0; k < its.length; k++) { const r = its[k].getBoundingClientRect(); if (e.clientX < r.left + r.width / 2) { idx = k; x = r.left; break; } }
+          const sr = sh.getBoundingClientRect();
+          if (x == null) x = its.length ? its[its.length - 1].getBoundingClientRect().right + 2 : sr.left + 2;
+          sh.classList.add('drop');
+          sh.appendChild(el(`<i class="ins" style="left:${x - sr.left}px"></i>`));
+          target = { ri, idx };
+          g.tip(`Shelf ${ri + 1}${ec.eye.includes(ri) ? ' · eye level' : ''}`);
+        },
+        onEnd() {
+          g.remove();
+          $$('.ins', body).forEach(x => x.remove());
+          if (!target) { draw(); return; }
+          hist.push();
+          ec.shelves = ec.shelves.map(r => r.filter(k => k !== key));
+          ec.shelves[target.ri].splice(target.idx, 0, key);
+          dropKey = key;
+          commit(); draw();
+        },
+      });
+    });
+  }
+
+  // keyboard
+  const onKey = e => {
+    if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable=true]')) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); removeSel(); }
+    const it = sel && byKey()[sel];
+    if (it && (e.key === '+' || e.key === '=')) setF(it, it.f + 1);
+    if (it && (e.key === '-' || e.key === '_')) setF(it, it.f - 1);
+    if (e.key === 'Escape' && sel) { sel = null; draw(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (hist.undo()) commit(); }
+  };
+  addEventListener('keydown', onKey);
+
+  // header sign + title editing
+  const editable = (n, field) => {
+    n.contentEditable = 'true'; n.focus(); document.getSelection().selectAllChildren(n);
+    n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } if (e.key === 'Escape') { n.textContent = ec[field]; n.blur(); } };
+    n.onblur = () => { n.contentEditable = 'false'; const v = n.textContent.trim(); if (v && v !== ec[field]) { hist.push(); ec[field] = v.slice(0, 60); commit(); } n.textContent = ec[field]; };
+  };
+  $('[data-signbtn]', node).addEventListener('click', () => editable($('.ec-sign', node), 'sign'));
+  $('.ec-sign', node).addEventListener('dblclick', e => editable(e.currentTarget, 'sign'));
+  $('.ec-title', node).addEventListener('dblclick', e => editable(e.currentTarget, 'title'));
+  $('[data-undo]', node).addEventListener('click', () => { if (hist.undo()) commit(); });
+  $$('[data-import]', node).forEach(b => b.addEventListener('click', () => importDialog()));
+  $('[data-sync]', node).addEventListener('click', () => ec.source.url ? syncSheet() : importDialog());
+  $('[data-send]', node).addEventListener('click', sendDialog);
+  $('[data-shelves]', node).addEventListener('click', shelvesDialog);
+
+  draw(true);
+
+  // ---------- dialogs ----------
+  function shelvesDialog() {
+    dialog(`<h2>Shelves</h2><div class="mut" style="margin-top:4px">Endcap ${Math.round(ec.w)} cm wide. Eye-level shelves are marked in blue.</div>
+      <div style="display:flex;gap:14px;margin-top:18px;align-items:end"><label style="flex:1"><div class="mut" style="font-size:13px">Number of shelves</div><input class="field" type="number" min="3" max="10" value="${ec.shelves.length}" data-n></label>
+      <label style="flex:2"><div class="mut" style="font-size:13px">Eye-level shelves (from the top, comma separated)</div><input class="field" value="${ec.eye.map(i => i + 1).join(', ')}" data-eye></label></div>
+      <div class="foot"><span class="mut" style="font-size:13px">Items on removed shelves move to the bottom shelf.</span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>Apply</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-ok]', d).addEventListener('click', () => {
+        const n = Math.max(3, Math.min(10, +$('[data-n]', d).value || 7));
+        const eye = $('[data-eye]', d).value.split(/[,\s]+/).map(x => +x - 1).filter(x => x >= 0 && x < n);
+        hist.push();
+        if (n < ec.shelves.length) { const extra = ec.shelves.splice(n).flat(); ec.shelves[n - 1].push(...extra); }
+        while (ec.shelves.length < n) ec.shelves.push([]);
+        ec.eye = eye;
+        commit(); close(); draw();
+      });
+    });
+  }
+
+  function sendDialog() {
+    const pick = new Set(S.stores.map(s => s.id));
+    const d0 = new Date(); d0.setDate(d0.getDate() + ((8 - d0.getDay()) % 7 || 7));
+    const d1 = new Date(d0); d1.setDate(d1.getDate() + 27);
+    const iso = d => d.toISOString().slice(0, 10);
+    dialog(`<h2>Send ${esc(ec.title)}</h2><div class="mut" style="font-size:15px;margin-bottom:12px">Each store gets this layout.</div>
+      <div data-list>${S.stores.map(s => `<button class="srow" data-id="${s.id}"><span class="chk on">✓</span><span style="flex:1;font-size:15px">${esc(s.name)}</span><span class="mut" style="font-size:14px">${esc(s.region)}</span></button>`).join('')}</div>
+      <div style="display:flex;gap:12px;margin:18px 0"><label style="flex:1"><div class="mut" style="font-size:13px">Runs from</div><input class="field" type="date" value="${iso(d0)}" data-from style="margin-top:4px"></label><label style="flex:1"><div class="mut" style="font-size:13px">To</div><input class="field" type="date" value="${iso(d1)}" data-to style="margin-top:4px"></label></div>
+      <div class="foot"><span class="mut" style="font-size:12px;max-width:260px">For now this is saved in this browser only. Stores will see it once shared storage is set up.</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${pick.size} stores</button></span></div>`, (d, close) => {
+      const ok = $('[data-ok]', d);
+      $$('.srow', d).forEach(r => r.addEventListener('click', () => {
+        const id = r.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id);
+        $('.chk', r).classList.toggle('on', pick.has(id)); $('.chk', r).textContent = pick.has(id) ? '✓' : '';
+        ok.innerHTML = `${icon('send')} Send to ${pick.size} store${pick.size === 1 ? '' : 's'}`; ok.disabled = !pick.size;
+      }));
+      $('[data-x]', d).addEventListener('click', close);
+      ok.addEventListener('click', () => {
+        const from = $('[data-from]', d).value, to = $('[data-to]', d).value;
+        if (from && to && to < from) { toast('The end date is before the start date.'); return; }
+        ec.sends.push({ at: new Date().toISOString(), stores: [...pick], from, to, layout: clone({ title: ec.title, sign: ec.sign, shelves: ec.shelves, eye: ec.eye, items: ec.items }) });
+        commit(); close();
+        toast(`Sent to ${pick.size} store${pick.size === 1 ? '' : 's'} ✓`, 'ac');
+      });
+    });
+  }
+
+  async function syncSheet() {
+    try {
+      const rows = await fetchSheet(ec.source.url);
+      const res = buildImport(rows, ec.source.column, ec.source.nameCol, ec.source.brandCol);
+      const have = new Set(ec.items.map(i => i.key));
+      const add = res.items.filter(i => !have.has(i.key));
+      const keep = new Set(res.items.map(i => i.key));
+      hist.push();
+      const gone = ec.items.filter(i => !keep.has(i.key)).map(i => i.key);
+      ec.items = ec.items.filter(i => keep.has(i.key)).concat(add);
+      ec.shelves = ec.shelves.map(r => r.filter(k => keep.has(k)));
+      spreadItems(ec, add.map(i => i.key));
+      commit(); draw(true);
+      toast(`Synced · ${add.length} new, ${gone.length} removed`);
+    } catch (e) { toast('Could not read the sheet: ' + e.message); }
+  }
+
+  function importDialog() {
+    let rows = null, cols = [], adCol = '', nameCol = '', brandCol = '', url = ec.source.url || '', isSample = false;
+    dialog(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2>Import endcap items</h2><div class="mut" style="font-size:15px">Only rows whose ad-type column contains “Endcap” come in, so “Endcap” and “Flyer + Endcap” both match.</div></div></div>
+      <div class="tabs"><button class="chip on" data-t="link">${icon('link')} Google Sheet link</button><button class="chip" data-t="paste">${icon('clipboard-paste')} Paste rows</button><button class="chip" data-t="sample">${icon('flask-conical')} Try sample rows</button></div>
+      <div data-pane="link"><div class="row"><input class="field" data-url placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(url)}"><button class="pill dk" data-load>Load</button></div><div class="mut" style="font-size:12px;margin-top:6px">The sheet must be shared as “Anyone with the link can view”. The tab in the link (gid) is used.</div></div>
+      <div data-pane="paste" style="display:none"><textarea class="field" data-csv placeholder="Copy the rows from the sheet (with the header row) and paste them here"></textarea><button class="pill dk sm" data-parse style="margin-top:8px">Read rows</button></div>
+      <div data-pane="sample" style="display:none" class="mut">Sample rows built from the product library, with a mix of “Flyer”, “Endcap” and “Flyer + Endcap”.</div>
+      <div data-preview style="margin-top:16px"></div>`, (d, close) => {
+      const panes = $$('[data-pane]', d);
+      $$('[data-t]', d).forEach(t => t.addEventListener('click', () => {
+        $$('[data-t]', d).forEach(x => x.classList.toggle('on', x === t));
+        panes.forEach(p => p.style.display = p.dataset.pane === t.dataset.t ? '' : 'none');
+        isSample = t.dataset.t === 'sample';
+        if (isSample) { url = ''; setRows(sampleRows(PIDS, P)); }
+      }));
+      $('[data-load]', d).addEventListener('click', async () => {
+        url = $('[data-url]', d).value.trim();
+        const pv = $('[data-preview]', d);
+        pv.innerHTML = `<div class="mut">Loading…</div>`;
+        try { setRows(await fetchSheet(url)); } catch (e) { pv.innerHTML = `<div style="color:var(--red)">Could not read the sheet: ${esc(e.message)}. Check that it is shared as “Anyone with the link”, or copy the rows and use Paste rows.</div>`; }
+      });
+      $('[data-parse]', d).addEventListener('click', () => { url = ''; setRows(parseCSV($('[data-csv]', d).value)); });
+
+      function setRows(r) {
+        rows = r;
+        cols = rows.length ? rows[0] : [];
+        adCol = guessCol(cols, [/ad.?type/i, /\bad\b/i, /promo/i, /type/i]) || cols[0] || '';
+        nameCol = guessCol(cols, [/item|product|description/i, /name/i]) || cols[0] || '';
+        brandCol = guessCol(cols, [/brand|vendor|supplier/i]) || '';
+        preview();
+      }
+      function preview() {
+        const pv = $('[data-preview]', d);
+        if (!rows || rows.length < 2) { pv.innerHTML = `<div class="mut">No rows found. Include the header row.</div>`; return; }
+        const res = buildImport(rows, adCol, nameCol, brandCol);
+        const opt = (sel, allowNone) => (allowNone ? `<option value="">(none)</option>` : '') + cols.map(c => `<option${c === sel ? ' selected' : ''}>${esc(c)}</option>`).join('');
+        pv.innerHTML = `<div class="row" style="flex-wrap:wrap;font-size:14px;margin-bottom:12px"><span class="mut">Only rows where</span><select class="field" style="width:auto" data-col="ad">${opt(adCol)}</select><span class="mut">contains</span><span class="tag" style="background:var(--acc-soft);color:var(--acc);font-size:13px;padding:6px 12px">Endcap</span><span class="mut">· item</span><select class="field" style="width:auto" data-col="name">${opt(nameCol)}</select><span class="mut">brand</span><select class="field" style="width:auto" data-col="brand">${opt(brandCol, true)}</select></div>
+          <table><tr><th></th><th>Item</th><th>Brand</th><th>Ad type</th><th>Photo</th><th>Facings</th></tr>${res.items.slice(0, 40).map(it => `<tr><td style="color:var(--acc)">✓</td><td>${esc(it.name)}</td><td class="mut">${esc(it.brand)}</td><td><span class="tag">${esc(it.adType)}</span></td><td>${it.id && P[it.id] ? `<img src="${P[it.id].src}" style="width:26px;height:30px;object-fit:contain">` : '<span class="mut" style="font-size:12px">no match</span>'}</td><td>1</td></tr>`).join('')}</table>
+          ${res.items.length > 40 ? `<div class="mut" style="font-size:13px;margin-top:6px">+ ${res.items.length - 40} more</div>` : ''}
+          <div class="foot"><span class="mut" style="font-size:14px">${res.items.length} of ${rows.length - 1} rows match · ${res.skipped} skipped${res.unmatched ? ` · ${res.unmatched} without a product photo` : ''}<br><span style="font-size:12px">This replaces the items on the endcap now. You can undo.</span></span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-go ${res.items.length ? '' : 'disabled'}>${icon('download')} Import ${res.items.length} items · 1 facing each</button></span></div>`;
+        $$('[data-col]', pv).forEach(s => s.addEventListener('change', () => { if (s.dataset.col === 'ad') adCol = s.value; if (s.dataset.col === 'name') nameCol = s.value; if (s.dataset.col === 'brand') brandCol = s.value; preview(); }));
+        $('[data-x]', pv).addEventListener('click', close);
+        $('[data-go]', pv).addEventListener('click', () => {
+          hist.push();
+          ec.items = res.items;
+          ec.shelves = ec.shelves.map(() => []);
+          spreadItems(ec, res.items.map(i => i.key));
+          ec.source = { label: url ? 'From your Google Sheet' : isSample ? 'Sample rows (sheet not connected yet)' : 'From pasted rows', url, column: adCol, nameCol, brandCol };
+          sel = null; commit(); close(); draw(true);
+          toast(`Imported ${res.items.length} items`);
+        });
+      }
+    });
+  }
+
+  function buildImport(rows, adCol, nameCol, brandCol) {
+    const head = rows[0], ai = head.indexOf(adCol), ni = head.indexOf(nameCol), bi = brandCol ? head.indexOf(brandCol) : -1;
+    const items = [], seen = new Set();
+    let skipped = 0, unmatched = 0;
+    rows.slice(1).forEach(r => {
+      const ad = (r[ai] || '').trim(), name = (r[ni] || '').trim();
+      if (!name || !/endcap/i.test(ad)) { skipped++; return; }
+      const brand = bi >= 0 ? (r[bi] || '').trim() : '';
+      const id = matchProduct(name, brand, r, P);
+      const key = 'k' + (id || name.toLowerCase().replace(/\W+/g, '-'));
+      if (seen.has(key)) { skipped++; return; }
+      seen.add(key);
+      if (!id) unmatched++;
+      items.push({ key, id: id || null, name: id ? P[id].name : name, brand: brand || (id ? P[id].brand : ''), adType: ad, f: 1, w: 12, h: 20 });
+    });
+    return { items, skipped, unmatched };
+  }
+
+  return { leave() { removeEventListener('keydown', onKey); } };
+}
+
+async function fetchSheet(url) {
+  const csvUrl = sheetCsvUrl(url);
+  if (!csvUrl) throw new Error('that does not look like a Google Sheets link');
+  const r = await fetch(csvUrl);
+  if (!r.ok) throw new Error('the sheet answered ' + r.status);
+  const t = await r.text();
+  if (/^\s*<!DOCTYPE|<html/i.test(t)) throw new Error('the sheet is not shared publicly');
+  return parseCSV(t);
+}
