@@ -100,8 +100,14 @@ async function transition(prev, next, ctx) {
       await wait(T);
     } else { await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 300); }
   } else {
-    animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 200);
-    await animate(next.node, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 320);
+    // lime wipe: slides up over the old screen, then off the top to reveal the new one
+    next.node.style.visibility = 'hidden';
+    const w = document.body.appendChild(el(`<div class="wipe"><b>${next.route.name === 'endcap' ? 'Endcap' : next.route.name === 'home' ? 'Stores' : ''}</b></div>`));
+    await animate(w, [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], 300, { easing: 'cubic-bezier(.7,0,.3,1)' });
+    prev.node.style.visibility = 'hidden';
+    next.node.style.visibility = '';
+    await animate(w, [{ transform: 'translateY(0)' }, { transform: 'translateY(-100%)' }], 320, { easing: 'cubic-bezier(.7,0,.3,1)' });
+    w.remove();
   }
   done();
   next.api.entered && next.api.entered();

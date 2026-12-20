@@ -7,6 +7,8 @@ import { topbar, bindNav } from './ui.js';
 import { parseCSV, sheetCsvUrl, guessCol, matchProduct, sampleRows } from './sheet.js';
 import { nav } from './app.js';
 
+const signHTML = t => `<span class="track">${Array(6).fill(`<span>${esc(t)}</span>`).join('')}</span>`;
+
 export function endcapScreen(node) {
   const S = state();
   let ec = S.endcap;
@@ -20,12 +22,12 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-import>${icon('sheet')} Import from Google Sheet</button><button class="pill dk" data-send>${icon('rocket')} Send to ${S.stores.length} stores</button>`) + `
   <div class="card help-card"><b style="font-size:18px">Adjusting items</b>
-    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf or down to another shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
+    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf or down to another shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row" style="animation-delay:${250 + ['move-horizontal', 'hand', 'trash-2'].indexOf(i) * 90}ms"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
     <div class="sel-box" style="margin-top:20px"></div>
   </div>
   <div class="card ec-main">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px"><b class="ec-title" style="font-size:20px;outline:none" spellcheck="false">${esc(ec.title)}</b><span class="tag ec-meta"></span></div>
-    <div class="ec-sign" spellcheck="false">${esc(ec.sign)}</div>
+    <div class="ec-sign" spellcheck="false">${signHTML(ec.sign)}</div>
     <div class="ec-body"></div>
   </div>
   <div class="card items-card">
@@ -64,6 +66,7 @@ export function endcapScreen(node) {
     bindItems();
   }
 
+  let introList = true;
   function drawList() {
     const ob = onBoard();
     const list = $('.items-list', node);
@@ -71,6 +74,8 @@ export function endcapScreen(node) {
       const p = P[it.id], on = ob.has(it.key);
       return `<button class="irow${it.key === sel ? ' hl' : ''}${on ? '' : ' off'}" data-key="${esc(it.key)}" title="${on ? 'Select on endcap' : 'Not on the endcap. Click to put it back.'}">${p && p.src ? `<img src="${p.src}" alt="">` : `<span class="ph" style="background:#cfc9bb;border-radius:4px"></span>`}<span class="n">${esc(it.name)}${p ? '' : ' <span class="mut">(no photo)</span>'}</span><span class="tag" style="font-size:11px">${esc(it.adType)}</span><b>${on ? '×' + it.f : '＋'}</b></button>`;
     }).join('') : `<div class="mut" style="padding:20px 8px">No items yet. Use Import from Google Sheet.</div>`;
+    $$('.irow', list).forEach((r, i) => { if (introList) r.style.animationDelay = (220 + i * 35) + 'ms'; else r.style.animation = 'none'; });
+    introList = false;
     $$('.irow', list).forEach(r => r.addEventListener('click', () => {
       const k = r.dataset.key;
       if (!onBoard().has(k)) {
@@ -185,9 +190,10 @@ export function endcapScreen(node) {
 
   // header sign + title editing
   const editable = (n, field) => {
+    if (field === 'sign') n.textContent = ec.sign;
     n.contentEditable = 'true'; n.focus(); document.getSelection().selectAllChildren(n);
     n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } if (e.key === 'Escape') { n.textContent = ec[field]; n.blur(); } };
-    n.onblur = () => { n.contentEditable = 'false'; const v = n.textContent.trim(); if (v && v !== ec[field]) { hist.push(); ec[field] = v.slice(0, 60); commit(); } n.textContent = ec[field]; };
+    n.onblur = () => { n.contentEditable = 'false'; const v = n.textContent.trim(); if (v && v !== ec[field]) { hist.push(); ec[field] = v.slice(0, 60); commit(); } if (field === 'sign') n.innerHTML = signHTML(ec.sign); else n.textContent = ec[field]; };
   };
   $('[data-signbtn]', node).addEventListener('click', () => editable($('.ec-sign', node), 'sign'));
   $('.ec-sign', node).addEventListener('dblclick', e => editable(e.currentTarget, 'sign'));

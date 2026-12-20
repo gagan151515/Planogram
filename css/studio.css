@@ -1,0 +1,175 @@
+/* "Studio" theme preview: warm paper, near-black ink, one electric lime accent,
+   big uppercase display type and lively motion. Layered on top of app.css. */
+@font-face{font-family:Display;font-weight:700;src:url(../fonts/inter-tight-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Display;font-weight:800;src:url(../fonts/inter-tight-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:Body;font-weight:500;src:url(../fonts/quicksand-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Body;font-weight:600;src:url(../fonts/quicksand-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Body;font-weight:700;src:url(../fonts/quicksand-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Mono;font-weight:500;src:url(../fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2')}
+
+:root{
+  --ink:#10110f;--mut:#6b6d65;--line:#e3e0d4;--soft:#ebe8dc;--paper:#fcfcf8;--bg:#f2f0e8;
+  --lime:#c7ff3e;--lime-dk:#8fbf12;--lime-soft:#f0ffcc;
+  --acc:#10110f;--acc-soft:#f0ffcc;--green:#8fbf12;
+  --ease:cubic-bezier(.22,1,.36,1);            /* fast out, soft landing */
+  --spring:cubic-bezier(.34,1.56,.64,1);       /* small overshoot */
+  --shadow:0 1px 0 rgba(16,17,15,.04),0 18px 40px -18px rgba(16,17,15,.22);
+  --disp:Display,'Helvetica Neue',Arial,sans-serif;
+}
+body{font-family:Body,system-ui,sans-serif;font-weight:500;background:var(--bg);background-image:none}
+/* thin frame lines at the edges, like a layout grid */
+body::before{content:'';position:fixed;inset:0 16px;border-left:1px solid rgba(16,17,15,.07);border-right:1px solid rgba(16,17,15,.07);pointer-events:none;z-index:1}
+.mut{color:var(--mut)}
+.card{border-radius:24px;box-shadow:var(--shadow);border:1px solid rgba(16,17,15,.05)}
+h1,.disp{font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:-.045em;line-height:.92}
+.mono{font-family:Mono,ui-monospace,monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+
+/* floating glass nav: crumb + actions sit inside one pill */
+.top{left:0;right:0;margin-inline:auto;width:min(1240px,calc(100% - 48px));top:14px;padding:8px 8px 8px 8px;border-radius:99px;
+  background:rgba(252,252,248,.72);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 12px 32px -16px rgba(16,17,15,.3),inset 0 0 0 1px rgba(16,17,15,.06);animation:navIn .6s var(--ease) both}
+@keyframes navIn{from{opacity:0;transform:translateY(-16px) scale(.97)}}
+.crumb{background:none;box-shadow:none;padding:0 10px 0 0;font-size:15px;font-weight:600}
+.crumb .logo{width:38px;height:38px;background:var(--lime);color:var(--ink)!important;box-shadow:0 0 0 4px rgba(199,255,62,.25)}
+.crumb .logo .ic{stroke:var(--ink)}
+.crumb em{font-weight:700}
+.pill{box-shadow:none;background:transparent;font-weight:600;padding:10px 18px;transition:transform .35s var(--spring),background .2s,color .2s}
+button.pill:hover{background:rgba(16,17,15,.06);transform:translateY(-1px)}
+.pill.dk,.pill.ac{background:var(--lime);color:var(--ink);box-shadow:0 0 0 6px rgba(199,255,62,.28),0 10px 24px -8px rgba(143,191,18,.7)}
+.pill.dk:hover,.pill.ac:hover{background:#d4ff66}
+.pill.flat{background:var(--soft)}
+.tag{background:var(--soft);font-weight:600}
+
+/* ---------- home ---------- */
+.screen.home{padding:118px 56px 40px}
+.hero{display:grid;grid-template-columns:1fr auto;align-items:end;gap:24px;position:relative}
+.hero .kick{display:flex;gap:14px;align-items:baseline;font-size:19px;font-weight:700;margin-bottom:18px}
+.hero .kick span{color:var(--mut);font-weight:500}
+.hero h1{font-size:clamp(56px,7.4vw,112px)}
+.hero h1 .ln{display:block;overflow:hidden;padding-bottom:.04em}
+.hero h1 .ln:nth-child(2){padding-left:1.2em}
+.hero h1 .w{display:inline-block;transform:translateY(105%);animation:wordUp .8s var(--ease) forwards}
+.hero h1 .dot{color:var(--lime-dk)}
+.hero h1 .spark{display:inline-block;width:.5em;height:.5em;margin-left:.12em;vertical-align:.1em;color:var(--lime-dk);animation:spin 9s linear infinite}
+@keyframes wordUp{to{transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hero .lede{max-width:540px;font-size:20px;line-height:1.45;margin-top:22px;opacity:0;animation:fadeUp .7s .45s var(--ease) forwards}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* rotating badge */
+.badge{position:relative;width:148px;height:148px;margin-right:8px;opacity:0;animation:pop .7s .55s var(--spring) forwards;cursor:pointer}
+.badge svg.ring{position:absolute;inset:0;width:100%;height:100%;animation:spin 14s linear infinite}
+.badge svg.ring text{font-family:Mono;font-size:10.6px;letter-spacing:.2em;fill:var(--ink);text-transform:uppercase}
+.badge .core{position:absolute;inset:38px;border-radius:30%;background:var(--ink);color:var(--lime);display:grid;place-items:center;transition:transform .5s var(--spring),border-radius .5s var(--ease)}
+.badge:hover .core{transform:rotate(45deg) scale(1.08);border-radius:50%}
+.badge .core .ic{width:30px;height:30px;stroke-width:2.4;transition:transform .5s var(--spring)}
+.badge:hover .core .ic{transform:rotate(-45deg)}
+@keyframes pop{from{opacity:0;transform:scale(.6) rotate(-30deg)}to{opacity:1;transform:none}}
+
+/* marquee band */
+.marquee{margin:34px -56px 0;overflow:hidden;border-block:1px solid rgba(16,17,15,.1);background:var(--ink);color:var(--bg);transform:rotate(-1.2deg);padding:14px 0}
+.marquee .track{display:flex;gap:0;width:max-content;animation:marq 28s linear infinite}
+.marquee span{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:30px;letter-spacing:-.02em;padding:0 22px;display:flex;align-items:center;gap:44px;white-space:nowrap}
+.marquee span i{font-style:normal;color:var(--lime)}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+.sec-h{display:flex;justify-content:space-between;align-items:end;margin:56px 0 18px}
+.sec-h .disp{font-size:44px}
+.stores{margin-top:0;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.store-card{padding:12px;border-radius:22px;transition:transform .45s var(--spring),background .25s,box-shadow .3s;opacity:0;animation:cardIn .7s var(--ease) forwards}
+.store-card.float{animation:cardIn .7s var(--ease) forwards}
+@keyframes cardIn{from{opacity:0;transform:translateY(40px) rotate(2deg)}to{opacity:1;transform:none}}
+.store-card:hover{background:var(--lime);transform:translateY(-6px) rotate(-1deg);box-shadow:0 26px 50px -20px rgba(143,191,18,.8)}
+.store-card .thumb{border-radius:14px;background:var(--bg)}
+.store-card .nm{font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:-.03em;font-size:24px}
+.store-card .foot .tag{background:var(--ink);color:var(--bg)}
+.store-card:hover .tag .ic-arrow-right{transform:translateX(3px) rotate(-45deg)}
+.store-card .tag .ic-arrow-right{transition:transform .35s var(--spring)}
+.dots i.on{background:var(--ink)}
+
+.ec-card{margin-top:14px;height:340px;border-radius:28px;background:var(--ink);overflow:hidden;opacity:0;animation:cardIn .8s .5s var(--ease) forwards;transition:transform .5s var(--spring)}
+.ec-card.float{animation:cardIn .8s .5s var(--ease) forwards}
+.ec-card:hover{transform:scale(1.008)}
+.ec-card .prev{border-radius:18px;transform:rotate(-3deg);transition:transform .6s var(--spring);box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.ec-card:hover .prev{transform:rotate(0) translateY(-6px) scale(1.03)}
+.ec-card .ttl{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:64px;letter-spacing:-.045em;line-height:.9;margin:8px 0 14px}
+.ec-card .ttl em{font-style:normal;color:var(--lime)}
+.ec-card .pill{background:var(--lime)!important;color:var(--ink)!important}
+.ec-card .pill + .pill{background:rgba(242,240,232,.1)!important;color:var(--bg)!important;box-shadow:none}
+.ec-card .glyph{position:absolute;right:-30px;bottom:-60px;font-family:var(--disp);font-weight:800;font-size:300px;line-height:1;color:rgba(199,255,62,.08);pointer-events:none;letter-spacing:-.06em}
+
+/* ---------- store map ---------- */
+.map-card{top:96px;left:24px;right:400px;border-radius:28px}
+.map-card [data-aisle] .aisle-body{transform-box:fill-box;transform-origin:50% 100%;animation:aisleUp .7s var(--ease) both}
+@keyframes aisleUp{from{transform:scaleY(0);opacity:0}}
+.map-card .hit:hover{fill:var(--lime)}
+.map-card .zone:hover rect{stroke:var(--ink);stroke-width:2.5}
+.side-panel{top:96px;width:352px;background:var(--ink);color:var(--bg);border-radius:28px}
+.side-panel .mut{color:#9b9d95}
+.side-panel .ttl{font-family:var(--disp);font-weight:800;font-size:48px;text-transform:uppercase;letter-spacing:-.045em;line-height:.95}
+.side-panel .edit-btn .ic{stroke:var(--bg)}
+.arow{padding:10px;transition:background .2s,transform .35s var(--spring)}
+.arow:hover,.arow.hl{background:rgba(199,255,62,.12);transform:translateX(4px)}
+.arow .num{background:rgba(242,240,232,.08);color:var(--bg);font-family:Mono;border-radius:10px}
+.arow.hl .num{background:var(--lime);color:var(--ink)}
+.arow .num.cool{background:rgba(242,240,232,.08);color:var(--bg)}
+.arow .lbl{font-weight:600}
+.bar{background:rgba(242,240,232,.1)}
+.bar i{background:var(--lime)!important;transform-origin:0 50%;animation:barIn 1s var(--ease) both}
+@keyframes barIn{from{transform:scaleX(0)}}
+.arow{animation:rowIn .5s var(--ease) both}
+@keyframes rowIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.tip{border-radius:20px;background:var(--ink);color:var(--bg)}
+.tip .mut{color:#9b9d95}
+.tip .pill.ac{background:var(--lime);color:var(--ink)}
+
+/* ---------- endcap ---------- */
+.help-card,.ec-main,.items-card{top:96px}
+.help-card{background:var(--ink);color:var(--bg);border-radius:28px}
+.help-card .mut{color:#9b9d95}
+.help-card > b{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:28px!important;letter-spacing:-.035em;line-height:.95;display:block}
+.help-row{animation:rowIn .55s var(--ease) both}
+.help-row b{background:var(--lime);color:var(--ink);border-radius:12px;transition:transform .4s var(--spring)}
+.help-row:hover b{transform:rotate(-8deg) scale(1.1)}
+.ec-main{border-radius:28px}
+.ec-title{font-family:var(--disp);font-weight:800!important;text-transform:uppercase;font-size:34px!important;letter-spacing:-.04em}
+.ec-meta{font-family:Mono;font-size:11px;letter-spacing:.05em;text-transform:uppercase;background:var(--lime)!important}
+.ec-sign{background:var(--ink);color:var(--lime);border-radius:14px 14px 0 0;font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:-.01em;font-size:18px;overflow:hidden;white-space:nowrap;padding:10px 0}
+.ec-sign .track{display:inline-flex;animation:marq 16s linear infinite}
+.ec-sign .track span{padding:0 28px}
+.ec-sign .track span::after{content:'✷';margin-left:56px;color:var(--bg)}
+.ec-body{border-color:var(--line);border-radius:0 0 14px 14px;background:var(--paper)}
+.ec-shelf{border-bottom-color:#d6d2c4}
+.ec-shelf.eye{border-bottom-color:var(--lime-dk);background:linear-gradient(transparent 50%,rgba(199,255,62,.18))}
+.ec-shelf .eyelbl{color:var(--ink);font-family:Mono;text-transform:uppercase;letter-spacing:.06em;background:var(--lime);border-radius:4px;padding:0 5px;opacity:1}
+.it{transition:transform .35s var(--spring)}
+.it:hover{transform:translateY(-4px) scale(1.04)}
+.it.sel{outline:2px solid var(--ink);background:rgba(199,255,62,.25)}
+.it .hd{border-color:var(--ink);background:var(--lime)}
+.drop-in{animation:dropSpring .55s var(--spring) both}
+@keyframes dropSpring{from{opacity:0;transform:translateY(-26px) scale(.85)}to{opacity:1;transform:none}}
+.items-card{border-radius:28px}
+.items-card > div:first-child b{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:28px!important;letter-spacing:-.035em}
+.irow{animation:rowIn .45s var(--ease) both;transition:background .2s,transform .35s var(--spring)}
+.irow:hover{background:var(--lime-soft);transform:translateX(4px)}
+.irow.hl{background:var(--lime)}
+.irow b{font-family:Mono}
+.toolbar{background:var(--ink);color:var(--bg);border-radius:99px;padding:6px;bottom:18px;box-shadow:0 20px 40px -14px rgba(16,17,15,.6);animation:toolIn .6s .2s var(--spring) both}
+@keyframes toolIn{from{opacity:0;transform:translate(-50%,30px)}}
+.toolbar button{border-radius:99px;font-weight:600}
+.toolbar button:hover{background:rgba(242,240,232,.1)}
+.toolbar button.on{background:var(--lime);color:var(--ink)}
+
+/* page wipe between screens */
+.wipe{position:fixed;inset:0;z-index:300;pointer-events:none;background:var(--lime);transform:translateY(100%);display:grid;place-items:center}
+.wipe b{font-family:var(--disp);font-weight:800;font-size:120px;text-transform:uppercase;letter-spacing:-.05em;color:var(--ink)}
+
+/* magnetic buttons get their offset from motion.js */
+.mag{transition:transform .35s var(--spring)}
+
+.sync-pill{top:auto;bottom:20px}
+.top{transition:width .5s var(--ease)}
+
+.help-card .pill{background:rgba(242,240,232,.12);color:var(--bg)}
+.help-card .pill:hover{background:var(--lime);color:var(--ink)}
+.help-card .pill .ic{stroke:currentColor}

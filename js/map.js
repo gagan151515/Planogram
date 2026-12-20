@@ -16,9 +16,9 @@ export function mapScreen(node, route) {
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
     <div class="mut">${esc(st.region)} · ${st.aisles.length} aisles · 1 cooler wall</div>
     <div class="mut" style="margin:20px 0 4px;font-size:13px">Aisles</div>
-    <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
-      <button class="arow" data-go="cooler"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>
-      <button class="arow" data-go="multideck"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Multideck</span><span class="mut" style="font-size:13px">${st.multideck.sides.A.length} bays · ${secsFill(st.multideck.sides.A)}%</span></button>
+    <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}" style="animation-delay:${200 + i * 45}ms"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
+      <button class="arow" data-go="cooler" style="animation-delay:${200 + st.aisles.length * 45}ms"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>
+      <button class="arow" data-go="multideck" style="animation-delay:${245 + st.aisles.length * 45}ms"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Multideck</span><span class="mut" style="font-size:13px">${st.multideck.sides.A.length} bays · ${secsFill(st.multideck.sides.A)}%</span></button>
     </div>
     <div class="mut" style="font-size:12px;margin-top:18px">Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples until real store plans arrive.</div>
   </div>
@@ -65,8 +65,8 @@ export function mapScreen(node, route) {
     $$('.arow[data-aisle]', node).forEach(r => r.classList.toggle('hl', +r.dataset.aisle === n));
     $$('[data-aisle] .aisle-body', card).forEach(b => {
       const on = +b.parentNode.dataset.aisle === n;
-      b.setAttribute('fill', on ? '#dbe4ff' : '#fff');
-      b.setAttribute('stroke', on ? '#2f5bff' : '#bdb9ae');
+      b.setAttribute('fill', on ? '#c7ff3e' : '#fff');
+      b.setAttribute('stroke', on ? '#10110f' : '#bdb9ae');
     });
   }
   // rename from the side panel

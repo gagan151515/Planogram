@@ -2,7 +2,7 @@
 // GUESS: the layout (cooler wall at the back, multideck on the left, aisles in a row,
 // checkouts and entrance at the front) is the mockup's until real store layouts arrive.
 import { fillHex } from './data.js';
-const ACC = '#2f5bff';
+const ACC = '#10110f';
 
 export function floorMap(W, H, store, o = {}) {
   const n = store.aisles.length;
@@ -26,7 +26,7 @@ export function floorMap(W, H, store, o = {}) {
   for (let i = 0; i < n; i++) {
     const x = ax0 + gw * i + gw * .33, f = fills[i];
     s += `<g data-aisle="${i + 1}">`;
-    s += `<rect class="aisle-body" x="${x}" y="${ay}" width="${aw}" height="${ah}" rx="3" fill="#fff" stroke="#bdb9ae" stroke-width="${o.sm ? .8 : 1.2}"/>`;
+    s += `<rect class="aisle-body" x="${x}" y="${ay}" width="${aw}" height="${ah}" rx="3" fill="#fff" stroke="#bdb9ae" stroke-width="${o.sm ? .8 : 1.2}" style="animation-delay:${(o.sm ? 600 : 120) + i * 55}ms"/>`;
     for (let k = 1; k < 3; k++) s += `<line x1="${x}" x2="${x + aw}" y1="${ay + ah / 3 * k}" y2="${ay + ah / 3 * k}" stroke="#d8d5cd" stroke-dasharray="3 3"/>`;
     s += `<line x1="${x + aw / 2}" x2="${x + aw / 2}" y1="${ay}" y2="${ay + ah}" stroke="#ebe8e1"/>`;
     // endcap spots at both ends
