@@ -14,6 +14,20 @@ python3 -m http.server 8000
 
 Any static host works too (GitHub Pages, Netlify, Vercel, S3).
 
+## Shared saving (Supabase) and going live
+
+Without setup the app saves in each browser only. To share layouts and the endcap across all stores:
+
+1. Create a free project at supabase.com.
+2. In the SQL Editor, run `supabase/setup.sql`. Then add each staff email:
+   `insert into public.staff (email) values ('name@example.com');`
+3. Under Authentication → Users → Add user, create each person's login (email + password, auto-confirm).
+   Under Authentication → Sign In / Providers, turn off "Allow new users to sign up".
+4. Put the Project URL and publishable key (or legacy anon key) in `js/config.js`. Never use the secret or service_role key.
+5. Host the folder anywhere static. On GitHub: Settings → Pages → Deploy from branch `main`, folder `/`.
+
+Each store and the endcap is one row in `planogram_docs`, and only rows that changed are written. If two people edit the same store at the same moment, the last save wins.
+
 ## Screens
 
 - **Home** (`#/`): 6 store cards (rename with ✏️) and the endcap card.

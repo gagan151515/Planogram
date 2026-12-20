@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { state, PIDS, storeFill, persist } from './data.js';
+import { remote, userEmail, signOut, flush } from './storage.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast } from './util.js';
 import { topbar, endcapMini, bindNav } from './ui.js';
@@ -10,7 +11,7 @@ export function homeScreen(node) {
   const ec = S.endcap;
   const lastSend = ec.sends[ec.sends.length - 1];
   node.classList.add('home');
-  node.innerHTML = topbar([['Planogram']], `<span class="pill">${icon('package')} Products · ${PIDS.length}</span>`) + `
+  node.innerHTML = topbar([['Planogram']], `<span class="pill">${icon('package')} Products · ${PIDS.length}</span>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
   <div class="home-head"><h1>Pick a store</h1><div class="sub mut">${S.stores.length} stores · or open the endcap you send to all of them</div></div>
   <div class="stores">${S.stores.map((st, i) => {
     const f = storeFill(st), dots = f >= 60 ? 3 : f >= 20 ? 2 : f > 0 ? 1 : 0;
@@ -29,6 +30,8 @@ export function homeScreen(node) {
   </div>
   <div class="home-note mut">Store names and regions are samples. Click the pencil to rename a store.</div>`;
   bindNav(node, nav);
+  const so = $('[data-signout]', node);
+  so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });
 
   const open = card => {
     const thumb = $('.thumb', card).getBoundingClientRect();

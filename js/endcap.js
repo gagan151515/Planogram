@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 // The one endcap, designed here and sent to every store.
+import { remote } from './storage.js';
 import { state, persist, P, PIDS, spreadItems, itemW, itemH } from './data.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, reduced } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -226,7 +227,7 @@ export function endcapScreen(node) {
     dialog(`<h2>Send ${esc(ec.title)}</h2><div class="mut" style="font-size:15px;margin-bottom:12px">Each store gets this layout.</div>
       <div data-list>${S.stores.map(s => `<button class="srow" data-id="${s.id}"><span class="chk on">✓</span><span style="flex:1;font-size:15px">${esc(s.name)}</span><span class="mut" style="font-size:14px">${esc(s.region)}</span></button>`).join('')}</div>
       <div style="display:flex;gap:12px;margin:18px 0"><label style="flex:1"><div class="mut" style="font-size:13px">Runs from</div><input class="field" type="date" value="${iso(d0)}" data-from style="margin-top:4px"></label><label style="flex:1"><div class="mut" style="font-size:13px">To</div><input class="field" type="date" value="${iso(d1)}" data-to style="margin-top:4px"></label></div>
-      <div class="foot"><span class="mut" style="font-size:12px;max-width:260px">For now this is saved in this browser only. Stores will see it once shared storage is set up.</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${pick.size} stores</button></span></div>`, (d, close) => {
+      <div class="foot"><span class="mut" style="font-size:12px;max-width:260px">${remote ? 'Saved to the shared database, so every store sees it.' : 'For now this is saved in this browser only. Stores will see it once shared storage is set up.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${pick.size} stores</button></span></div>`, (d, close) => {
       const ok = $('[data-ok]', d);
       $$('.srow', d).forEach(r => r.addEventListener('click', () => {
         const id = r.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id);

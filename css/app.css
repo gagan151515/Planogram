@@ -208,7 +208,7 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 .chk.on{background:var(--acc);border-color:var(--acc)}
 .srow{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--soft);cursor:pointer;width:100%;text-align:left}
 .tabs{display:flex;gap:6px;margin:16px 0}
-.toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:200;animation:pop .35s var(--ease) both}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:200;animation:pop .35s var(--ease) both}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
 .toast{animation:toast .35s var(--ease) both}
@@ -255,3 +255,7 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-rocket,.ic-send){animation:ic-shoot .6s var(--ease)}
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-pencil,.ic-trash-2,.ic-tag,.ic-hand){transform-origin:12px 12px;animation:ic-wobble .5s var(--ease)}
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-map,.ic-move-horizontal,.ic-mouse-pointer-2,.ic-panel-left,.ic-panel-right,.ic-link,.ic-clipboard-paste,.ic-flask-conical){animation:ic-nudge .4s var(--ease)}
+
+.sync-pill{position:fixed;left:50%;translate:-50% 0;top:26px;z-index:40;font-size:12px;padding:6px 12px;color:var(--mut)}
+.sync-pill[data-s=error]{background:var(--red);color:#fff}
+.sync-pill[data-s=saved]{opacity:.8}

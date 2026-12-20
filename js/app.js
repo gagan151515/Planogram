@@ -1,6 +1,8 @@
 // Router and screen transitions.
-import { boot } from './data.js';
-import { $, animate, reduced, EASE } from './util.js';
+import { boot, persist } from './data.js';
+import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush } from './storage.js';
+import { icon } from './icons.js';
+import { $, el, animate, reduced, EASE } from './util.js';
 import { homeScreen } from './home.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, coolerScreen } from './editors.js';
@@ -109,15 +111,66 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 addEventListener('hashchange', render);
 addEventListener('beforeunload', e => { if (current && current.api.dirty && current.api.dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
+// Sign-in screen (shared mode only). Resolves once a staff member is signed in.
+async function signInGate(msg) {
+  if (!remote) return;
+  if (await currentUser() && await staffOrSignOut(msg)) return;
+  msg.remove();
+  const box = el(`<div class="ov" style="background:none;animation:none"><form class="dlg card" style="width:400px" autocomplete="on">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">${icon('store')}<h2>Planogram</h2></div>
+    <div class="mut" style="margin-bottom:16px">Sign in with the email and password you were given.</div>
+    <label><div class="mut" style="font-size:13px">Email</div><input class="field" id="si-email" type="email" autocomplete="username" required style="margin:4px 0 12px"></label>
+    <label><div class="mut" style="font-size:13px">Password</div><input class="field" id="si-pw" type="password" autocomplete="current-password" required style="margin-top:4px"></label>
+    <div class="si-err" style="color:var(--red);font-size:14px;margin-top:10px;min-height:20px"></div>
+    <button class="pill ac" type="submit" style="width:100%;justify-content:center;margin-top:6px">Sign in</button>
+  </form></div>`);
+  document.body.appendChild(box);
+  $('#si-email', box).focus();
+  await new Promise(resolve => {
+    $('form', box).addEventListener('submit', async e => {
+      e.preventDefault();
+      const err = $('.si-err', box), btn = $('button', box);
+      err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
+      try {
+        await signIn($('#si-email', box).value, $('#si-pw', box).value);
+        if (await staffOrSignOut(null)) { box.remove(); resolve(); return; }
+        err.textContent = 'This email is not on the staff list yet. Ask the owner to add it.';
+      } catch (x) { err.textContent = /invalid/i.test(x.message) ? 'Wrong email or password.' : 'Could not sign in: ' + x.message; }
+      btn.disabled = false; btn.textContent = 'Sign in';
+    });
+  });
+  document.body.appendChild(el('<div class="loading">Loading layouts…</div>'));
+}
+async function staffOrSignOut(msg) {
+  if (await isStaff()) return true;
+  await signOut();
+  return false;
+}
+
+// Small save-status pill (shared mode).
+function syncPill() {
+  if (!remote) return;
+  const p = el(`<button class="pill sync-pill" title="Saving to the shared database"></button>`);
+  document.body.appendChild(p);
+  const txt = { loading: 'Loading…', saving: 'Saving…', saved: 'All changes saved', error: 'Not saved, click to retry', idle: '' };
+  onStatus(s => { p.textContent = txt[s] || ''; p.dataset.s = s; p.style.display = s === 'idle' ? 'none' : ''; });
+  p.addEventListener('click', () => { if (p.dataset.s === 'error') { persist(); flush(); } });
+  addEventListener('beforeunload', e => { if (p.dataset.s === 'saving' || p.dataset.s === 'error') { flush(); e.preventDefault(); e.returnValue = ''; } });
+}
+
 (async () => {
-  const msg = $('.loading');
+  let msg = $('.loading');
   try {
+    await signInGate(msg);
+    msg = $('.loading');
     await boot(t => msg && (msg.textContent = t));
     msg && msg.remove();
+    syncPill();
     render();
   } catch (e) {
     console.error(e);
-    if (msg) msg.textContent = 'Could not load the product data. Open the app through a web server (see README). ' + e.message;
+    msg = $('.loading') || document.body.appendChild(el('<div class="loading"></div>'));
+    msg.textContent = (remote ? 'Could not load the shared layouts: ' : 'Could not load the product data. Open the app through a web server (see README). ') + e.message;
   }
 })();
 export { EASE };

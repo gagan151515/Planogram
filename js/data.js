@@ -1,6 +1,7 @@
 // Data: product library, seed layouts, and saved state.
 // Saving goes through storage.js so it can be swapped for a shared backend later.
 import { loadState, saveState } from './storage.js';
+export { remote } from './storage.js';
 
 export const STORE_SEED = [
   // GUESS: names, regions and aisle counts are the samples from the mockups.
@@ -79,8 +80,10 @@ export async function boot(onProgress) {
   }));
   // warm the image decoder in the background so editors open without a hitch
   setTimeout(() => PIDS.forEach(id => { if (P[id].src) { const im = new Image(); im.src = P[id].src; im.decode && im.decode().catch(() => {}); } }), 300);
-  S = loadState() || seed(planner);
+  const saved = await loadState();
+  S = saved || seed(planner);
   migrate(S);
+  if (!saved) saveState(S); // first run: store the starting layouts
   return S;
 }
 
