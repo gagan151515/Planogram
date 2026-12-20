@@ -1,0 +1,29 @@
+import { icon } from './icons.js';
+import { esc } from './util.js';
+import { P, itemW, itemH } from './data.js';
+
+// crumbs: [[label, hash], ..., [label]]  (last is current)
+export function topbar(crumbs, actions = '') {
+  const c = crumbs.map(([l, h], i) => i === crumbs.length - 1 ? `<em>${esc(l)}</em>` : `<a href="${h}" data-nav="${h}">${esc(l)}</a><span class="sep">/</span>`).join(' ');
+  return `<div class="top"><div class="crumb"><a class="logo" href="#/" data-nav="#/" aria-label="Home" style="color:#fff">${icon('store')}</a>${c}</div><div class="actions">${actions}</div></div>`;
+}
+
+// Small read-only endcap picture (home card).
+export function endcapMini(ec, W = 280, H = 210) {
+  const byKey = Object.fromEntries(ec.items.map(i => [i.key, i]));
+  const n = ec.shelves.length, sh = (H - (n + 1) * 4) / n;
+  return `<div class="bay" style="width:100%;height:${H}px">` + ec.shelves.map((row, ri) => {
+    const its = row.map(k => byKey[k]).filter(Boolean);
+    const inner = its.map(it => {
+      const p = P[it.id], w = itemW(it) / ec.w * 100;
+      const h = Math.min(100, Math.max(30, itemH(it) / 30 * 100));
+      const one = p && p.src ? `<img src="${p.src}" alt="" style="width:${100 / it.f}%;height:${h}%;object-fit:contain;object-position:bottom">` : `<span style="display:block;width:${100 / it.f - 4}%;margin:0 2%;height:${h}%;background:${esc(p ? p.color : '#d8d5cd')}"></span>`;
+      return `<div style="display:flex;align-items:flex-end;height:100%;flex:none;width:${w * it.f}%">${one.repeat(it.f)}</div>`;
+    }).join('');
+    return `<div class="shf${ec.eye.includes(ri) ? ' eye' : ''}" style="height:${sh}px;gap:2px"><div class="row" style="gap:2px;width:100%">${inner}</div></div>`;
+  }).join('') + '</div>';
+}
+
+export function bindNav(node, nav) {
+  node.querySelectorAll('[data-nav]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); nav(a.dataset.nav, { kind: a.dataset.kind || '' }); }));
+}

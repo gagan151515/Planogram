@@ -1,0 +1,157 @@
+import { icon } from './icons.js';
+// Aisle (one side), multideck and cooler editors.
+import { findStore, persist, shelfFill, secsFill, fillColor, P } from './data.js';
+import { esc, $, $$, toast, history, clone, dialog } from './util.js';
+import { topbar, bindNav } from './ui.js';
+import { shelfEditor, tray } from './shelves.js';
+import { nav } from './app.js';
+
+const EYE = [1, 2]; // 2nd and 3rd shelf from the top. GUESS until real shelf heights arrive.
+
+// Shared: dirty tracking, save, undo, keyboard and the guard used when leaving.
+function editorBase(node, target, label, getObj, setObj) {
+  const snapshot = clone(getObj());
+  let dirty = false;
+  const base = {
+    hist: null,
+    markDirty() { dirty = true; const d = $('.dirty', node); if (d) d.style.display = ''; const u = $('[data-undo]', node); if (u) u.disabled = !base.hist.size; },
+    save(quiet) { persist(); dirty = false; Object.assign(snapshot, clone(getObj())); const d = $('.dirty', node); if (d) d.style.display = 'none'; if (!quiet) toast(`Saved ${label} ✓`); },
+    guard(proceed) {
+      if (!dirty) return true;
+      dialog(`<h2>Save changes to ${esc(label)}?</h2><div class="mut" style="margin-top:6px">You have changes that are not saved yet.</div>
+        <div class="foot"><span></span><span class="row"><button class="pill flat" data-x="discard">Discard</button><button class="pill flat" data-x="cancel">Keep editing</button><button class="pill ac" data-x="save">${icon('save')} Save</button></span></div>`, (d, close) => {
+        $$('[data-x]', d).forEach(b => b.addEventListener('click', () => {
+          close();
+          if (b.dataset.x === 'save') { base.save(true); proceed(); }
+          if (b.dataset.x === 'discard') { setObj(clone(snapshot)); dirty = false; proceed(); }
+        }));
+      });
+      return false;
+    },
+    leave() { if (dirty) base.save(true); removeEventListener('keydown', base.key); },
+    dirty: () => dirty,
+  };
+  return base;
+}
+
+function keys(base, ed) {
+  base.key = e => {
+    if (e.target.closest && e.target.closest('input,textarea,[contenteditable=true]')) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && ed.deleteSelected()) e.preventDefault();
+    if ((e.key === '+' || e.key === '=') && ed.facings(1)) e.preventDefault();
+    if ((e.key === '-' || e.key === '_') && ed.facings(-1)) e.preventDefault();
+    if (e.key === 'Escape') { ed.clearSel(); ed.render(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); base.hist.undo(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); base.save(); }
+  };
+  addEventListener('keydown', base.key);
+}
+
+export function aisleScreen(node, route) {
+  const st = findStore(route.store);
+  if (!st) return { redirect: true };
+  const isMd = route.name === 'multideck';
+  if (!isMd && !st.aisles[route.aisle - 1]) return { redirect: true };
+  const a = isMd ? null : st.aisles[route.aisle - 1];
+  const holder = isMd ? st.multideck : a;
+  const side = isMd ? 'A' : route.side;
+  const title = isMd ? 'Multideck' : (a.name || `Aisle ${a.num}`);
+  const label = isMd ? 'Multideck' : `${title} · Side ${side}`;
+  const secs = () => holder.sides[side];
+  const base = editorBase(node, holder, label, () => holder.sides, v => { holder.sides = v; });
+  const sideTabs = isMd ? '' : ['A', 'B'].map(s => `<button class="pill${s === side ? ' ac' : ' dim'}" data-side="${s}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('');
+  node.innerHTML = topbar([['All stores', '#/'], [`${st.name} · ${st.region}`, `#/store/${st.id}`], [title]],
+    `${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
+  <div class="card ed-card">
+    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span></div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
+    <div class="secs">${secs().map((s, i) => `<div class="sec"><div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
+    <div class="mut" style="font-size:12px;margin-top:10px">Drag products from the tray onto a shelf. Click a product to select it, then press + or − to change facings, or Delete to remove it. Drag it to move it.</div>
+  </div>
+  <div class="card tray"></div>`;
+  bindNav(node, nav);
+  base.hist = history(() => holder.sides, v => { holder.sides = v; ed.render(); }, () => base.markDirty());
+  const ed = shelfEditor({
+    root: node, getSecs: secs, eye: EYE, hist: base.hist,
+    shelfLabel: (si, i) => `Drop on Section ${si + 1} · Shelf ${i + 1}${EYE.includes(i) ? ' · eye level' : ''}`,
+    onChange: () => {
+      $('.secfills', node).innerHTML = secs().map((s, i) => { const f = secsFill([s]); return `<span>Section ${i + 1} <b class="fillnum" style="color:${f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)'}">${f}%</b></span>`; }).join('');
+    },
+  });
+  ed.render(true);
+  tray($('.tray', node), id => ed.dragProduct(id, null));
+  keys(base, ed);
+  $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
+  $('[data-save]', node).addEventListener('click', () => base.save());
+  $$('[data-side]', node).forEach(b => b.addEventListener('click', () => { if (b.dataset.side !== side) nav(`#/store/${st.id}/aisle/${a.num}/${b.dataset.side}`, { force: true }); }));
+  const backToMap = e => {
+    e && e.preventDefault();
+    nav(`#/store/${st.id}`, { kind: 'zoom-out', focusFn: m => { const t = isMd ? m.querySelector('[data-go="multideck"] rect') : m.querySelector(`[data-aisle="${a.num}"] .hit[data-side="${side}"]`); return t && t.getBoundingClientRect(); } });
+  };
+  $('[data-map]', node).addEventListener('click', backToMap);
+  $$(`[data-nav="#/store/${st.id}"]`, node).forEach(x => x.addEventListener('click', e => { e.stopImmediatePropagation(); backToMap(e); }, true));
+  return base;
+}
+
+export function coolerScreen(node, route) {
+  const st = findStore(route.store);
+  if (!st) return { redirect: true };
+  const doors = st.cooler.doors;
+  const PAGE = 5;
+  let page = 0, sel = 0;
+  const base = editorBase(node, st.cooler, 'Cooler wall', () => st.cooler.doors, v => { st.cooler.doors = v; });
+  node.innerHTML = topbar([['All stores', '#/'], [`${st.name} · ${st.region}`, `#/store/${st.id}`], ['Cooler wall']],
+    `<button class="pill" data-prev aria-label="Previous doors">${icon('arrow-left')}</button><button class="pill" data-next></button><button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
+  <div class="card cool-card">
+    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">Cooler wall</span><span class="mut">Glass doors · 5 shelves each</span></div></div>
+    <div class="doors"></div>
+  </div>
+  <div class="card cool-side"></div>
+  <div class="card tray"></div>`;
+  bindNav(node, nav);
+  const secs = () => st.cooler.doors;
+  base.hist = history(() => st.cooler.doors, v => { st.cooler.doors = v; ed.render(); }, () => base.markDirty());
+  const drawDoors = () => {
+    const from = page * PAGE, to = Math.min(doors.length, from + PAGE);
+    $('.doors', node).innerHTML = Array.from({ length: PAGE }, (_, k) => {
+      const i = from + k;
+      if (i >= doors.length) return `<div style="flex:1"></div>`;
+      return `<div class="door${i === sel ? ' sel' : ''}" data-door="${i}"><div class="bay-slot" data-sec="${i}" style="flex:1;min-height:0;display:flex;flex-direction:column"></div><div class="handle"></div><div class="lbl">Door ${i + 1}</div></div>`;
+    }).join('');
+    $('[data-next]', node).innerHTML = `${icon('door-open')} Doors ${from + 1}–${to} of ${doors.length} ${icon('arrow-right')}`;
+    $('[data-prev]', node).disabled = page === 0;
+    $('[data-next]', node).disabled = to >= doors.length;
+    $$('.door', node).forEach(d => d.addEventListener('click', e => { if (e.target.closest('.blk')) return; sel = +d.dataset.door; $$('.door', node).forEach(x => x.classList.toggle('sel', x === d)); side(); }));
+    $$('.bay-slot .bay', node).forEach(b => b.style.flex = '1');
+  };
+  const side = () => {
+    const d = st.cooler.doors[sel];
+    const prods = d.shelves.reduce((t, sh) => t + sh.blocks.length, 0);
+    const f = secsFill([d]);
+    const recent = [...new Set(st.cooler.doors.flatMap(x => x.shelves.flatMap(sh => sh.blocks.map(b => b.id))))].slice(0, 9);
+    $('.cool-side', node).innerHTML = `<div class="mut" style="font-size:13px">Selected door</div><div style="font-size:24px;font-weight:600;margin:2px 0 16px">Door ${sel + 1}</div>
+      <div class="kv"><span class="mut">Shelves</span><b>${d.shelves.length}</b></div>
+      <div class="kv"><span class="mut">Products</span><b>${prods}</b></div>
+      <div class="kv"><span class="mut">Fill</span><b style="color:${fillColor(f)}">${f}%</b></div>
+      <div class="kv"><span class="mut">Temperature zone</span><select data-zone>${['Chilled', 'Dairy', 'Frozen', 'Produce'].map(z => `<option${z === d.zone ? ' selected' : ''}>${z}</option>`).join('')}</select></div>
+      <div class="kv"><span class="mut">Door width</span><b>${Math.round(d.w)} cm</b></div>
+      ${recent.length ? `<div class="mut" style="font-size:13px;margin:22px 0 10px">Used in this cooler</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${recent.map(id => `<div style="background:var(--paper);border-radius:12px;padding:6px" title="${esc(P[id].name)}"><img src="${P[id].src}" alt="" style="width:100%;height:60px;object-fit:contain"></div>`).join('')}</div>` : `<div class="mut" style="font-size:13px;margin-top:22px">This cooler is empty in the old planner export. Drag drinks or dairy from the tray onto a door.</div>`}`;
+    $('[data-zone]', node).addEventListener('change', e => { base.hist.push(); d.zone = e.target.value; base.markDirty(); });
+  };
+  const ed = shelfEditor({
+    root: node, getSecs: secs, eye: EYE, hist: base.hist,
+    shelfLabel: (si, i) => `Drop on Door ${si + 1} · Shelf ${i + 1}`,
+    onChange: () => { $$('.bay-slot .bay', node).forEach(b => b.style.flex = '1'); side(); },
+  });
+  const show = stagger => { drawDoors(); ed.render(stagger); };
+  show(true);
+  tray($('.tray', node), id => ed.dragProduct(id, null));
+  keys(base, ed);
+  $('[data-prev]', node).addEventListener('click', () => { page = Math.max(0, page - 1); sel = page * PAGE; show(true); });
+  $('[data-next]', node).addEventListener('click', () => { page++; sel = page * PAGE; show(true); });
+  $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
+  $('[data-save]', node).addEventListener('click', () => base.save());
+  const backToMap = e => { e && e.preventDefault(); nav(`#/store/${st.id}`, { kind: 'zoom-out', focusFn: m => { const t = m.querySelector('[data-go="cooler"] rect'); return t && t.getBoundingClientRect(); } }); };
+  $('[data-map]', node).addEventListener('click', backToMap);
+  $$(`[data-nav="#/store/${st.id}"]`, node).forEach(x => x.addEventListener('click', e => { e.stopImmediatePropagation(); backToMap(e); }, true));
+  return base;
+}

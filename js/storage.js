@@ -1,0 +1,113 @@
+// Where layouts are saved.
+// Shared mode (js/config.js filled in): Supabase, so every store sees the same layouts and endcap.
+//   Each store and the endcap is one row in planogram_docs; only changed rows are written.
+// Local mode (config empty): this browser only (localStorage), like the old planner.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const KEY = 'planogram.v1';
+let memory = null;          // fallback when localStorage is blocked
+let sb = null;
+let lastSaved = {};         // doc id -> JSON last written, to skip unchanged rows
+let user = null;
+const listeners = new Set();
+let status = 'idle';
+
+export const remote = !!(SUPABASE_URL && SUPABASE_KEY);
+export const onStatus = fn => { listeners.add(fn); fn(status); return () => listeners.delete(fn); };
+const setStatus = s => { status = s; listeners.forEach(fn => fn(s)); };
+
+function client() {
+  if (!sb) {
+    if (!window.supabase || !window.supabase.createClient) throw new Error('The Supabase library did not load.');
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  }
+  return sb;
+}
+
+// ---- sign-in (shared mode only) ----
+export async function currentUser() {
+  const { data } = await client().auth.getSession();
+  user = data.session ? data.session.user : null;
+  return user;
+}
+export async function signIn(email, password) {
+  const { data, error } = await client().auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw error;
+  user = data.user;
+  return user;
+}
+export async function signOut() { await client().auth.signOut(); user = null; }
+export const userEmail = () => (user && user.email) || '';
+// Signed in, but is this email on the staff list? (Rows are invisible to anyone who is not.)
+export async function isStaff() {
+  const { data, error } = await client().from('staff').select('email').limit(1);
+  if (error) throw error;
+  return data.length > 0;
+}
+
+// ---- documents ----
+const docsOf = s => {
+  const d = { endcap: s.endcap };
+  s.stores.forEach((st, i) => { d['store:' + st.id] = { ...st, order: i }; });
+  return d;
+};
+
+function readLocal() {
+  try { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : memory; } catch (e) { return memory; }
+}
+function writeLocal(s) {
+  const t = JSON.stringify(s);
+  memory = JSON.parse(t);
+  try { localStorage.setItem(KEY, t); return true; } catch (e) { return false; }
+}
+
+export async function loadState() {
+  if (!remote) return readLocal();
+  setStatus('loading');
+  const { data, error } = await client().from('planogram_docs').select('id,data');
+  if (error) { setStatus('error'); throw error; }
+  setStatus('saved');
+  if (!data.length) return null; // first run: caller seeds and saves
+  const stores = [];
+  let endcap = null;
+  data.forEach(r => {
+    lastSaved[r.id] = JSON.stringify(r.data);
+    if (r.id === 'endcap') endcap = r.data;
+    else if (r.id.startsWith('store:')) stores.push(r.data);
+  });
+  stores.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  stores.forEach(st => delete st.order);
+  return { v: 1, stores, endcap, savedAt: null };
+}
+
+let timer = null, pending = null, inflight = Promise.resolve();
+export function saveState(s) {
+  writeLocal(s); // also a local copy, so nothing is lost if the network drops
+  if (!remote) return true;
+  pending = s;
+  setStatus('saving');
+  clearTimeout(timer);
+  timer = setTimeout(flush, 400);
+  return true;
+}
+
+export function flush() {
+  clearTimeout(timer);
+  if (!pending) return inflight;
+  const s = pending; pending = null;
+  inflight = inflight.then(async () => {
+    const rows = [];
+    for (const [id, doc] of Object.entries(docsOf(s))) {
+      const json = JSON.stringify(doc);
+      if (lastSaved[id] !== json) rows.push({ id, data: JSON.parse(json), updated_at: new Date().toISOString(), updated_by: userEmail() });
+    }
+    if (!rows.length) { setStatus('saved'); return; }
+    const { error } = await client().from('planogram_docs').upsert(rows);
+    if (error) { console.error(error); pending = pending || s; setStatus('error'); return; }
+    rows.forEach(r => { lastSaved[r.id] = JSON.stringify(r.data); });
+    setStatus(pending ? 'saving' : 'saved');
+  });
+  return inflight;
+}
+
+export function resetState() { memory = null; try { localStorage.removeItem(KEY); } catch (e) {} }

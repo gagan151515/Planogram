@@ -1,0 +1,169 @@
+// Data: product library, seed layouts, and saved state.
+// Saving goes through storage.js so it can be swapped for a shared backend later.
+import { loadState, saveState } from './storage.js';
+export { remote } from './storage.js';
+
+export const STORE_SEED = [
+  // GUESS: names, regions and aisle counts are the samples from the mockups.
+  ['Store 1', 'North', 8], ['Store 2', 'South', 10], ['Store 3', 'East', 8],
+  ['Store 4', 'West', 6], ['Store 5', 'Central', 9], ['Store 6', 'Lakeside', 7],
+];
+
+// GUESS: measurements until real ones arrive. Taken from the old planner export.
+export const DIMS = {
+  aisleSecW: 304.8,    // cm per aisle section (planner.json "Aisle 1")
+  aisleShelfH: 34,     // cm clear height per shelf
+  aisleShelves: 5,
+  aisleSections: 3,
+  doorW: 76.2,         // cm per cooler door (planner.json "Dairy Cooler")
+  doorShelfH: 40.1,
+  doorShelves: 5,
+  coolerDoors: 19,     // planner.json has 19 doors (mockup showed 16)
+  mdSecW: 243.84,      // multideck section
+  mdShelfH: 27.9,
+  mdSections: 3,
+  endcapW: 121.92,     // 4 ft endcap
+  endcapShelves: 7,
+  endcapEye: [2, 3],   // 3rd and 4th shelf from the top
+};
+
+// GUESS: categories, from product id ranges and names (names.json has no category).
+export const CATS = [
+  ['all', 'shopping-bag', 'All'], ['pasta', 'wheat', 'Pasta & rice'], ['canned', 'soup', 'Canned & jars'],
+  ['sauces', 'flame', 'Sauces & spreads'], ['oils', 'droplet', 'Oils & vinegar'], ['breakfast', 'croissant', 'Breakfast'],
+  ['snacks', 'popcorn', 'Snacks'], ['sweets', 'cookie', 'Biscuits & chocolate'], ['drinks', 'cup-soda', 'Drinks'],
+];
+function catOf(id, name) {
+  const n = +id.slice(1);
+  if (/vinegar/i.test(name) && n < 22) return 'oils';
+  if (/ketchup/i.test(name)) return 'sauces';
+  if (n <= 21) return 'canned';
+  if (n <= 32) return 'pasta';
+  if (n <= 36) return 'oils';
+  if (n <= 41) return 'canned';
+  if (n <= 43) return 'snacks';
+  if (n <= 64) return 'sauces';
+  if (n <= 66) return 'canned';
+  if (n <= 70) return n <= 68 ? 'breakfast' : 'canned';
+  if (n <= 72) return 'breakfast';
+  if (n <= 87) return 'snacks';
+  if (n <= 114) return 'sweets';
+  if (n <= 121) return 'snacks';
+  return 'drinks';
+}
+
+export const P = {};      // id -> {id,name,brand,w,h,cat,src,color}
+export const PIDS = [];
+
+let S = null;             // saved state
+export const state = () => S;
+
+export async function boot(onProgress) {
+  const [names, photos, planner] = await Promise.all([
+    fetch('data/names.json').then(r => r.json()),
+    fetch('data/photos.json').then(r => r.json()),
+    fetch('data/planner.json').then(r => r.json()),
+  ]);
+  onProgress && onProgress('Preparing photos…');
+  const colors = {};
+  planner.forEach(a => a.secs.forEach(s => s.shelves.forEach(sh => sh.blocks.forEach(b => colors[b.id] = b.color))));
+  for (const [id, [name, brand, w, h]] of Object.entries(names)) {
+    P[id] = { id, name, brand, w: +w || 10, h: +h || 20, cat: catOf(id, name), src: photos[id] || null, color: colors[id] || '#d8d5cd' };
+    PIDS.push(id);
+  }
+  PIDS.sort((a, b) => +a.slice(1) - +b.slice(1));
+  // Turn data URLs into blob URLs so many <img> tags share one decoded copy.
+  await Promise.all(PIDS.map(async id => {
+    const p = P[id];
+    if (!p.src) return;
+    try { p.src = URL.createObjectURL(dataUrlToBlob(p.src)); } catch (e) { /* keep data URL */ }
+  }));
+  // warm the image decoder in the background so editors open without a hitch
+  setTimeout(() => PIDS.forEach(id => { if (P[id].src) { const im = new Image(); im.src = P[id].src; im.decode && im.decode().catch(() => {}); } }), 300);
+  const saved = await loadState();
+  S = saved || seed(planner);
+  migrate(S);
+  if (!saved) saveState(S); // first run: store the starting layouts
+  return S;
+}
+
+// Decode without fetch(), which some hosts' security rules block for data: URLs.
+function dataUrlToBlob(u) {
+  const [head, b64] = u.split(',');
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: (head.match(/data:([^;]+)/) || [])[1] || 'image/webp' });
+}
+
+const emptyShelves = (n, h) => Array.from({ length: n }, () => ({ h, blocks: [] }));
+const sec = (w, n, h) => ({ w, shelves: emptyShelves(n, h) });
+const fromPlanner = s => ({ w: s.w, shelves: s.shelves.map(sh => ({ h: sh.h, blocks: sh.blocks.filter(b => P[b.id]).map(b => ({ id: b.id, f: b.f || 1 })) })) });
+
+function seed(planner) {
+  const aisle1 = planner.find(a => a.num === 'Aisle 1');
+  const stores = STORE_SEED.map(([name, region, n], si) => ({
+    id: 's' + (si + 1), name, region,
+    aisles: Array.from({ length: n }, (_, i) => {
+      const sides = {};
+      for (const side of ['A', 'B']) {
+        sides[side] = Array.from({ length: DIMS.aisleSections }, () => sec(DIMS.aisleSecW, DIMS.aisleShelves, DIMS.aisleShelfH));
+        // Old layout: Aisle 1 from the earlier planner goes into section 1 of Aisle 1 in every store.
+        if (i === 0 && aisle1) {
+          const s = aisle1.secs.find(x => x.side === side);
+          if (s) sides[side][0] = fromPlanner(s);
+        }
+      }
+      return { num: i + 1, name: '', sides };
+    }),
+    cooler: { doors: Array.from({ length: DIMS.coolerDoors }, () => ({ zone: 'Chilled', ...sec(DIMS.doorW, DIMS.doorShelves, DIMS.doorShelfH) })) },
+    multideck: { sides: { A: Array.from({ length: DIMS.mdSections }, () => sec(DIMS.mdSecW, 5, DIMS.mdShelfH)) } },
+  }));
+  // Endcap: items from the old "Photo check 1" endcap stand in for a sheet import until the sheet is connected.
+  const pc = planner.find(a => a.num === 'Photo check 1');
+  const items = [];
+  const seen = new Set();
+  pc && pc.secs[0].shelves.forEach(sh => sh.blocks.forEach(b => {
+    if (P[b.id] && !seen.has(b.id) && items.length < 22) { seen.add(b.id); items.push(b.id); }
+  }));
+  const endcap = {
+    title: 'Spring endcap', sign: 'Fresh picks this week', w: DIMS.endcapW, eye: DIMS.endcapEye.slice(),
+    shelves: Array.from({ length: DIMS.endcapShelves }, () => []),
+    items: items.map((id, i) => ({ key: 'k' + id, id, name: P[id].name, brand: P[id].brand, adType: i % 3 === 1 ? 'Flyer + Endcap' : 'Endcap', f: 1, sample: true })),
+    source: { label: 'Sample items (sheet not connected yet)', url: '', column: '' },
+    sends: [],
+  };
+  spreadItems(endcap, endcap.items.map(it => it.key));
+  return { v: 1, stores, endcap, savedAt: null };
+}
+
+function migrate(s) { s.v = s.v || 1; }
+
+// Spread item keys across endcap shelves in order, filling each to ~90% at 1 facing.
+export function spreadItems(ec, keys) {
+  const byKey = Object.fromEntries(ec.items.map(i => [i.key, i]));
+  const n = ec.shelves.length;
+  const per = Math.ceil(keys.length / n) || 1;
+  keys.forEach((k, i) => {
+    const r = Math.min(n - 1, Math.floor(i / per));
+    if (byKey[k]) ec.shelves[r].push(k);
+  });
+}
+
+export function itemW(it) { return (P[it.id] ? P[it.id].w : it.w) || 12; }
+export function itemH(it) { return (P[it.id] ? P[it.id].h : it.h) || 20; }
+
+// fill helpers
+export const shelfUsed = sh => sh.blocks.reduce((t, b) => t + (P[b.id] ? P[b.id].w : 10) * b.f, 0);
+export const shelfFill = (sh, w) => Math.round(100 * shelfUsed(sh) / w);
+export function secsFill(secs) {
+  let used = 0, cap = 0;
+  secs.forEach(s => s.shelves.forEach(sh => { used += Math.min(shelfUsed(sh), s.w); cap += s.w; }));
+  return cap ? Math.round(100 * used / cap) : 0;
+}
+export const aisleFill = a => secsFill([...a.sides.A, ...a.sides.B]);
+export const fillColor = f => f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--grey)';
+export const fillHex = f => f >= 85 ? '#1f9d6b' : f >= 40 ? '#e0a020' : '#d8d5cd';
+export function storeFill(st) { return secsFill(st.aisles.flatMap(a => [...a.sides.A, ...a.sides.B]).concat(st.cooler.doors)); }
+
+export function persist() { S.savedAt = new Date().toISOString(); return saveState(S); }
+export const findStore = id => S.stores.find(s => s.id === id);
