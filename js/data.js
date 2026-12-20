@@ -4,9 +4,14 @@ import { loadState, saveState } from './storage.js';
 export { remote } from './storage.js';
 
 export const STORE_SEED = [
-  // GUESS: names, regions and aisle counts are the samples from the mockups.
-  ['Store 1', 'North', 8], ['Store 2', 'South', 10], ['Store 3', 'East', 8],
-  ['Store 4', 'West', 6], ['Store 5', 'Central', 9], ['Store 6', 'Lakeside', 7],
+  // Real Langley Farm Market stores: [name, street address, aisle count, phone].
+  // GUESS: aisle counts are still the mockup samples until real floor plans arrive.
+  ['LFM Coquitlam', '2168 Austin Ave', 8, '604-937-2168'],
+  ['LFM Burnaby', '7815 Kingsway', 10, '604-521-2883'],
+  ['LFM Pitt Meadows', '12438 Harris Rd', 8, '604-460-7122'],
+  ['LFM Maple Ridge (207 St)', '11935 207 St', 6, '604-465-5330'],
+  ['LFM Maple Ridge (Lougheed)', '22621 Lougheed Hwy #1', 9, '604-466-0281'],
+  ['LFM Richmond', 'Unit 640, 5300 No. 3 Rd', 7, '604-232-1188'],
 ];
 
 // GUESS: measurements until real ones arrive. Taken from the old planner export.
@@ -82,8 +87,8 @@ export async function boot(onProgress) {
   setTimeout(() => PIDS.forEach(id => { if (P[id].src) { const im = new Image(); im.src = P[id].src; im.decode && im.decode().catch(() => {}); } }), 300);
   const saved = await loadState();
   S = saved || seed(planner);
-  migrate(S);
-  if (!saved) saveState(S); // first run: store the starting layouts
+  const changed = migrate(S);
+  if (!saved || changed) saveState(S); // first run: store the starting layouts
   return S;
 }
 
@@ -101,8 +106,8 @@ const fromPlanner = s => ({ w: s.w, shelves: s.shelves.map(sh => ({ h: sh.h, blo
 
 function seed(planner) {
   const aisle1 = planner.find(a => a.num === 'Aisle 1');
-  const stores = STORE_SEED.map(([name, region, n], si) => ({
-    id: 's' + (si + 1), name, region,
+  const stores = STORE_SEED.map(([name, region, n, phone], si) => ({
+    id: 's' + (si + 1), name, region, phone,
     aisles: Array.from({ length: n }, (_, i) => {
       const sides = {};
       for (const side of ['A', 'B']) {
@@ -133,10 +138,27 @@ function seed(planner) {
     sends: [],
   };
   spreadItems(endcap, endcap.items.map(it => it.key));
-  return { v: 1, stores, endcap, savedAt: null };
+  return { v: 2, stores, endcap, savedAt: null };
 }
 
-function migrate(s) { s.v = s.v || 1; }
+function migrate(s) {
+  s.v = s.v || 1;
+  let changed = false;
+  // v2: swap the mockup sample names ("Store 1", "North") for the real stores, keeping any rename staff made.
+  if (s.v < 2) {
+    const SAMPLE_REGIONS = ['North', 'South', 'East', 'West', 'Central', 'Lakeside'];
+    s.stores.forEach((st, i) => {
+      const real = STORE_SEED[i];
+      if (!real) return;
+      if (/^Store \d+$/.test(st.name)) st.name = real[0];
+      if (SAMPLE_REGIONS.includes(st.region)) st.region = real[1];
+      if (!st.phone) st.phone = real[3];
+    });
+    s.v = 2;
+    changed = true;
+  }
+  return changed;
+}
 
 // Spread item keys across endcap shelves in order, filling each to ~90% at 1 facing.
 export function spreadItems(ec, keys) {

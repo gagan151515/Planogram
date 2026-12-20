@@ -272,3 +272,9 @@ h1{font-size:50px;color:var(--acc)}
 .store-card .thumb{background:#f6f2ea}
 .chip.on,.toolbar button.on,.pill.dk{background:var(--acc)}
 .ec-title{font-size:24px!important}
+.side-panel .phone{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:14px;text-decoration:none}.side-panel .phone:hover{color:var(--acc)}
+.stores{align-items:stretch}
+.store-card{display:flex;flex-direction:column}
+.store-card .foot{margin-top:auto;padding-top:12px}
+.store-card .nm{line-height:1.1;min-height:2.2em}
+.store-card .rg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
