@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css">
+<style>
+.top{position:absolute;top:70px;left:28px;right:28px;display:flex;align-items:center;gap:10px}
+.flip{display:flex;background:#fff;border-radius:99px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.07);font-size:13px;font-weight:600}.flip span{padding:6px 14px;border-radius:99px}.flip .on{background:var(--acc);color:#fff}
+.run{position:absolute;left:28px;top:122px;right:28px;height:372px;padding:14px 18px}
+.bands{display:flex;margin-left:54px;gap:10px;height:30px}
+.band{display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-radius:8px 8px 0 0;font-size:13px;font-weight:600}
+.secs{display:flex;gap:10px;margin-left:54px}
+.sec{background:#f3efe7;border:2px solid #8b7f76;border-top:0;position:relative}
+.shelf{position:relative;display:flex;align-items:flex-end;border-bottom:6px solid #8b7f76;overflow:visible}
+.shelf.over{outline:2.5px solid var(--red);outline-offset:-2px;z-index:3}
+.overlbl{position:absolute;right:4px;top:3px;background:var(--red);color:#fff;font:700 10px Geist;padding:2px 6px;border-radius:5px;z-index:5}
+.slbl{position:absolute;left:-54px;width:48px;text-align:right;font:500 10px 'Geist Mono';color:var(--mut);line-height:1.2}
+.slbl b{display:block;font:700 12px Geist;color:var(--ink)}
+.seclbl{display:flex;justify-content:space-between;font-size:12px;margin:5px 2px 0}
+.flow{position:absolute;left:72px;right:30px;bottom:12px;height:20px;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--acc);font-weight:600}
+.flow i{flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--acc))}
+.zoom{position:absolute;left:28px;top:510px;width:930px;height:470px;padding:16px 18px;overflow:hidden}
+.zoom h4,.list h4{font-family:Gloock;font-weight:400;font-size:20px;margin-bottom:2px}
+.zshelf{display:flex;align-items:flex-end;border-bottom:22px solid #8b7f76;position:relative;background:#f3efe7;margin-top:34px}
+.zb{position:relative}
+.code{position:absolute;left:50%;transform:translateX(-50%);top:-22px;font:700 10px 'Geist Mono';background:var(--ink);color:#fff;padding:2px 5px;border-radius:4px;white-space:nowrap}
+.ztag{position:absolute;left:1px;right:1px;bottom:-20px;height:18px;background:#fff;border:1px solid #cfc5b6;font:600 10px Geist;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;overflow:hidden}
+.ztag em{font-style:normal;color:var(--mut)}
+.tray{display:flex;gap:10px;margin-top:30px}.tc{flex:1;display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--paper);font-size:11.5px;line-height:1.35}.tc img{height:52px}.tc b{font-size:12px}.fit{color:var(--green);font-weight:600}.nofit{color:var(--red);font-weight:600}
+.list{position:absolute;right:28px;top:510px;width:598px;height:470px;padding:16px 18px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+td,th{padding:5px 6px;border-bottom:1px solid var(--soft);text-align:left}th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:600}
+td img{height:26px;display:block}
+.iss{margin-top:10px;background:#fbefe9;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5}
+.iss b{color:var(--red)}
+.mm{display:flex;gap:3px;align-items:flex-end;background:#fff;border-radius:12px;padding:6px 10px;box-shadow:0 4px 14px rgba(0,0,0,.07);height:40px}
+.mm i{width:6px;height:26px;background:#e3ddd2;border-radius:2px}.mm i.on{background:var(--acc)}
+</style></head><body>
+<div class="ribbon" style="background:var(--acc)"><b>Mock-up · Aisle planogram</b><span>Whole aisle run at true scale, codes for the reset crew</span><span class="tagx">Proposal only · not live · prices are samples</span></div>
+<div class="top">
+  <span class="pill"><img src="../img/lfm-logo.png" style="width:24px;height:24px;border-radius:50%"> Coquitlam / <b>Aisle 1 · Pantry</b></span>
+  <div class="flip"><span class="on">Side A</span><span>⇄</span><span>Side B</span></div>
+  <div class="mm" title="store mini-map"><span style="font-size:11px;color:var(--mut);margin-right:6px;align-self:center">Aisles</span><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <span class="pill" style="margin-left:auto">Fill 96% · 64 SKUs · 412 units</span>
+  <span class="pill">Print A3 sheet</span><span class="pill dk">Save</span>
+</div>
+<div class="card run"><div class="bands" id="bands"></div><div class="secs" id="secs"></div><div class="flow">Shopper flow from entrance <i></i> →</div></div>
+<div class="card zoom"><h4>Close-up · Section 1, shelves 2–3</h4><div class="mut" style="font-size:12.5px">Each block: position code (section-shelf-position), facings, price. Click any block in the run above to zoom here.</div><div id="zoom"></div></div>
+<div class="card list"><h4>Reset list · Section 1</h4><div class="mut" style="font-size:12.5px">What the store crew follows, left to right, top to bottom</div>
+<table id="tbl"><tr><th>Code</th><th></th><th>Product</th><th>Facings</th><th>Units</th><th>Shelf h</th></tr></table>
+<div class="iss"><b>2 issues</b> · Section 2, shelf 4 is 12 cm over → drop 1 facing of Little Creek 3<br>Section 3, shelf 1 has St. Dalfour split across two blocks → join them</div></div>
+<script type="module">
+import {load,block,P,W,done} from './kit.js';
+await load();
+const SW=304.8,SH=34,k=1.565;
+const fill=(ids,t=SW*.95)=>{const per=t/ids.length;let r=ids.map(id=>[id,Math.max(1,Math.floor(per/P[id].w))]);let u=r.reduce((a,[id,n])=>a+P[id].w*n,0);let i=0;while(true){const [id]=r[i%r.length];if(u+P[id].w>t)break;r[i%r.length][1]++;u+=P[id].w;i++;}return r};
+const secs=[{name:'Pasta & rice',col:'#ecdcab',rows:[['c30','c31','c27'],['c28','c29'],['c22','c23','c24'],['c25','c26'],['c32','c33']]},
+{name:'Sauces & Asian',col:'#ecc9bd',rows:[['c44','c45','c46','c47'],['c56','c57','c58'],['c59','c60','c48'],['c49','c50','c51','c52','c53'],['c54','c55','c61']]},
+{name:'Canned & oils',col:'#d3e3cc',rows:[['c62','c63','c64'],['c0','c1','c2','c3','c4','c5'],['c6','c7','c8','c9','c10'],['c11','c12','c14','c15'],['c34','c35','c16']]}];
+const data=secs.map((s,si)=>s.rows.map((ids,ri)=>si==1&&ri==3?fill(ids,SW*1.04):fill(ids)));
+document.getElementById('bands').innerHTML=secs.map(s=>`<div class="band" style="width:${SW*k+4}px;background:${s.col}"><span>${s.name}</span><span class="mut" style="font-weight:500">305 cm</span></div>`).join('');
+document.getElementById('secs').innerHTML=secs.map((s,si)=>`<div><div class="sec" style="width:${SW*k+4}px">${data[si].map((row,ri)=>{const over=si==1&&ri==3;return `<div class="shelf ${over?'over':''}" style="height:${SH*k}px">${si==0?`<span class="slbl" style="top:${SH*k/2-12}px"><b>S${ri+1}</b>${[152,118,84,50,16][ri]} cm</span>`:''}${row.map(([id,n])=>block(id,n,k)).join('')}${over?'<span class="overlbl">+12 cm over</span>':''}</div>`}).join('')}</div><div class="seclbl"><b>Section ${si+1}</b><span class="mut">${[97,99,95][si]}% full</span></div></div>`).join('');
+// zoom: section 1 shelves 2-3 first ~190 cm
+const kz=3.3, lim=268;
+let z='';[1,2].forEach(ri=>{let x=0,pos=0,h='';for(const [id,n] of data[0][ri]){const w=P[id].w*n;if(x+w>lim)continue;x+=w;pos++;h+=`<div class="zb">${block(id,n,kz)}<span class="code">1-${ri+1}-${String(pos).padStart(2,'0')}</span><div class="ztag"><b>×${n}</b><em>${P[id].brand}</em>$${(2.29+pos*.4).toFixed(2)}</div></div>`;}z+=`<div class="zshelf" style="height:${SH*kz*.95}px;width:${lim*kz}px">${h}</div>`});
+const tray=[['c25','fits S1–S5'],['c34','fits S2–S5 · tall'],['c33','fits S1–S5'],['c68','fits S1–S5']];
+z+=`<div class="tray">${tray.map(([id,f])=>`<div class="tc"><img src="${P[id].src}"><div><b>${P[id].name.slice(0,26)}</b><br>${P[id].w} × ${P[id].h} cm<br><span class="fit">✓ ${f}</span></div></div>`).join('')}</div>`;
+document.getElementById('zoom').innerHTML=z;
+// table
+let rows='';data[0].slice(0,3).forEach((row,ri)=>row.slice(0,ri==1?2:2).forEach(([id,n],pi)=>{rows+=`<tr><td class="mono">1-${ri+1}-${String(pi+1).padStart(2,'0')}</td><td><img src="${P[id].src}"></td><td>${P[id].name.slice(0,34)}</td><td><b>${n}</b></td><td>${n*3}</td><td class="mono">${[152,118,84][ri]} cm</td></tr>`}));
+document.getElementById('tbl').insertAdjacentHTML('beforeend',rows);
+const pins=[['D13',600,108],['D14',90,118],['D19',440,58],['D16',22,190],['D12',1080,316],['D15',900,530],['D18',1540,524],['D17',40,880],['D24',1366,104],['C16',1080,58]];
+pins.forEach(([t,x,y])=>{const p=document.createElement('div');p.className='pin'+(t[0]=='C'?' c':'');p.textContent=t;p.style.left=x+'px';p.style.top=y+'px';document.body.appendChild(p)});
+done();
+</script></body></html>

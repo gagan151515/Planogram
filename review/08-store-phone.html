@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css">
+<style>
+.phones{position:absolute;left:40px;top:84px;display:flex;gap:34px}
+.ph{width:350px;height:890px;border-radius:46px;background:#1d1715;padding:12px;box-shadow:var(--shadow)}
+.scr{width:100%;height:100%;border-radius:36px;background:var(--paper);overflow:hidden;position:relative}
+.notch{position:absolute;left:50%;top:10px;width:96px;height:26px;margin-left:-48px;background:#1d1715;border-radius:20px;z-index:5}
+.hd{padding:50px 20px 12px;background:var(--acc);color:#fff}.hd small{opacity:.75;font-size:12px}.hd h2{font-family:Gloock;font-weight:400;font-size:26px;line-height:1.1;margin-top:2px}
+.task{margin:12px 14px 0;background:#fff;border-radius:16px;padding:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);font-size:13px}
+.task b{font-size:15px;display:block;margin-bottom:3px}
+.due{display:inline-block;margin-top:8px;font-weight:700;font-size:12px;padding:3px 9px;border-radius:99px}
+.r{background:#fbe3da;color:var(--red)}.y{background:#f8ecd3;color:#8a5f12}.g{background:#e3ecdd;color:#3f6131}
+.row{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--soft);font-size:12.5px}
+.row img{height:34px;width:34px;object-fit:contain}
+.row .cb{margin-left:auto;width:22px;height:22px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;color:#fff}
+.row .cb.on{background:var(--green);border-color:var(--green)}
+.shh{padding:8px 14px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);background:var(--soft)}
+.btn{position:absolute;left:16px;right:16px;bottom:22px;height:54px;border-radius:16px;background:var(--acc);color:#fff;font-weight:700;font-size:16px;display:grid;place-items:center}
+.cam{position:absolute;inset:0;background:#2a2321}
+.frame{position:absolute;left:22px;right:22px;top:110px;height:470px;border:3px dashed #f5d34a;border-radius:16px}
+.legend{position:absolute;right:28px;top:84px;width:400px;height:890px;padding:24px}
+.legend h3{font-family:Gloock;font-weight:400;font-size:26px;margin-bottom:6px}
+.li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--soft);font-size:14px;line-height:1.4}
+.li .pin{position:static;flex:none}
+</style></head><body>
+<div class="ribbon" style="background:#1f3a5a"><b>Mock-up · Store manager phone view</b><span>What each store gets instead of a PDF</span><span class="tagx">Proposal only · not live</span></div>
+<div class="phones">
+ <div class="ph"><div class="scr"><div class="notch"></div>
+  <div class="hd"><small>LFM Burnaby · Mon Mar 18</small><h2>Your tasks</h2></div>
+  <div class="task"><b>Set endcap: Spring Fresh</b>2 endcaps · 41 items · cases arrive Mon AM<br><span class="due r">Due today 6 pm</span></div>
+  <div class="task"><b>Aisle 4 reset · Snacks</b>Section 2 changes only · 12 moves<br><span class="due y">Due Thu</span></div>
+  <div class="task"><b>Print shelf labels</b>24 labels for Wk 12 prices · 1 tap print<br><span class="due y">Before Mon open</span></div>
+  <div class="task"><b>Cooler wall · door 3–5</b>New juice facings<br><span class="due g">Done Sat ✓</span></div>
+  <div class="task" style="background:#fbf6ea"><b>Local swap approved</b>Shelf 5: Lee Kum Kee → local Langley honey (HQ ok'd)</div>
+ </div></div>
+ <div class="ph"><div class="scr"><div class="notch"></div>
+  <div class="hd"><small>Spring Treats · Endcap 1</small><h2>Shelf by shelf</h2></div>
+  <div id="plan" style="height:190px;overflow:hidden;background:#eee9df;padding:8px 0 0 50px"></div>
+  <div id="rows"></div>
+  <div class="btn">Next: Endcap 2 →</div>
+ </div></div>
+ <div class="ph"><div class="scr"><div class="cam" id="cam"></div><div class="notch"></div>
+  <div style="position:absolute;top:56px;left:0;right:0;text-align:center;color:#fff;font-size:14px;font-weight:600">Line up both endcaps in the frame</div>
+  <div class="frame"></div>
+  <div style="position:absolute;left:16px;right:16px;top:600px;background:#fff;border-radius:16px;padding:14px;font-size:13px">
+   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">96% match</b><span class="due g" style="margin:0">✓ Looks right</span></div>
+   <div class="mut" style="margin-top:4px">1 shelf looks short: Endcap 1, shelf 6. Add 2 × JSL Egg Roll, then retake.</div>
+  </div>
+  <div class="btn" style="background:var(--green)">✓ Mark endcap done</div>
+ </div></div>
+</div>
+<div class="card legend"><h3>Why this matters</h3>
+ <div class="li"><span class="pin c">C12</span><span><b>Phone first.</b> Store staff work on the floor, not at a desk. Big photos, one task at a time.</span></div>
+ <div class="li"><span class="pin c">C2</span><span><b>Photo proof + Done.</b> HQ sees who set it and when, with a picture.</span></div>
+ <div class="li"><span class="pin c">C14</span><span><b>Substitutes.</b> If an item is out, the app shows the HQ-approved swap instead of a hole.</span></div>
+ <div class="li"><span class="pin c">C8</span><span><b>Local swaps, controlled.</b> A store can request a swap; HQ approves. No free editing.</span></div>
+ <div class="li"><span class="pin c">C22</span><span><b>Shelf labels.</b> Print the week's price tags straight from the plan.</span></div>
+ <div class="li"><span class="pin">D15</span><span><b>Position codes</b> (1-3-02) so the crew knows exactly where each item goes.</span></div>
+ <div class="li"><span class="pin c">C10</span><span><b>Roles.</b> Stores see and confirm. Only HQ edits the master.</span></div>
+</div>
+<script type="module">
+import {load,P,done} from './kit.js'; import {mini} from './mini.js'; import {caps} from './endcap-data.js';
+await load();
+document.getElementById('plan').innerHTML=`<div style="transform:scale(1.12);transform-origin:0 0">${mini(.55,14)}</div>`;
+const sh=caps[0].shelves; let h='';
+[[0,1],[2,1],[3,1],[5,0]].forEach(([ri,ok])=>{if(ri==5)h+=`<div class="row" style="background:#fbf6ea"><span style="font-size:18px">↻</span><div><b>Out of Whittaker's Hazella?</b><br><span class="mut">Use Ritter Sport Hazelnut ×5</span></div></div>`;h+=`<div class="shh">Shelf ${ri+1}${ri==2||ri==3?' · hero zone':''}</div>`;sh[ri].filter(i=>i[0]!=='GAP').slice(0,2).forEach(([id,n],pi)=>{h+=`<div class="row"><img src="${P[id].src}"><div><b>${P[id].name.slice(0,24)}</b><br><span class="mut">1-${ri+1}-0${pi+1} · ×${n} facings</span></div><span class="cb ${ok?'on':''}">${ok?'✓':''}</span></div>`})});
+document.getElementById('rows').innerHTML=h;
+document.getElementById('cam').innerHTML=`<div style="position:absolute;left:30px;top:150px;transform:scale(1.55) rotate(-2deg);transform-origin:0 0;filter:brightness(.9) saturate(.9)">${mini(.85,18)}</div>`;
+done();
+</script></body></html>

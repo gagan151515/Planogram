@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><script type="module">
+import {annot} from './annot.js';
+annot({title:'Today · Home screen',sub:'Looks clean, but tells HQ nothing about the stores',img:'shots/now-home.png',
+pins:[['C1',190,130,'chg','"Pick a store" → a command centre: which stores are set, late, selling'],
+['D21',180,300,'chg','6 identical floor thumbnails. Show status per store: % planned, endcap ✓, last reset'],
+['D23',1040,400,'chg','Long names wrap to 2 lines. Use "Maple Ridge 207" with small LFM label'],
+['C18',1340,40,'chg','"Products · 149" is low value up top. Put alerts here ("2 stores late")'],
+['C17',548,655,'chg','"Spring endcap" has no dates. Use "Wk 12 · Spring Fresh · Mar 18–31"'],
+['C19',668,764,'rem','"Not sent yet" pill does nothing. Replace with a status timeline'],
+['C20',400,880,'rem','Sample aisle counts and layouts. Hide or label SAMPLE loudly until real plans'],
+['D22',720,520,'rem','Dotted background behind work areas adds noise; keep it only on the home edge']],
+boxes:[['Keep','Warm LFM colours, Gloock headings, the endcap banner, big friendly cards.','var(--green)'],['Change','Home becomes the weekly control room: status, alerts, promo calendar.','var(--amber)'],['Remove','Fake numbers and dead pills. Anything that looks real but isn\'t.','var(--red)']]});
+</script></body></html>

@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css">
+<style>
+.cal{position:absolute;left:28px;right:28px;top:76px;height:420px;padding:20px 24px}
+h3{font-family:Gloock;font-weight:400;font-size:24px}
+.g{display:grid;grid-template-columns:190px repeat(6,1fr);margin-top:14px;font-size:13px;position:relative}
+.g .h{font:600 12px 'Geist Mono';color:var(--mut);padding:6px 8px;border-bottom:1px solid var(--line)}
+.g .h.now{color:var(--acc)}
+.g .l{padding:12px 8px;font-weight:600;border-bottom:1px solid var(--soft)}
+.g .c{border-bottom:1px solid var(--soft);border-left:1px dashed var(--soft);position:relative;height:46px}
+.bar{position:absolute;top:9px;height:28px;border-radius:8px;font-size:12px;font-weight:600;display:flex;align-items:center;padding:0 10px;white-space:nowrap;z-index:2;overflow:hidden}
+.today{position:absolute;top:28px;bottom:0;width:2px;background:var(--acc);z-index:3}
+.today:before{content:'Today';position:absolute;bottom:-18px;left:-16px;font-size:11px;color:var(--acc);font-weight:700}
+.tp{position:absolute;left:28px;top:512px;width:1010px;height:464px;padding:20px 24px}
+.tg{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:14px}
+.t{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper)}
+.t .th{height:230px;overflow:hidden;background:#eee9df;padding:10px 0 0 12px}
+.t .m{padding:10px 12px;font-size:12.5px}.t b{font-size:14px;display:block}
+.vh{position:absolute;right:28px;top:512px;width:518px;height:464px;padding:20px 24px}
+.v{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--soft);font-size:13px;align-items:flex-start}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:4px;flex:none}
+</style></head><body>
+<div class="ribbon" style="background:#1f3a5a"><b>Mock-up · Promo calendar, templates, approvals</b><span>Plan ahead, reuse what sells, one approved version</span><span class="tagx">Proposal only · not live</span></div>
+<div class="card cal"><h3>Promo calendar · endcaps follow the flyer</h3><div class="mut" style="font-size:13px">Each endcap has a build, approve, ship and set date. Late steps turn red.</div>
+<div class="g" id="g"></div></div>
+<div class="card tp"><h3>Start from a template</h3><div class="mut" style="font-size:13px">Winning layouts saved with their sales. One click copies shelves, sign and rules.</div><div class="tg" id="tg"></div></div>
+<div class="card vh"><h3>Approvals & versions</h3><div class="mut" style="font-size:13px;margin-bottom:6px">Spring Fresh · only an approved version can be sent</div>
+<div class="v"><span class="dot" style="background:var(--green)"></span><div><b>v3 · Approved by Gagan</b> · Mar 15, 4:10 pm<br><span class="mut">Sent to 6 stores Mon 8 am · locked</span></div></div>
+<div class="v"><span class="dot" style="background:var(--amber)"></span><div><b>Buyer review</b> · Mar 14<br><span class="mut">"Swap Kewpie to hero zone, vendor pays $150"</span></div></div>
+<div class="v"><span class="dot" style="background:var(--line)"></span><div><b>v2</b> · Mar 13 · 38 items, 88% fill<br><span class="mut">Compare with v3 · Restore</span></div></div>
+<div class="v"><span class="dot" style="background:var(--line)"></span><div><b>v1</b> · Mar 11 · imported from ad sheet<br><span class="mut">Compare · Restore</span></div></div>
+<div style="display:flex;gap:8px;margin-top:16px"><span class="pill" style="background:var(--soft);box-shadow:none">Draft</span><span class="pill" style="background:var(--soft);box-shadow:none">Review</span><span class="pill" style="background:#e3ecdd;color:#3f6131;box-shadow:none">Approved</span><span class="pill" style="background:var(--soft);box-shadow:none">Sent</span></div></div>
+<script type="module">
+import {load,done} from './kit.js'; import {mini} from './mini.js';
+await load();
+const wks=['Wk 12 · Mar 18','Wk 13 · Mar 25','Wk 14 · Apr 1','Wk 15 · Apr 8','Wk 16 · Apr 15','Wk 17 · Apr 22'];
+const rows=[['Flyer',[[0,2,'Spring flyer','#f4e6e2','#8a2a2a'],[2,2,'Easter & local','#f4e6e2','#8a2a2a'],[4,2,'BBQ flyer','#f4e6e2','#8a2a2a']]],
+['Endcap in store',[[0,1,'Spring Fresh','#8a2a2a','#fff'],[1,1,'Easter Baking','#8a2a2a','#fff'],[2,2,'Local Honey & Jams','#8a2a2a','#fff'],[4,2,'BBQ Kick-off','#8a2a2a','#fff']]],
+['HQ build',[[0,.5,'Easter ✓','#e3ecdd','#3f6131'],[0.5,1,'Local Honey','#e3ecdd','#3f6131'],[1.5,1.3,'BBQ (60%)','#f8ecd3','#8a5f12'],[3,1,'Asian Pantry','#fbe3da','#d2552e']]],
+['Approve',[[0.4,.4,'✓','#e3ecdd','#3f6131'],[1.3,.5,'Due Wed','#f8ecd3','#8a5f12'],[2.8,.5,'','#f3efe7','#8c8079']]],
+['Order & ship',[[0.6,.5,'Cases','#e6eceb','#4d6766'],[1.6,.5,'Cases','#e6eceb','#4d6766'],[3.4,.5,'Cases','#e6eceb','#4d6766']]],
+['Set in store',[[0,.25,'4/6','#f8ecd3','#8a5f12'],[1,.25,'','#f3efe7','#8c8079'],[2,.25,'','#f3efe7','#8c8079'],[4,.25,'','#f3efe7','#8c8079']]]];
+const g=document.getElementById('g');
+g.innerHTML='<div class="h"></div>'+wks.map((w,i)=>`<div class="h ${i==0?'now':''}">${w}</div>`).join('')+rows.map(([l,bars])=>`<div class="l">${l}</div>`+wks.map(()=>'<div class="c"></div>').join('')).join('');
+const cw=(1600-56-48-190)/6;
+rows.forEach(([l,bars],ri)=>bars.forEach(([s,len,t,bg,fg])=>{const b=document.createElement('div');b.className='bar';b.textContent=t;b.style.cssText+=`left:${190+s*cw+3}px;width:${len*cw-6}px;top:${36+ri*46+9}px;background:${bg};color:${fg}`;g.appendChild(b)}));
+const td=document.createElement('div');td.className='today';td.style.left=(190+0.15*cw)+'px';g.appendChild(td);
+const T=[['Spring Fresh','+18% lift · 2025',['Spring Treats','Spring Pantry'],0],['Easter Baking','+22% lift',['Easter Baking','Bake Fresh'],2],['BBQ Kick-off','+31% lift',['BBQ Night','Sauces & Rubs'],4],['Local Farm Story','Best margin 41%',['Langley Local','Farm Pantry'],1],['Back to School','+12% lift',['Lunchbox','Snack Time'],3]];
+document.getElementById('tg').innerHTML=T.map(([n,s,ti,sh])=>`<div class="t"><div class="th"><div style="transform:scale(1.3);transform-origin:0 0">${mini(.46,16,ti,sh)}</div></div><div class="m"><b>${n}</b><span class="mut">${s}</span></div></div>`).join('');
+const pins=[['C3',20,62],['C13',20,500],['C9',1540,500],['C11',1540,600]];
+pins.forEach(([t,x,y])=>{const p=document.createElement('div');p.className='pin c';p.textContent=t;p.style.left=x+'px';p.style.top=y+'px';document.body.appendChild(p)});
+done();
+</script></body></html>

@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><script type="module">
+import {annot} from './annot.js';
+annot({title:'Today · Endcap screen',sub:'Clean and simple, but it reads empty and has no business numbers',img:'shots/now-endcap.png',
+pins:[['D1',490,180,'chg','Header is a plain red bar. Make it a printed sign with theme + price ("2 for $6")'],
+['D2',950,560,'chg','Shelves are 0–35% full. A half-empty endcap looks out of stock. Aim 95–100%'],
+['D3',343,358,'chg','Tiny "eye level" text. Show a gold HERO ZONE band on shelves 3–4 for ad items'],
+['D11',1104,215,'rem','% on each shelf. Replace with one fill bar + warnings'],
+['D4',380,415,'add','No price tags, AD badges or facings count under items'],
+['D7',490,712,'add','No base deck or height ruler; real endcaps have a case-stack base'],
+['C9',1335,40,'chg','"Send to 6 stores" goes straight out. Add Draft → Review → Approved → Sent'],
+['C5',1280,116,'add','No cost, sales, margin or order units while building'],
+['C15',1133,40,'add','Import from sheet shown twice (top + toolbar). Keep one, and check every flyer item is placed']],
+boxes:[['Keep','Two endcaps side by side, Google Sheet import, × delete, zoom.','var(--green)'],['Change','Make it look like the real fixture: sign, tags, hero zone, base deck.','var(--amber)'],['Remove','Duplicate Import button, per-shelf %, the big empty grey stage around the endcaps.','var(--red)']]});
+</script></body></html>

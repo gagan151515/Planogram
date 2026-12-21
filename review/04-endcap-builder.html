@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css">
+<style>
+.ribbon{background:var(--acc)}
+.top{position:absolute;top:72px;left:28px;right:28px;display:flex;align-items:center;gap:10px}
+.step{display:flex;align-items:center;gap:0;background:#fff;border-radius:99px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.07);font-size:13px}
+.step span{padding:6px 12px;border-radius:99px;color:var(--mut)} .step .d{color:var(--green);font-weight:600} .step .on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.seg{display:flex;background:#fff;border-radius:99px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.07);font-size:13px}.seg span{padding:6px 14px;border-radius:99px}.seg .on{background:var(--ink);color:#fff}
+.stage{position:absolute;left:28px;top:128px;width:990px;height:850px;padding:18px 20px}
+.caps{display:flex;gap:44px;align-items:flex-start;margin-left:58px;margin-top:6px}
+.unit{position:relative}
+.sign{height:74px;border-radius:10px 10px 0 0;background:linear-gradient(#fffaf0,#f6eedc);border:3px solid var(--acc);display:flex;align-items:center;justify-content:center;gap:12px;position:relative}
+.sign .t{font-family:Gloock;font-size:28px;color:var(--acc)} .sign .s{font-size:11px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase;position:absolute;top:6px}
+.roundel{width:62px;height:62px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;text-align:center;font-weight:700;font-size:13px;line-height:1.05;position:absolute;right:-22px;top:-14px;transform:rotate(10deg);box-shadow:0 6px 12px rgba(0,0,0,.2)}
+.fix{background:#f3efe7;border:3px solid #6f625b;border-top:0;padding:0 0 0 0;position:relative}
+.shelf{position:relative;display:flex;align-items:flex-end;border-bottom:17px solid #6f625b;padding:0 0 0 0}
+.shelf .tags{position:absolute;left:0;right:0;bottom:-16px;height:15px;display:flex;z-index:3}
+.tag{height:14px;background:#fff;border:1px solid #cfc5b6;font:600 8.5px 'Geist Mono';display:flex;align-items:center;justify-content:center;gap:3px;overflow:hidden;white-space:nowrap}
+.tag i{font-style:normal;background:var(--acc);color:#fff;padding:0 2px;border-radius:2px;font-size:7.5px}
+.hero{background:linear-gradient(90deg,rgba(211,155,58,.16),rgba(211,155,58,.10))}
+.fc{position:absolute;top:2px;font:700 9px Geist;background:rgba(42,31,28,.78);color:#fff;border-radius:4px;padding:1px 4px;z-index:4}
+.gap{background:repeating-linear-gradient(135deg,rgba(210,85,46,.16) 0 6px,rgba(210,85,46,.04) 6px 12px);border:1.5px dashed var(--red);align-self:stretch;margin:4px 3px 0 3px;display:grid;place-items:center;color:var(--red);font:700 11px Geist;flex:1}
+.base{height:62px;background:#5f534c;display:flex;align-items:flex-end;gap:4px;padding:6px 8px 0}
+.case{flex:1;height:48px;background:#c8a67a;border:1px solid #9c7b52;display:grid;place-items:center;font:600 10px Geist;color:#5a3e1c}
+.lbl{text-align:center;font-size:12px;margin-top:6px}
+.ruler{position:absolute;left:18px;top:178px;width:44px;height:640px;border-right:2px solid #b7ab9c}
+.ruler div{position:absolute;right:0;font:500 10px 'Geist Mono';color:var(--mut);display:flex;align-items:center;gap:4px}
+.ruler div:after{content:'';width:10px;height:2px;background:#b7ab9c}
+.heroband{z-index:10;position:absolute;left:62px;right:24px;border:2px dashed var(--amber);border-radius:8px;pointer-events:none}
+.heroband b{position:absolute;right:4px;top:8px;width:112px;background:var(--amber);color:#fff;font-size:11px;line-height:1.3;padding:6px 8px;border-radius:6px;letter-spacing:.03em}
+.side{position:absolute;right:28px;top:128px;width:528px;height:850px;padding:22px 24px}
+.side h3{font-family:Gloock;font-weight:400;font-size:24px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi small{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}.kpi b{display:block;font-size:24px;margin-top:2px}.kpi em{font-style:normal;font-size:12px;color:var(--green)}
+.bar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--green)}
+.rules{font-size:13px;line-height:1.35}
+.rules div{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--soft)}
+.ok{color:var(--green);font-weight:700}.warn{color:var(--red);font-weight:700}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:14px 0 4px}
+</style></head><body>
+<div class="ribbon"><b>Mock-up · Endcap builder</b><span>Designer + CEO view of the same screen</span><span class="tagx">Proposal only · not live · prices & sales are samples</span></div>
+<div class="top">
+  <span class="pill"><img src="../img/lfm-logo.png" style="width:24px;height:24px;border-radius:50%"> Endcaps / <b>Wk 12 · Spring Fresh · Mar 18–31</b></span>
+  <div class="step"><span class="d">✓ Draft</span><span class="on">● Review</span><span>Approved</span><span>Sent</span><span>Set in store</span></div>
+  <div class="seg" style="margin-left:auto"><span class="on">Plan</span><span>Shopper view</span><span>Brand blocks</span></div>
+  <span class="pill dk">Send for approval →</span>
+</div>
+<div class="card stage">
+  <div class="ruler" id="ruler"></div>
+  <div class="caps" id="caps"></div>
+  <div class="heroband" id="hb"><b>HERO ZONE<br>eye level<br>120–160 cm<br>ad items only</b></div>
+</div>
+<div class="card side">
+  <h3>Endcap scorecard</h3><div class="mut" style="font-size:13px">Updates live as you build · per store</div>
+  <div class="kpis">
+    <div class="kpi"><small>Fill</small><b>94%</b><div class="bar"><i style="width:94%"></i></div></div>
+    <div class="kpi"><small>Ad items placed</small><b>9 / 10</b><em style="color:var(--red)">Missing: Biscoff Sandwich Choc</em></div>
+    <div class="kpi"><small>Inventory $ on display</small><b>$1,240</b><em>186 units · order list ready</em></div>
+    <div class="kpi"><small>Expected sales / week</small><b>$2,100</b><em>Margin 34% · last spring +18%</em></div>
+    <div class="kpi"><small>Vendor-funded slots</small><b>3 · $450</b><em>Lotus, McVitie's, Lee Kum Kee</em></div>
+    <div class="kpi"><small>Local farm slot</small><b>1 shelf</b><em>Story card: Langley growers</em></div>
+  </div>
+  <div class="sec">Designer rules check</div>
+  <div class="rules">
+    <div><span class="ok">✓</span> Hero zone holds only ad items</div>
+    <div><span class="ok">✓</span> Every ad item has 2+ facings</div>
+    <div><span class="ok">✓</span> Heavy / bulk items on the bottom shelf</div>
+    <div><span class="warn">!</span> <span>Endcap 1, shelf 6 is 59% full. <u>Fill with 2× JSL Egg Roll</u></span></div>
+    <div><span class="ok">✓</span> Brands blocked vertically (no zig-zag)</div>
+    <div><span class="ok">✓</span> Fits 4 ft fixture, 7 shelves, base deck</div>
+  </div>
+  <div class="sec">Substitutes if out of stock</div>
+  <div class="rules"><div><span class="mut">↻</span> Whittaker's Hazella → Ritter Sport Hazelnut</div><div><span class="mut">↻</span> Kewpie Mayo → Little Creek Dressing</div></div>
+</div>
+<script type="module">
+import {load,block,P,W,done} from './kit.js';
+await load();
+const k=2.9, EW=121.92, SH=26.4;
+const caps=[
+ {sign:'Spring Treats',sub:'Fresh this week',r:'2 for<br>$6',shelves:[
+  [['c116',4,1,'$1.99'],['c118',4,1,'$1.99'],['c117',2,1,'$1.99']],
+  [['c106',4,2,'$3.49'],['c108',4,2,'$3.49'],['c110',4,2,'$3.49']],
+  [['c96',3,2,'$3.99',1],['c98',2,4,'$3.49',1]],
+  [['c88',2,3,'$2.99',1],['c89',2,3,'$2.99',1],['c90',1,3,'$2.99']],
+  [['c112',5,1,'$5.49'],['c114',5,1,'$5.49']],
+  [['c94',4,1,'$4.99'],['c100',1,1,'$6.99'],['GAP']],
+  [['c104',5,1,'$7.99']]], base:['JSL case ×4','JSL case ×4','Biscoff case ×6','Ritter case ×12']},
+ {sign:'Spring Pantry',sub:'Cook fresh tonight',r:'Save<br>20%',shelves:[
+  [['c62',8,2,'$4.49'],['c64',8,2,'$4.49']],
+  [['c44',5,1,'$3.99'],['c45',5,1,'$3.99'],['c46',5,1,'$3.99']],
+  [['c0',5,2,'$2.49',1],['c2',5,2,'$2.49',1],['c4',5,2,'$2.29',1]],
+  [['c48',6,1,'$6.99',1],['c56',5,1,'$4.99',1],['c58',5,1,'$3.79']],
+  [['c72',4,1,'$7.49'],['c70',3,1,'$5.99']],
+  [['c32',5,2,'$3.99']],
+  [['c66',11,1,'$3.29']]], base:['Broth case ×12','Rice case ×10','Soup case ×24','Local honey crate']}];
+document.getElementById('caps').innerHTML=caps.map((c,ci)=>`<div class="unit"><div class="sign" style="width:${EW*k+6}px"><span class="s">${c.sub}</span><span class="t">${c.sign}</span><div class="roundel">${c.r}</div></div>
+<div class="fix" style="width:${EW*k+6}px">${c.shelves.map((row,ri)=>{
+ let x=0;const items=row.map(it=>{if(it[0]==='GAP'){const g=EW-x;return `<div class="gap">Gap ${Math.round(g)} cm</div>`;}const [id,n,s,pr,ad]=it;const l=x;x+=W(id,n,k)/k;return `<span style="position:relative">${block(id,n,k,s)}<span class="fc" style="left:2px">×${n}</span></span>`;}).join('');
+ let x2=0;const tags=row.filter(i=>i[0]!=='GAP').map(([id,n,s,pr,ad])=>{const w=W(id,n,k);return `<div class="tag" style="width:${w}px">${ad?'<i>AD</i>':''}${pr}</div>`}).join('');
+ return `<div class="shelf ${ri==2||ri==3?'hero':''}" style="height:${(SH+4)*k}px;margin-bottom:${ri<6?0:0}px">${items}<div class="tags">${tags}</div></div>`}).join('')}
+<div class="base">${c.base.map(b=>`<div class="case">${b}</div>`).join('')}</div></div><div class="lbl mut">Endcap ${ci+1} · 4 ft · 7 shelves + base deck</div></div>`).join('');
+// ruler
+const fx=document.querySelector('.fix').getBoundingClientRect(), st=document.querySelector('.stage').getBoundingClientRect();
+const r=document.getElementById('ruler'); r.style.top=(fx.top-st.top)+'px'; r.style.height=fx.height+'px';
+const total=213+20; for(let cm=0;cm<=220;cm+=20){const d=document.createElement('div');d.style.top=(fx.height-(cm/total)*fx.height-6)+'px';d.textContent=cm;r.appendChild(d)}
+const sh=document.querySelectorAll('.unit:first-child .shelf'); const a=sh[2].getBoundingClientRect(), b=sh[3].getBoundingClientRect();
+const hb=document.getElementById('hb'); hb.style.top=(a.top-st.top-2)+'px'; hb.style.height=(b.bottom-a.top+4)+'px';
+// pins
+const pins=[['D1',245,118],['D3',24,a.top+30],['D4',474,640],['D5',474,250],['D2',474,700],['D6',24,190],['D7',474,868],['D8',874,860],['C9',786,62],['D10',1082,62],['C5',1050,330],['C15',1532,198],['C6',1050,440],['C23',1532,420],['C14',1532,770],['C17',378,62],['C7',1290,330]];
+pins.forEach(([t,x,y])=>{const p=document.createElement('div');p.className='pin'+(t[0]=='C'?' c':'');p.textContent=t;p.style.left=x+'px';p.style.top=y+'px';document.body.appendChild(p)});
+done();
+</script></body></html>

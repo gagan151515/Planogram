@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="kit.css"></head><body><script type="module">
+import {annot} from './annot.js';
+annot({title:'Today · Aisle planogram',sub:'Real photos at true scale is a strong start',img:'shots/now-aisle.png',
+pins:[['D13',1080,160,'chg','Only 1.5 of 3 sections fit. Show the whole aisle run at once, with a mini-map'],
+['D12',722,197,'chg','150% overfill is a tiny red number. Outline the shelf red and suggest the fix'],
+['D11',726,360,'rem','A % on every shelf is noise. One fill bar per section, flag only problems'],
+['D14',77,161,'add','No category bands or shopper-flow arrow above the sections'],
+['D16',60,300,'add','No shelf heights or numbers (S1 152 cm…) for the reset crew'],
+['D15',400,505,'add','No position codes or price tags under products'],
+['D2',1080,380,'chg','Empty sections look finished. Hatch empty space as a visible gap'],
+['D19',1120,40,'chg','Side A / Side B buttons far from the aisle. Make it a flip switch in the header'],
+['D17',95,850,'chg','Tray shows brand only. Add name, size and "fits shelf 2–5"']],
+boxes:[['Keep','True-scale product photos, drag from tray, stacking, undo.','var(--green)'],['Change','See the full aisle, codes and tags so a store can reset it without asking.','var(--amber)'],['Remove','Per-shelf % labels; giant empty tray area at the bottom (shrink it).','var(--red)']]});
+</script></body></html>

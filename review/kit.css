@@ -1,0 +1,26 @@
+@font-face{font-family:Geist;font-weight:400;src:url(../fonts/geist-sans-latin-400-normal.woff2)}
+@font-face{font-family:Geist;font-weight:500;src:url(../fonts/geist-sans-latin-500-normal.woff2)}
+@font-face{font-family:Geist;font-weight:600;src:url(../fonts/geist-sans-latin-600-normal.woff2)}
+@font-face{font-family:Geist;font-weight:700;src:url(../fonts/geist-sans-latin-700-normal.woff2)}
+@font-face{font-family:Gloock;src:url(../fonts/gloock-latin-400-normal.woff2)}
+@font-face{font-family:'Geist Mono';src:url(../fonts/geist-mono-latin-500-normal.woff2)}
+:root{--ink:#2a1f1c;--mut:#8c8079;--line:#e3ddd2;--soft:#efebe3;--paper:#faf8f3;--bg:#edece6;
+--acc:#8a2a2a;--acc-soft:#f4e6e2;--acc-deep:#6b1f1f;--green:#5b7f4c;--amber:#d39b3a;--red:#d2552e;--cool:#e6eceb;
+--shadow:0 24px 48px -12px rgba(42,31,28,.18),0 2px 6px rgba(0,0,0,.06)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,sans-serif;color:var(--ink);background:var(--bg);width:1600px;height:1000px;overflow:hidden;position:relative;-webkit-font-smoothing:antialiased}
+.serif{font-family:Gloock,serif;font-weight:400}
+.mono{font-family:'Geist Mono',monospace}
+.mut{color:var(--mut)}
+.card{background:#fff;border-radius:20px;box-shadow:var(--shadow)}
+.pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:8px 16px;font-size:14px;font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.07)}
+.pill.dk{background:var(--acc);color:#fff}
+.chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;letter-spacing:.02em}
+.add{background:#e3ecdd;color:#3f6131}.chg{background:#f8ecd3;color:#8a5f12}.rem{background:#f6dcd3;color:#a23a1c}
+/* numbered pin */
+.pin{position:absolute;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;font:700 12px Geist;display:grid;place-items:center;box-shadow:0 0 0 3px #fff,0 6px 14px rgba(0,0,0,.3);z-index:50}
+.pin.c{background:#1f3a5a}
+.ribbon{position:absolute;left:0;top:0;right:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 28px;background:var(--ink);color:#fff;font-size:15px;z-index:60}
+.ribbon b{font-family:Gloock;font-weight:400;font-size:22px}
+.ribbon .tagx{margin-left:auto;font-size:12px;opacity:.7}
+img.p{display:block;object-fit:fill}
