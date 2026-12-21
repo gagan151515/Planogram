@@ -24,7 +24,7 @@ export function sendEndcapDialog(ec, opts = {}) {
       <div data-list>${all.map(s => `<button class="srow" data-id="${s.id}"><span class="chk on">✓</span><span style="flex:1;font-size:15px">${esc(s.name)}</span>${s.region ? `<span class="mut" style="font-size:13px">${esc(s.region)}</span>` : ''}</button>`).join('')}</div>
       <div style="display:flex;gap:12px;margin:14px 0 0"><label style="flex:1"><div class="mut" style="font-size:13px">Runs from</div><input class="field" type="date" value="${from0}" data-from style="margin-top:4px"></label><label style="flex:1"><div class="mut" style="font-size:13px">To</div><input class="field" type="date" value="${to0}" data-to style="margin-top:4px"></label></div>
     </div><div><div class="mut" style="font-size:13px;margin-bottom:6px">What the stores will see</div><div class="send-pv" data-pv>${ecViewHTML(ec, 250)}</div></div></div>
-    <div class="foot"><span class="mut" style="font-size:12px;max-width:300px" data-note>${remote ? esc(opts.note || '') : 'Emails need the shared database. This copy only works in this browser.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill" data-test title="Email this only to you, to check how it looks">${icon('send')} Send a test to me</button><button class="pill ac" data-ok>${icon('send')} Send to ${label()}</button></span></div>`, (d, close) => {
+    <div class="foot"><span class="mut" style="font-size:12px;max-width:300px" data-note>${remote ? esc(opts.note || '') : 'Emails need the shared database. This copy only works in this browser.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${label()}</button></span></div>`, (d, close) => {
     const ok = $('[data-ok]', d), note = $('[data-note]', d);
     $$('.srow', d).forEach(r => r.addEventListener('click', () => {
       const id = r.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id);
@@ -42,14 +42,6 @@ export function sendEndcapDialog(ec, opts = {}) {
       watchMail(id, test ? 'The test email' : 'The endcap email');
       return id;
     }
-    $('[data-test]', d).addEventListener('click', async e => {
-      const btn = e.currentTarget, dt = dates(); if (!dt) return;
-      if (!remote) { toast('Emails need the shared database.'); return; }
-      btn.disabled = true; note.textContent = 'Making the picture and queuing the test…';
-      try { await mail(['me'], true, dt); note.textContent = 'Test queued. Your Google script emails it to you within about a minute.'; }
-      catch (err) { note.textContent = 'Could not queue the test: ' + err.message; }
-      btn.disabled = false;
-    });
     ok.addEventListener('click', async () => {
       const dt = dates(); if (!dt) return;
       if (!confirm(`Email ${ec.title} to ${label()} now?${opts.confirmMore ? '\n\n' + opts.confirmMore : ''}`)) return;

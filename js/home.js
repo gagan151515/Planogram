@@ -11,7 +11,7 @@ export function homeScreen(node) {
   const ec = S.endcap;
   const lastSend = ec.sends[ec.sends.length - 1];
   node.classList.add('home');
-  node.innerHTML = topbar([['Planogram']], `<button class="pill" data-nav="#/history" title="Endcaps sent to the stores">${icon('history')} History</button><span class="pill">${icon('package')} Products · ${PIDS.length}</span>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
+  node.innerHTML = topbar([['Planogram']], `<span class="pill">${icon('package')} Products · ${PIDS.length}</span>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
   <div class="home-head"><h1>Pick a store</h1><div class="sub mut">${S.stores.length} stores · or open the endcap you send to all of them</div></div>
   <div class="stores">${S.stores.map((st, i) => {
     const f = storeFill(st), dots = f >= 60 ? 3 : f >= 20 ? 2 : f > 0 ? 1 : 0;
