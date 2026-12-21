@@ -51,6 +51,7 @@ export function historyScreen(node) {
       e.stopPropagation();
       const id = b.dataset.hide, r = list.find(x => x.id === id);
       if (!confirm(`Remove “${r.meta.title}” from History?`)) return;
+      if (!confirm(`Are you sure? “${r.meta.title}” was sent to the stores. It will no longer show in History.`)) return;
       try { await hideArchive(id); } catch (err) { toast('Could not remove it: ' + err.message); return; }
       r.meta.hidden = true;
       if (openId === id) { openId = null; $('.hist-r', node).innerHTML = '<div class="mut hist-empty">Pick one on the left to see it.</div>'; }
