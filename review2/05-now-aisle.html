@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css"></head><body><script type="module">
+import {annot} from './annot.js';
+annot({title:'Today · Aisle planogram',sub:'New steel shelves; layout unchanged since round 1',img:'shots/now-aisle.png',
+pins:[['D20',1080,160,'chg','Only 1.5 of 3 sections fit. Show the whole aisle run + a mini-map'],
+['D21',77,161,'add','No category bands or shopper-flow arrow'],
+['D9',708,280,'rem','% on every shelf. One bar per section, flag problems only'],
+['D22',400,520,'add','No position codes (1-3-02) or price tags under products'],
+['C13',1080,380,'rem','Empty sample sections. Hide sample data until the real plan'],
+['D23',95,850,'chg','Tray shows brand only. Use your library: name, size, PLU; search by PLU']],
+boxes:[['Keep','True-scale photos, steel shelves, drag from tray, stacking.','var(--green)'],['Change','Full aisle + codes so a store can reset it alone.','var(--amber)'],['Remove','Per-shelf %, the oversized tray area.','var(--red)']]});
+</script></body></html>

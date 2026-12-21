@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css"><link rel="stylesheet" href="gondola.css">
+<style>
+.top{position:absolute;top:72px;left:28px;right:28px;display:flex;align-items:center;gap:10px}
+.alert{background:#fbe3da;color:var(--red);font-weight:700}
+h1{position:absolute;left:40px;top:128px;font-family:Gloock;font-weight:400;font-size:46px;color:var(--acc)}
+.sub{position:absolute;left:42px;top:186px;font-size:15px;color:var(--mut)}
+.kpis{position:absolute;left:28px;right:28px;top:222px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi{padding:16px 20px}.kpi small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}.kpi b{display:block;font-size:34px;margin:4px 0 2px}.kpi em{font-style:normal;font-size:12.5px}
+.up{color:var(--green)}.dn{color:var(--red)}
+.tbl{position:absolute;left:28px;top:356px;width:1010px;height:620px;padding:18px 20px}
+.tbl h3,.rc h3{font-family:Gloock;font-weight:400;font-size:22px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);text-align:left;padding:6px 8px;font-weight:600}
+td{padding:10px 8px;border-top:1px solid var(--soft);vertical-align:middle}
+.sn b{display:block;font-size:15px}.sn small{font-size:10.5px;color:var(--mut);letter-spacing:.08em}
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;padding:4px 10px;border-radius:99px}
+.ok{background:#e3ecdd;color:#3f6131}.late{background:#fbe3da;color:var(--red)}.wait{background:#f8ecd3;color:#8a5f12}
+.th{width:64px;height:46px;border-radius:8px;overflow:hidden;background:#d8d0c3;position:relative}
+.th .m{position:absolute;left:3px;top:3px;transform:none;transform-origin:0 0}
+.bar{width:120px;height:8px;border-radius:9px;background:var(--soft);overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px}.bar i{display:block;height:100%;background:var(--green)}
+.rc{position:absolute;right:28px;width:518px;padding:18px 20px}
+.tl{display:flex;justify-content:space-between;margin:12px 0 4px;position:relative}
+.tl:before{content:'';position:absolute;left:10px;right:10px;top:9px;height:2px;background:var(--line)}
+.tl div{position:relative;text-align:center;font-size:11.5px;width:80px}.tl i{display:block;width:20px;height:20px;border-radius:50%;margin:0 auto 4px;background:#fff;border:2px solid var(--line)}
+.tl .d i{background:var(--green);border-color:var(--green)}.tl .n i{background:var(--amber);border-color:var(--amber)}
+.cal div.r{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--soft);font-size:13.5px}
+.wk{font:600 12px 'Geist Mono';background:var(--soft);border-radius:6px;padding:3px 7px}
+</style></head><body>
+<div class="ribbon" style="background:#1f3a5a"><b>Mock-up · Home v2: endcaps first</b><span>This week's endcap, who set it, and the next themes straight from the form</span><span class="tagx">Proposal only · not live · numbers are samples</span></div>
+<div class="top"><span class="pill"><img src="../img/lfm-logo.png" style="width:24px;height:24px;border-radius:50%"> <b>Planogram HQ</b></span>
+<span class="pill">Mon Dec 22</span><span class="pill alert" style="margin-left:auto">⚠ 2 stores not set · 3 sheet changes</span><span class="pill">1 waiting for buyer</span><span class="pill dk">+ New endcap from the form</span></div>
+<h1>Endcaps this week</h1><div class="sub">Winter Warmers · runs Dec 28 – Jan 24 · sent Dec 18 · set by Fri Dec 26, 6 pm</div>
+<div class="kpis">
+<div class="card kpi"><small>Endcap set on time</small><b>4 / 6</b><em class="dn">Pitt Meadows due today · 207 St late</em></div>
+<div class="card kpi"><small>Photo match</small><b>95%</b><em class="up">avg of 4 store photos</em></div>
+<div class="card kpi"><small>Endcap sales (last theme)</small><b>+18%</b><em class="up">Holiday Baking vs normal shelf (POS)</em></div>
+<div class="card kpi"><small>Form items placed</small><b>24 / 24</b><em class="up">Sheet checked 12:40 · 3 new rows</em></div>
+</div>
+<div class="card tbl"><h3>Stores</h3>
+<table><tr><th>Store</th><th>Winter Warmers</th><th>Photo</th><th>Items from form</th><th>Set on</th><th>Endcap sales / wk</th><th></th></tr><tbody id="rows"></tbody></table><div style="margin-top:18px;padding:12px 14px 12px 50px;background:var(--paper);border-radius:12px;font-size:13px;line-height:1.6"><b>Who sees what:</b> HQ builds and approves. Store managers only see their task, the plan, a camera button and <b>Done</b>. Endcaps older than 3 weeks turn red. Aisle planograms stay off this page until real store plans are measured.</div></div>
+<div class="card rc" style="top:356px;height:300px"><h3>This week's endcap</h3><div class="mut" style="font-size:12.5px">Winter Warmers · approved by Grocery buyer Dec 18</div>
+<div style="display:flex;gap:16px;margin-top:10px"><div id="thumb" style="width:150px;height:150px;overflow:hidden;border-radius:10px;background:#eee9df;padding:6px"></div>
+<div style="flex:1;font-size:13px;line-height:1.7"><b>$2,100</b> expected / store / wk<br><b>34%</b> margin · <b>$450</b> vendor-funded<br><b>186</b> units per store · order sent<br><span class="up">▲ Week-to-date $9,840 (6 stores)</span></div></div>
+<div class="tl"><div class="d"><i></i>Draft</div><div class="d"><i></i>Approved</div><div class="d"><i></i>Sent</div><div class="n"><i></i>Set 4/6</div><div><i></i>Review sales</div></div></div>
+<div class="card rc cal" style="top:672px;height:304px"><h3>Promo calendar</h3><div class="mut" style="font-size:12.5px;margin-bottom:6px">Read from the Weekly Specials Form (Main Theme + Promo Start/End)</div>
+<div class="r"><span class="wk">Jan 25</span><b>Lunar New Year</b><span class="st ok" style="margin-left:auto">Approved</span></div>
+<div class="r"><span class="wk">Feb 8</span><b>Valentine's Treats</b><span class="st wait" style="margin-left:auto">In review</span></div>
+<div class="r"><span class="wk">Feb 22</span><b>Local Honey &amp; Jams</b><span class="st wait" style="margin-left:auto">Draft · 60%</span></div>
+<div class="r"><span class="wk">Mar 8</span><b>Spring Fresh</b><span class="st late" style="margin-left:auto">Not started</span></div></div>
+<script type="module">
+import {load,done} from '../review/kit.js'; import {endcaps} from './gondola.js'; const mini=(k)=>`<div style="display:flex;transform:scale(${k});transform-origin:0 0">${endcaps(1.4,{tags:1,base:1,lbl:false,gapPx:14,roundel:false})}</div>`;
+await load();
+document.getElementById('thumb').innerHTML=mini(.36);
+const S=[['Burnaby','ok','✓ Set Mon 9:42',1,82,'Dec 22','$2,310','▲'],['Coquitlam','ok','✓ Set Mon 10:15',1,74,'Dec 22','$2,180','▲'],['Richmond','wait','! 2 items missing',1,66,'Dec 22','$1,640','▼'],['Maple Ridge · Lougheed','ok','✓ Set Mon 2:20',1,58,'Dec 23','$1,920','▲'],['Pitt Meadows','wait','⏳ Due today 6 pm',0,61,'Dec 23','—',''],['Maple Ridge · 207 St','late','✗ Late · no photo',0,40,'—','—','']];
+const m=mini(.16);
+document.getElementById('rows').innerHTML=S.map(([n,c,t,ph,pl,lr,sl,ar])=>`<tr><td class="sn"><small>LFM</small><b>${n}</b></td><td><span class="st ${c}">${t}</span></td><td><div class="th">${ph?`<div class="m">${m}</div>`:''}</div></td><td>${ph?(n=='Richmond'?'<span class="dn">22 / 24</span>':'24 / 24'):'—'}</td><td>${lr}</td><td><b>${sl}</b> <span class="${ar=='▲'?'up':'dn'}">${ar}</span></td><td><span class="pill" style="padding:5px 12px;font-size:12px">${c=='late'?'Nudge':'Open'}</span></td></tr>`).join('');
+const pins=[['C10',20,140],['C11',874,62],['C2',360,212],['C8',1110,212],['C6',1500,212],['C5',300,372],['C20',870,180],['C14',44,890],['C1',1540,662],['C3',1330,106],['C12',1000,372]];
+pins.forEach(([t,x,y])=>{const p=document.createElement('div');p.className='pin c';p.textContent=t;p.style.left=x+'px';p.style.top=y+'px';document.body.appendChild(p)});
+done();
+</script></body></html>

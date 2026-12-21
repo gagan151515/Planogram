@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css"><link rel="stylesheet" href="gondola.css">
+<style>
+.ribbon{background:#1f3a5a}
+.top{position:absolute;top:70px;left:28px;right:28px;display:flex;gap:8px;align-items:center}
+.wrap{position:absolute;left:28px;right:28px;top:122px;bottom:24px;display:grid;grid-template-columns:400px 1fr;gap:16px}
+.list{padding:16px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs span{font-size:12.5px;padding:6px 12px;border-radius:99px;background:var(--soft)}.tabs .on{background:var(--acc);color:#fff}
+.h{display:flex;gap:12px;padding:10px;border-radius:14px;margin-bottom:8px;border:1px solid var(--line);background:var(--paper)}
+.h.on{border:2px solid var(--acc);background:#fff}
+.h .th{width:86px;height:70px;border-radius:8px;overflow:hidden;background:#e9ebed;flex:none}
+.h b{font-size:14.5px}.h small{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+.res{font-size:12px;font-weight:600;margin-top:4px}
+.up{color:var(--green)}.dn{color:var(--red)}
+.view{padding:18px 22px;position:relative}
+.view h2{font-family:Gloock;font-weight:400;font-size:28px}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.kp div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--mut)}.kp b{display:block;font-size:22px;color:var(--ink)}
+.trail{font-size:12.5px;line-height:1.9}
+.btn{display:inline-block;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;background:var(--soft);margin-right:6px}
+.btn.a{background:var(--acc);color:#fff}
+</style></head><body>
+<div class="ribbon"><b>Mock-up · History v2</b><span>Every sent endcap with its results, proof and a "Use again" button</span><span class="tagx">Proposal only · not live · numbers are samples</span></div>
+<div class="top"><span class="pill">← Back</span><span class="pill"><img src="../img/lfm-logo.png" style="width:24px;height:24px;border-radius:50%"> Planogram / <b>History</b></span><span class="pill" style="margin-left:auto">🔍 Search themes or items</span><span class="pill">Compare 2</span></div>
+<div class="wrap">
+ <div class="card list"><div class="tabs"><span class="on">Endcaps</span><span>Store planograms</span></div><div id="list"></div></div>
+ <div class="card view">
+  <div style="display:flex;align-items:center;gap:10px"><h2>Holiday Baking · Nov 30 – Dec 27</h2><span class="chip add" style="font-size:12px">Sent · finished</span></div>
+  <div class="mut" style="font-size:13px">Approved by Grocery buyer Nov 20 · sent Nov 21 to 6 stores + Head Office · 26 items</div>
+  <div class="kp"><div><b>6 / 6</b>set on time</div><div><b>+18%</b>sales vs normal shelf</div><div><b>3,140</b>units sold (6 stores)</div><div><b>Best</b>Burnaby · $2,610 / wk</div></div>
+  <div style="display:flex;gap:18px">
+   <div id="pv" style="width:600px;height:660px;overflow:hidden;background:#f3efe7;border-radius:14px;padding:10px 0 0 10px"></div>
+   <div style="flex:1">
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:6px">Store photos</div>
+    <div id="ph" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"></div>
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:14px 0 4px">Who did what</div>
+    <div class="trail">Nov 18 · Gagan imported 26 rows from the form<br>Nov 19 · Gagan saved (3 times) · 94% full<br>Nov 20 · Grocery buyer approved<br>Nov 21 · Sent to 6 stores + Head Office<br>Nov 28 · 6 / 6 stores set + photo</div>
+    <div style="margin-top:14px"><span class="btn a">Use again as a template</span><span class="btn">Download PDF</span><span class="btn">×</span></div>
+   </div>
+  </div>
+ </div>
+</div>
+<script type="module">
+import {load,done} from '../review/kit.js'; import {endcaps,signs} from './gondola.js';
+await load();
+signs[0]=['Holiday Baking','Bake together','2 for<br>$7'];signs[1]=['Holiday Pantry','Host night','Save<br>15%'];
+const big=endcaps(2,{tags:1,base:1,gapPx:24});
+document.getElementById('pv').innerHTML=`<div style="display:flex;transform:scale(.9);transform-origin:0 0">${big}</div>`;
+const sm=`<div style="display:flex;transform:scale(.11);transform-origin:0 0">${endcaps(2,{base:1,lbl:false,gapPx:10,roundel:false})}</div>`;
+const L=[['Winter Warmers','Dec 28 – Jan 24','Sent Dec 18 · 4/6 set so far','dn',0],['Holiday Baking','Nov 30 – Dec 27','+18% · 6/6 set','up',1],['Fall Harvest','Nov 2 – Nov 29','+11% · 6/6 set','up',0],['Halloween Treats','Oct 5 – Nov 1','+24% · 5/6 set','up',0],['Back to School','Sep 7 – Oct 4','+6% · 6/6 set','up',0]];
+document.getElementById('list').innerHTML=L.map(([n,d,r,c,on])=>`<div class="h ${on?'on':''}"><div class="th">${sm}</div><div><b>${n}</b><small>${d}</small><div class="res ${c}">${r}</div></div></div>`).join('');
+document.getElementById('ph').innerHTML=['Burnaby','Coquitlam','Richmond','Lougheed','Pitt Mdws','207 St'].map((s,i)=>`<div style="border-radius:8px;overflow:hidden;background:#2a2321;height:96px;position:relative"><div style="display:flex;transform:scale(.17) rotate(${i%2?2:-2}deg);transform-origin:0 0;position:absolute;left:8px;top:6px;filter:brightness(.9)">${endcaps(2,{base:1,lbl:false,gapPx:10,roundel:false})}</div><span style="position:absolute;left:4px;bottom:4px;background:#fff;border-radius:5px;font-size:10px;padding:1px 5px;font-weight:600">${s} ✓</span></div>`).join('');
+const pins=[['C8',800,250],['C9',1028,690],['C15',1028,520],['C2',1180,470],['C20',20,200],['D19',1240,700]];
+pins.forEach(([t,x,y])=>{const p=document.createElement('div');p.className='pin c';p.textContent=t;p.style.left=x+'px';p.style.top=y+'px';document.body.appendChild(p)});
+done();
+</script></body></html>

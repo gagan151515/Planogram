@@ -1,0 +1,50 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css">
+<style>
+.cols{position:absolute;left:28px;right:28px;top:160px;bottom:330px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.col{padding:18px 20px}
+.col h3{font-family:Gloock;font-weight:400;font-size:26px;display:flex;align-items:center;gap:10px}
+.col h3 span{font:700 13px Geist;border-radius:99px;padding:3px 10px}
+.it{display:flex;gap:10px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--soft);font-size:13.5px;line-height:1.3}
+.ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.d .ic{background:#e3ecdd;color:#3f6131}.p .ic{background:#f8ecd3;color:#8a5f12}.o .ic{background:#f6dcd3;color:#a23a1c}
+.it small{display:block;color:var(--mut);font-size:12px}
+h1{position:absolute;left:40px;top:74px;font-family:Gloock;font-weight:400;font-size:40px;color:var(--acc)}
+.sub{position:absolute;left:42px;top:128px;color:var(--mut);font-size:14.5px}
+</style></head><body>
+<div class="ribbon" style="background:var(--ink)"><b>Round 2 · What changed since the first review</b><span>Checked the live site on Dec 21 (main, PRs 11–20)</span><span class="tagx">Ref numbers = round 1</span></div>
+<h1>Good progress on sending. The endcap itself still looks empty.</h1><div class="sub">10 done · 4 partly · 10 still open from round 1</div>
+<div class="cols">
+<div class="card col d"><h3>Done <span style="background:#e3ecdd;color:#3f6131">10</span></h3>
+<div class="it"><span class="ic">✓</span><div>Real steel gondola shelves<small>endcap + aisles look like the store</small></div></div>
+<div class="it"><span class="ic">✓</span><div>Back button on every page</div></div>
+<div class="it"><span class="ic">✓</span><div>History of sent endcaps<small>clean view, × delete</small></div></div>
+<div class="it"><span class="ic">✓</span><div>Send by email to 6 stores + Head Office</div></div>
+<div class="it"><span class="ic">✓</span><div>Store preview + "Send a test to me"</div></div>
+<div class="it"><span class="ic">✓</span><div>Import a theme from the Weekly Specials Form</div></div>
+<div class="it"><span class="ic">✓</span><div>Check for changes against the form</div></div>
+<div class="it"><span class="ic">✓</span><div>Too-full warning + Spread evenly / Squeeze</div></div>
+<div class="it"><span class="ic">✓</span><div>Save updates the same endcap</div></div>
+<div class="it"><span class="ic">✓</span><div>Size readout when an item is selected</div></div></div>
+<div class="card col p"><h3>Partly <span style="background:#f8ecd3;color:#8a5f12">4</span></h3>
+<div class="it"><span class="ic">◐</span><div>Approval (C9)<small>test email yes, buyer sign-off no</small></div></div>
+<div class="it"><span class="ic">◐</span><div>Flyer items check (C15)<small>change check yes, pre-send check no</small></div></div>
+<div class="it"><span class="ic">◐</span><div>Dated names (C17)<small>dates in Send, title still "Spring endcap"</small></div></div>
+<div class="it"><span class="ic">◐</span><div>Over-full warnings (D12)<small>endcap yes, aisles no</small></div></div></div>
+<div class="card col o"><h3>Still open <span style="background:#f6dcd3;color:#a23a1c">10</span></h3>
+<div class="it"><span class="ic">○</span><div>Shelves look empty (1 facing each)</div></div>
+<div class="it"><span class="ic">○</span><div>Hero zone at eye level</div></div>
+<div class="it"><span class="ic">○</span><div>Price tags, FLYER badges, facings chips</div></div>
+<div class="it"><span class="ic">○</span><div>Sign from the form (theme + sub theme)</div></div>
+<div class="it"><span class="ic">○</span><div>Store "set + photo" proof</div></div>
+<div class="it"><span class="ic">○</span><div>Home still "Pick a store"</div></div>
+<div class="it"><span class="ic">○</span><div>Promo calendar</div></div>
+<div class="it"><span class="ic">○</span><div>Aisle: full view, codes, bands</div></div>
+<div class="it"><span class="ic">○</span><div>Sample data and "Not sent yet" pill</div></div>
+<div class="it"><span class="ic">○</span><div>% on every shelf</div></div></div>
+</div>
+<div class="card" style="position:absolute;left:28px;right:28px;bottom:24px;height:290px;padding:14px 20px;display:flex;gap:20px;align-items:center">
+<div style="width:200px"><div style="font-family:Gloock;font-size:26px">Endcap screen</div><div class="mut" style="font-size:13px;margin-top:6px">Left: Dec 20 (round 1)<br>Right: today<br><br>The shelves now look real. Next: make them look full and sold.</div></div>
+<img src="../review/shots/now-endcap.png" style="height:256px;border-radius:10px;box-shadow:var(--shadow)">
+<div style="font-size:30px;color:var(--mut)">→</div>
+<img src="shots/now-endcap.png" style="height:256px;border-radius:10px;box-shadow:var(--shadow)"></div>
+<script type="module">import {done} from '../review/kit.js'; done();</script></body></html>

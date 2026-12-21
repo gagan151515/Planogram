@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css"></head><body><script type="module">
+import {annot} from './annot.js';
+annot({title:'Today · Send to stores',sub:'Big step up: preview, Head Office, dates, test email',img:'shots/now-send.png',
+pins:[['D18',200,390,'chg','Store names wrap to 3 lines. Use short names: "Maple Ridge 207"'],
+['D17',880,450,'add','Preview shows the picture only. Add the item list: PLU, shelf, facings'],
+['C7',420,680,'add','Add order units per store (facings × depth) so receiving can plan'],
+['C5',205,588,'chg','"Runs from / To" but no set-by date. Add "Set by Fri 6 pm" + overdue alert'],
+['C6',560,172,'add','No pre-send check: items with no photo, size or PLU match, items still to add'],
+['C3',1060,769,'add','Goes straight to stores. Head Office approves first, then stores get it'],
+['C21',780,143,'chg','Email = a picture. Add a phone-friendly store page with "Set + photo"']],
+boxes:[['Keep','Store ticks, Head Office line, preview, "Send a test to me".','var(--green)'],['Change','Make it a 3-step Review → Approve → Send with checks and deadlines.','var(--amber)'],['Remove','Store addresses in this list (names are enough here).','var(--red)']]});
+</script></body></html>
