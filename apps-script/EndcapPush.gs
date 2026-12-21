@@ -1,5 +1,5 @@
 /**
- * Sends the Weekly Specials Form's End Cap rows to the Planogram website, every 15 minutes.
+ * Sends the Weekly Specials Form's End Cap rows to the Planogram website, within a minute of any change.
  *
  * Runs under YOUR Google account, so the form and the LBoss file stay restricted. It sends only the
  * rows marked "End Cap" (theme, dates, PLU, brand, description, size) and each item's LBoss photo link.
@@ -10,7 +10,7 @@
  *  2. Go to script.google.com → New project. Paste this whole file over the sample code. Save.
  *  3. At the top pick the function "setup" and click Run. Allow the access Google asks for
  *     (your own script reading your own sheets and sending to your site).
- *  That's it: it sends now and then every 15 minutes. Click Run on "push" any time to send straight away.
+ *  That's it: it sends now, then checks the form every minute and sends when it changed. Click Run on "push" any time to send straight away.
  */
 const FORM_ID = 'PASTE_WEEKLY_SPECIALS_FORM_ID';
 const FORM_TAB = 'Weekly Specials Form';
@@ -22,15 +22,21 @@ const SECRET = 'PASTE_THE_SECRET_FROM_THE_SQL';
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('push').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('push').timeBased().everyMinutes(1).create();
   push(true);
 }
 
 function push(force) {
+  const props = PropertiesService.getScriptProperties();
+  // Cheap check every minute: only read the form when it was edited since the last look
+  // (and at least every 6 hours, so the site knows the link still works and LBoss photos stay fresh).
+  const edited = String(DriveApp.getFileById(FORM_ID).getLastUpdated().getTime());
+  const stale = Date.now() - Number(props.getProperty('sent') || 0) >= 6 * 3600e3;
+  if (force !== true && !stale && props.getProperty('edited') === edited) return;
+  props.setProperty('edited', edited);
   const rows = endcapRows();
   const json = JSON.stringify(rows);
   const hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, json));
-  const props = PropertiesService.getScriptProperties();
   // only when something changed (and at least every 6 hours, so the site knows the link still works)
   if (force !== true && props.getProperty('hash') === hash && Date.now() - Number(props.getProperty('sent') || 0) < 6 * 3600e3) return;
   const r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/push_endcap_feed', {

@@ -401,3 +401,8 @@ h1{font-size:50px;color:var(--acc)}
 .ec-main.has-miss .zoom-ctl{right:290px}
 .gconn{display:flex;gap:18px;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .adv{margin-top:14px;font-size:14px}.adv summary{cursor:pointer;color:var(--mut)}
+
+.ec-fit{display:inline-flex;align-items:center;gap:10px;margin-left:auto}
+.ec-fit .fitwarn{color:var(--red);font-size:13px;font-weight:600}
+.ec-fit .sqz{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none}
+.ec-shelf.squeezed{justify-content:flex-start}

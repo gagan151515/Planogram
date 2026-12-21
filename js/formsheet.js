@@ -24,7 +24,7 @@ export function rowsFromPaste(table) {
 }
 
 // Private Google script. Returns { rows: [{ theme, sub, start, end, plu, brand, desc, size, ad, img, lbDesc, lbSize }] }
-// Where the rows come from: the Google script that sends them to the site's database every 15 minutes
+// Where the rows come from: the Google script that sends them to the site's database about a minute after the form changes
 // (no settings needed), Google sign-in, or a Google script web app (address and key).
 export let feedInfo = null; // { at } of the last rows the Google script sent
 export async function fetchFeed(api) {
