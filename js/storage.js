@@ -66,7 +66,7 @@ export async function loadState() {
   if (!remote) return readLocal();
   setStatus('loading');
   // Past endcaps and planograms (archive:…) are loaded only when the History screen opens.
-  const { data, error } = await client().from('planogram_docs').select('id,data').not('id', 'like', 'archive:%').not('id', 'like', 'feed:%');
+  const { data, error } = await client().from('planogram_docs').select('id,data').not('id', 'like', 'archive:%').not('id', 'like', 'feed:%').not('id', 'like', 'outbox:%');
   if (error) { setStatus('error'); throw error; }
   setStatus('saved');
   if (!data.length) return null; // first run: caller seeds and saves
@@ -142,6 +142,27 @@ export async function getArchive(id) {
   const { data, error } = await client().from('planogram_docs').select('data').eq('id', id).maybeSingle();
   if (error) throw error;
   return data ? data.data.data : null;
+}
+// Take an entry off the History list. It is only hidden (kept in the database), so it can't be lost by a slip.
+export async function hideArchive(id) {
+  if (!remote) { const a = readArch(); if (a[id]) { a[id].meta.hidden = true; writeArch(a); } return; }
+  const { data, error } = await client().from('planogram_docs').select('data').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  data.data.meta = { ...data.data.meta, hidden: true };
+  const r = await client().from('planogram_docs').upsert({ id, data: data.data, updated_at: new Date().toISOString(), updated_by: userEmail() });
+  if (r.error) throw r.error;
+}
+// Emails waiting for the Google script to send them ("outbox:<time>" rows).
+export async function queueMail(id, doc) {
+  const { error } = await client().from('planogram_docs').insert({ id, data: { ...doc, by: userEmail() }, updated_at: new Date().toISOString(), updated_by: userEmail() });
+  if (error) throw error;
+}
+export async function mailStatus(id) {
+  if (!remote) return null;
+  const { data, error } = await client().from('planogram_docs').select('status:data->>status,note:data->>note').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data;
 }
 // The End Cap rows the Google script sends (apps-script/EndcapPush.gs). null if it never sent any.
 export async function getFeedDoc() {
