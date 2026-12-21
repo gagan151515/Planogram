@@ -324,3 +324,21 @@ h1{font-size:50px;color:var(--acc)}
 .it .itx .ic{width:12px;height:12px}
 .it:hover .itx,.it.sel .itx{display:grid}
 .it .itx:hover{background:var(--red);color:#fff}
+
+/* Steel gondola shelves (endcap + aisles): pegboard back, steel shelf edges, base kick plate */
+:root{--peg:#e4e6e8;--peg-hole:#aeb3b8;--upright:#b3b8bd;--lip:linear-gradient(#fff,#e9ebed 30%,#c3c8cc 80%,#9ea4a9)}
+.ec-unit .ec-body,.sec .box .bay{background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1 var(--kick),transparent var(--kick)),radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg);border:0;border-left:10px solid var(--upright);border-right:10px solid var(--upright);box-shadow:inset 8px 0 10px -8px rgba(0,0,0,.35),inset -8px 0 10px -8px rgba(0,0,0,.35)}
+.ec-unit .ec-body{--kick:30px;padding:6px 6px 34px}
+.sec .box .bay{--kick:18px;padding:4px 4px 20px;gap:0;border-radius:4px}
+.ec-unit .ec-shelf,.sec .box .bay .shf{border-bottom:0;background:linear-gradient(rgba(0,0,0,.14),transparent 18px)}
+.ec-unit .ec-shelf{margin-bottom:12px}
+.sec .box .bay .shf{padding-bottom:10px}
+.ec-unit .ec-shelf::after,.sec .box .bay .shf::after{content:"";position:absolute;left:0;right:0;background:var(--lip);box-shadow:0 7px 8px -4px rgba(0,0,0,.35);border-radius:1px;pointer-events:none;z-index:3}
+.ec-unit .ec-shelf::after{bottom:-12px;height:12px}
+.sec .box .bay .shf::after{bottom:0;height:10px}
+.ec-unit .ec-shelf.eye::after,.sec .box .bay .shf.eye::after{border-top:2px solid var(--acc)}
+.ec-unit .ec-shelf.over::after,.sec .box .bay .shf.over::after{border-top:2px solid var(--red)}
+.ec-unit .ec-shelf.drop,.sec .box .bay .shf.drop{background:rgba(138,42,42,.1)}
+.ec-unit .ec-shelf .eyelbl{z-index:4;background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px;left:0}
+.ec-unit .ec-shelf .gauge{background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px}
+.ec-unit .it img,.sec .box .blk img{filter:drop-shadow(2px 2px 2px rgba(0,0,0,.25))}
