@@ -195,8 +195,8 @@ export function endcapScreen(node) {
   // ---------- zoom ----------
   // Sizes inside an endcap are in cqw (% of its width), so zooming just changes the endcap's width.
   const GAP = .3; // gap between the two endcaps, as a share of one endcap's width
-  const unitH = u => u * (ec.shelves.length * ecShelfH() / ec.w) + 70; // shelves + sign + label, px
-  const fitW = () => Math.max(120, Math.min((stage.clientWidth - 48) / (2 + GAP), (stage.clientHeight - 40 - 70) / (ec.shelves.length * ecShelfH() / ec.w)));
+  const unitH = u => u * (ec.shelves.length * ecShelfH() / ec.w) + 98 + ec.shelves.length * 12; // shelves + shelf edges + base + sign + label, px
+  const fitW = () => Math.max(120, Math.min((stage.clientWidth - 48) / (2 + GAP), (stage.clientHeight - 40 - 98 - ec.shelves.length * 12) / (ec.shelves.length * ecShelfH() / ec.w)));
   function applyZoom(u, cx, cy) {
     // keep the point under the mouse (or the middle of the view) in place while zooming
     const sr = stage.getBoundingClientRect();
