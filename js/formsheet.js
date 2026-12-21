@@ -1,5 +1,5 @@
-// The Weekly Specials Form: reading its End Cap rows, either through the private Google script
-// (apps-script/EndcapFeed.gs, the sheet stays restricted) or from rows copied out of the sheet and pasted.
+// The Weekly Specials Form: reading its End Cap rows, with Google sign-in (js/google.js), through the private
+// Google script (apps-script/EndcapFeed.gs), or from rows copied out of the sheet and pasted. The sheet stays restricted.
 
 export const isEndcap = ad => /end\s*-?\s*cap/i.test(ad || '');
 
@@ -25,11 +25,14 @@ export function rowsFromPaste(table) {
 
 // Private Google script. Returns { rows: [{ theme, sub, start, end, plu, brand, desc, size, ad, img, lbDesc, lbSize }] }
 export async function fetchFeed(api) {
+  if (api && api.mode === 'google') { const { googleFeed } = await import('./google.js'); return (await googleFeed()).filter(r => isEndcap(r.ad)); }
   if (!api || !api.url) throw new Error('the sheet is not connected yet');
   const u = new URL(api.url);
   u.searchParams.set('key', api.key || '');
   u.searchParams.set('action', 'endcap');
-  const r = await fetch(u, { redirect: 'follow' });
+  let r;
+  try { r = await fetch(u, { redirect: 'follow' }); }
+  catch (e) { throw new Error('Google asked for a sign-in, so the site could not read it. In the script: Deploy → Manage deployments → edit → "Who has access" must be "Anyone" (not "Anyone within sft26.com"), then Deploy'); }
   if (!r.ok) throw new Error('the Google script answered ' + r.status);
   const t = await r.text();
   let j;
