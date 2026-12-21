@@ -23,9 +23,9 @@ export function homeScreen(node) {
     </div>`;
   }).join('')}</div>
   <div class="card ec-card float" style="animation-delay:-2.4s" tabindex="0" role="button" aria-label="Open endcap">
-    <div class="prev"><div class="sign">${esc(ec.sign)}</div>${endcapMini(ec)}</div>
-    <div style="flex:1;min-width:0"><div style="opacity:.6;font-size:14px">Endcap</div><div class="ttl">${esc(ec.title)}</div>
-      <div style="opacity:.7;font-size:16px;max-width:460px">One endcap, designed once and sent to all ${S.stores.length} stores. Items come in from your ad sheet.</div>
+    <div class="prev two"><div><div class="sign">${esc(ec.sign)}</div>${endcapMini(ec, 130, 200)}</div><div><div class="sign">${esc(ec.sign2 || '')}</div>${endcapMini({ ...ec, shelves: ec.shelves2 || [] }, 130, 200)}</div></div>
+    <div style="flex:1;min-width:0"><div style="opacity:.6;font-size:14px">Endcaps</div><div class="ttl">${esc(ec.title)}</div>
+      <div style="opacity:.7;font-size:16px;max-width:460px">Two endcaps side by side, designed together and sent to all ${S.stores.length} stores. Items come in from your ad sheet.</div>
       <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><span class="pill" style="color:var(--ink)">${icon('shopping-cart')} Open endcap ${icon('arrow-right')}</span><span class="pill" style="background:var(--acc-deep);color:#f3efe6;box-shadow:none">${lastSend ? `Last sent to ${lastSend.stores.length} stores · ${new Date(lastSend.at).toLocaleDateString()}` : 'Not sent yet'}</span></div></div>
   </div>
   <div class="home-note mut">Aisle counts and floor layouts are samples until the real store plans arrive. Click the pencil to rename a store.</div>`;

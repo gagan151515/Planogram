@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-// The one endcap, designed here and sent to every store.
+// The endcaps (two side by side, set up at the same time), designed here and sent to every store.
 import { remote } from './storage.js';
 import { state, persist, P, PIDS, spreadItems, itemW, itemH } from './data.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, reduced } from './util.js';
@@ -13,20 +13,26 @@ export function endcapScreen(node) {
   let sel = null;          // selected item key
   let dropKey = null;
   const byKey = () => Object.fromEntries(ec.items.map(i => [i.key, i]));
-  const onBoard = () => new Set(ec.shelves.flat());
+  // Endcap 1 rows live in ec.shelves, endcap 2 in ec.shelves2. Both share width, shelf count and eye level.
+  const caps = () => [ec.shelves, ec.shelves2];
+  const setCap = (c, rows) => { if (c) ec.shelves2 = rows; else ec.shelves = rows; };
+  const allRows = () => caps().flat();
+  const onBoard = () => new Set(allRows().flat());
+  const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
+  let zoom = null;         // px width of one endcap; null = fit to screen
   const hist = history(() => S.endcap, v => { S.endcap = v; ec = v; draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
   const commit = () => { persist(); };
 
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-import>${icon('sheet')} Import from Google Sheet</button><button class="pill dk" data-send>${icon('rocket')} Send to ${S.stores.length} stores</button>`) + `
   <div class="card help-card"><b style="font-size:18px">Adjusting items</b>
-    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf or down to another shelf.'], ['layers', 'Stack', 'Select an item and stack it two or three high when it fits the shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
+    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf, to another shelf, or across to the other endcap.'], ['search', 'Zoom', 'Scroll the mouse wheel over the endcaps to zoom. Drag an empty spot to move around.'], ['layers', 'Stack', 'Select an item and stack it two or three high when it fits the shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
     <div class="sel-box" style="margin-top:20px"></div>
   </div>
   <div class="card ec-main">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px"><b class="ec-title" style="font-size:20px;outline:none" spellcheck="false">${esc(ec.title)}</b><span class="tag ec-meta"></span></div>
-    <div class="ec-sign" spellcheck="false">${esc(ec.sign)}</div>
-    <div class="ec-body"></div>
+    <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Double-click to edit the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
+    <div class="zoom-ctl"><button data-z="-1" aria-label="Zoom out" title="Zoom out">${icon('minus')}</button><button data-zfit title="Fit both endcaps on screen">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in">${icon('plus')}</button></div>
   </div>
   <div class="card items-card">
     <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Items</b><button class="pill flat sm" data-sync>${icon('refresh-cw')} Sync sheet</button></div>
@@ -36,7 +42,9 @@ export function endcapScreen(node) {
   <div class="toolbar"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-import>${icon('sheet')} Import from sheet</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-signbtn>${icon('signpost')} Header sign</button><button data-undo disabled>${icon('undo-2')} Undo</button></div>`;
   bindNav(node, nav);
 
-  const body = $('.ec-body', node);
+  const stage = $('.ec-stage', node);
+  const world = $('.ec-world', node);
+  const body = stage; // all shelves of both endcaps
 
   // Items are drawn at true proportions against the endcap width (cqw), so they touch side by side.
   // it.s = how many high the item is stacked.
@@ -55,15 +63,15 @@ export function endcapScreen(node) {
 
   function draw(stagger) {
     const K = byKey();
-    body.innerHTML = ec.shelves.map((row, ri) => {
+    caps().forEach((rows, c) => { $(`.ec-body[data-cap="${c}"]`, node).innerHTML = rows.map((row, ri) => {
       const used = row.reduce((t, k) => t + (K[k] ? itemW(K[k]) * K[k].f : 0), 0);
       const over = used > ec.w + .01;
-      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k], ri) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
-    }).join('');
+      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-cap="${c}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k], ri) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
+    }).join(''); });
     if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
     dropKey = null;
     const n = onBoard().size;
-    $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · ${n} on endcap`;
+    $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · 2 endcaps · ${n} items`;
     $('.src', node).textContent = ec.source.label + (ec.source.column ? ` · rows where “${ec.source.column}” contains Endcap` : '');
     drawList();
     drawSel();
@@ -84,8 +92,8 @@ export function endcapScreen(node) {
         const K = byKey();
         // put it back on the shelf with the most free space
         let best = 0, bestFree = -1e9;
-        ec.shelves.forEach((row, ri) => { const free = ec.w - row.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0); if (free > bestFree) { bestFree = free; best = ri; } });
-        ec.shelves[best].push(k);
+        allRows().forEach((row, ri) => { const free = ec.w - row.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0); if (free > bestFree) { bestFree = free; best = row; } });
+        best.push(k);
         dropKey = k;
         commit();
       }
@@ -109,7 +117,7 @@ export function endcapScreen(node) {
   function removeSel() {
     if (!sel) return;
     hist.push();
-    ec.shelves = ec.shelves.map(r => r.filter(k => k !== sel));
+    without(sel);
     commit(); toast('Taken off the endcap. It is still in the items list.'); sel = null; draw();
   }
 
@@ -154,7 +162,7 @@ export function endcapScreen(node) {
           const under = document.elementFromPoint(e.clientX, e.clientY);
           const sh = under && under.closest('.ec-shelf');
           if (!sh) { target = null; g.tip(''); return; }
-          const ri = +sh.dataset.row;
+          const ri = +sh.dataset.row, c = +sh.dataset.cap;
           const its = $$('.it', sh).filter(x => x !== n);
           let idx = its.length, x = null;
           for (let k = 0; k < its.length; k++) { const r = its[k].getBoundingClientRect(); if (e.clientX < r.left + r.width / 2) { idx = k; x = r.left; break; } }
@@ -162,16 +170,16 @@ export function endcapScreen(node) {
           if (x == null) x = its.length ? its[its.length - 1].getBoundingClientRect().right + 2 : sr.left + 2;
           sh.classList.add('drop');
           sh.appendChild(el(`<i class="ins" style="left:${x - sr.left}px"></i>`));
-          target = { ri, idx };
-          g.tip(`Shelf ${ri + 1}${ec.eye.includes(ri) ? ' · eye level' : ''}`);
+          target = { c, ri, idx };
+          g.tip(`Endcap ${c + 1} · Shelf ${ri + 1}${ec.eye.includes(ri) ? ' · eye level' : ''}`);
         },
         onEnd() {
           g.remove();
           $$('.ins', body).forEach(x => x.remove());
           if (!target) { draw(); return; }
           hist.push();
-          ec.shelves = ec.shelves.map(r => r.filter(k => k !== key));
-          ec.shelves[target.ri].splice(target.idx, 0, key);
+          without(key);
+          caps()[target.c][target.ri].splice(target.idx, 0, key);
           dropKey = key;
           commit(); draw();
         },
@@ -199,8 +207,9 @@ export function endcapScreen(node) {
     n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } if (e.key === 'Escape') { n.textContent = ec[field]; n.blur(); } };
     n.onblur = () => { n.contentEditable = 'false'; const v = n.textContent.trim(); if (v && v !== ec[field]) { hist.push(); ec[field] = v.slice(0, 60); commit(); } n.textContent = ec[field]; };
   };
-  $('[data-signbtn]', node).addEventListener('click', () => editable($('.ec-sign', node), 'sign'));
-  $('.ec-sign', node).addEventListener('dblclick', e => editable(e.currentTarget, 'sign'));
+  const signField = c => (+c ? 'sign2' : 'sign');
+  $('[data-signbtn]', node).addEventListener('click', () => { const c = sel && ec.shelves2.flat().includes(sel) ? 1 : 0; editable($(`.ec-sign[data-cap="${c}"]`, node), signField(c)); });
+  $$('.ec-sign', node).forEach(n => n.addEventListener('dblclick', e => editable(e.currentTarget, signField(n.dataset.cap))));
   $('.ec-title', node).addEventListener('dblclick', e => editable(e.currentTarget, 'title'));
   $('[data-undo]', node).addEventListener('click', () => { if (hist.undo()) commit(); });
   $$('[data-import]', node).forEach(b => b.addEventListener('click', () => importDialog()));
@@ -208,11 +217,53 @@ export function endcapScreen(node) {
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
 
+  // ---------- zoom ----------
+  // Sizes inside an endcap are in cqw (% of its width), so zooming just changes the endcap's width.
+  const GAP = .3; // gap between the two endcaps, as a share of one endcap's width
+  const unitH = u => u * (ec.shelves.length * ecShelfH() / ec.w) + 70; // shelves + sign + label, px
+  const fitW = () => Math.max(120, Math.min((stage.clientWidth - 48) / (2 + GAP), (stage.clientHeight - 40 - 70) / (ec.shelves.length * ecShelfH() / ec.w)));
+  function applyZoom(u, cx, cy) {
+    // keep the point under the mouse (or the middle of the view) in place while zooming
+    const sr = stage.getBoundingClientRect();
+    if (cx == null) { cx = sr.left + stage.clientWidth / 2; cy = sr.top + stage.clientHeight / 2; }
+    const u0 = $('.ec-unit', node), r0 = u0.getBoundingClientRect();
+    const fx = (cx - r0.left) / (r0.width || 1), fy = (cy - r0.top) / (r0.height || 1);
+    zoom = u;
+    $$('.ec-unit', node).forEach(n => { n.style.width = u + 'px'; });
+    $('.ec-gap', node).style.width = (u * GAP) + 'px';
+    const r1 = u0.getBoundingClientRect();
+    stage.scrollLeft += r1.left + fx * r1.width - cx;
+    stage.scrollTop += r1.top + fy * r1.height - cy;
+    $('[data-zfit]', node).textContent = Math.round(u / fitW() * 100) + '%';
+    if (Math.abs(u - fitW()) < 1) $('[data-zfit]', node).textContent = 'Fit';
+  }
+  const fit = () => applyZoom(fitW());
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0015));
+    applyZoom(Math.max(fitW() * .5, Math.min(fitW() * 5, zoom * f)), e.clientX, e.clientY);
+  }, { passive: false });
+  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => applyZoom(Math.max(fitW() * .5, Math.min(fitW() * 5, zoom * (+b.dataset.z > 0 ? 1.25 : .8))))));
+  $('[data-zfit]', node).addEventListener('click', fit);
+  // drag an empty spot to move around when zoomed in
+  stage.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('.it,.ec-sign,.hd')) return;
+    const x0 = e.clientX, y0 = e.clientY, l0 = stage.scrollLeft, t0 = stage.scrollTop;
+    let moved = false;
+    const mv = ev => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) { moved = true; stage.classList.add('panning'); } stage.scrollLeft = l0 - (ev.clientX - x0); stage.scrollTop = t0 - (ev.clientY - y0); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); stage.classList.remove('panning'); if (!moved && sel) { sel = null; draw(); } };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
+  const onResize = () => { if (zoom == null || Math.abs(zoom - fitW()) < 2) fit(); };
+  addEventListener('resize', onResize);
+
   draw(true);
+  fit();
+  requestAnimationFrame(fit);
 
   // ---------- dialogs ----------
   function shelvesDialog() {
-    dialog(`<h2>Shelves</h2><div class="mut" style="margin-top:4px">Endcap ${Math.round(ec.w)} cm wide. Eye-level shelves are marked in blue.</div>
+    dialog(`<h2>Shelves</h2><div class="mut" style="margin-top:4px">Each endcap is ${Math.round(ec.w)} cm wide. Both endcaps use the same shelves. Eye-level shelves are marked in blue.</div>
       <div style="display:flex;gap:14px;margin-top:18px;align-items:end"><label style="flex:1"><div class="mut" style="font-size:13px">Number of shelves</div><input class="field" type="number" min="3" max="10" value="${ec.shelves.length}" data-n></label>
       <label style="flex:2"><div class="mut" style="font-size:13px">Eye-level shelves (from the top, comma separated)</div><input class="field" value="${ec.eye.map(i => i + 1).join(', ')}" data-eye></label></div>
       <div class="foot"><span class="mut" style="font-size:13px">Items on removed shelves move to the bottom shelf.</span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>Apply</button></span></div>`, (d, close) => {
@@ -221,10 +272,12 @@ export function endcapScreen(node) {
         const n = Math.max(3, Math.min(10, +$('[data-n]', d).value || 7));
         const eye = $('[data-eye]', d).value.split(/[,\s]+/).map(x => +x - 1).filter(x => x >= 0 && x < n);
         hist.push();
-        if (n < ec.shelves.length) { const extra = ec.shelves.splice(n).flat(); ec.shelves[n - 1].push(...extra); }
-        while (ec.shelves.length < n) ec.shelves.push([]);
+        caps().forEach(rows => {
+          if (n < rows.length) { const extra = rows.splice(n).flat(); rows[n - 1].push(...extra); }
+          while (rows.length < n) rows.push([]);
+        });
         ec.eye = eye;
-        commit(); close(); draw();
+        commit(); close(); draw(); fit();
       });
     });
   }
@@ -234,7 +287,7 @@ export function endcapScreen(node) {
     const d0 = new Date(); d0.setDate(d0.getDate() + ((8 - d0.getDay()) % 7 || 7));
     const d1 = new Date(d0); d1.setDate(d1.getDate() + 27);
     const iso = d => d.toISOString().slice(0, 10);
-    dialog(`<h2>Send ${esc(ec.title)}</h2><div class="mut" style="font-size:15px;margin-bottom:12px">Each store gets this layout.</div>
+    dialog(`<h2>Send ${esc(ec.title)}</h2><div class="mut" style="font-size:15px;margin-bottom:12px">Each store gets both endcaps.</div>
       <div data-list>${S.stores.map(s => `<button class="srow" data-id="${s.id}"><span class="chk on">✓</span><span style="flex:1;font-size:15px">${esc(s.name)}</span><span class="mut" style="font-size:14px">${esc(s.region)}</span></button>`).join('')}</div>
       <div style="display:flex;gap:12px;margin:18px 0"><label style="flex:1"><div class="mut" style="font-size:13px">Runs from</div><input class="field" type="date" value="${iso(d0)}" data-from style="margin-top:4px"></label><label style="flex:1"><div class="mut" style="font-size:13px">To</div><input class="field" type="date" value="${iso(d1)}" data-to style="margin-top:4px"></label></div>
       <div class="foot"><span class="mut" style="font-size:12px;max-width:260px">${remote ? 'Saved to the shared database, so every store sees it.' : 'For now this is saved in this browser only. Stores will see it once shared storage is set up.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${pick.size} stores</button></span></div>`, (d, close) => {
@@ -248,7 +301,7 @@ export function endcapScreen(node) {
       ok.addEventListener('click', () => {
         const from = $('[data-from]', d).value, to = $('[data-to]', d).value;
         if (from && to && to < from) { toast('The end date is before the start date.'); return; }
-        ec.sends.push({ at: new Date().toISOString(), stores: [...pick], from, to, layout: clone({ title: ec.title, sign: ec.sign, shelves: ec.shelves, eye: ec.eye, items: ec.items }) });
+        ec.sends.push({ at: new Date().toISOString(), stores: [...pick], from, to, layout: clone({ title: ec.title, sign: ec.sign, sign2: ec.sign2, shelves: ec.shelves, shelves2: ec.shelves2, eye: ec.eye, items: ec.items }) });
         commit(); close();
         toast(`Sent to ${pick.size} store${pick.size === 1 ? '' : 's'} ✓`, 'ac');
       });
@@ -266,6 +319,7 @@ export function endcapScreen(node) {
       const gone = ec.items.filter(i => !keep.has(i.key)).map(i => i.key);
       ec.items = ec.items.filter(i => keep.has(i.key)).concat(add);
       ec.shelves = ec.shelves.map(r => r.filter(k => keep.has(k)));
+      ec.shelves2 = ec.shelves2.map(r => r.filter(k => keep.has(k)));
       spreadItems(ec, add.map(i => i.key));
       commit(); draw(true);
       toast(`Synced · ${add.length} new, ${gone.length} removed`);
@@ -318,6 +372,7 @@ export function endcapScreen(node) {
           hist.push();
           ec.items = res.items;
           ec.shelves = ec.shelves.map(() => []);
+          ec.shelves2 = ec.shelves2.map(() => []);
           spreadItems(ec, res.items.map(i => i.key));
           ec.source = { label: url ? 'From your Google Sheet' : isSample ? 'Sample rows (sheet not connected yet)' : 'From pasted rows', url, column: adCol, nameCol, brandCol };
           sel = null; commit(); close(); draw(true);
@@ -345,7 +400,7 @@ export function endcapScreen(node) {
     return { items, skipped, unmatched };
   }
 
-  return { leave() { removeEventListener('keydown', onKey); } };
+  return { leave() { removeEventListener('keydown', onKey); removeEventListener('resize', onResize); } };
 }
 
 async function fetchSheet(url) {
