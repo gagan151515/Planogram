@@ -445,3 +445,4 @@ h1{font-size:50px;color:var(--acc)}
 .shold .shbase{width:100%;border-radius:.3cqw;background:linear-gradient(rgba(255,255,255,.95) 0,rgba(255,255,255,.95) 18%,rgba(150,178,192,.85) 20%,rgba(105,135,150,.9) 100%);border:1px solid rgba(90,120,135,.6);box-sizing:border-box}
 .ec-unit .it.sign img{filter:none}
 .ec-missing .mi .ph.sgn{background:#8A2A2A;border:2px solid #dfe8ec;border-radius:3px;width:26px;height:32px}
+.hist-t{font-family:Gloock,Georgia,serif;font-weight:400;font-size:20px;margin:0 0 12px}
