@@ -134,7 +134,7 @@ function sendMail() {
       const pic = Utilities.newBlob(Utilities.base64Decode(m.image), 'image/jpeg', 'endcap.jpg');
       MailApp.sendEmail({
         to: to.join(','), subject: m.subject, name: 'Planogram',
-        htmlBody: mailHtml(m), inlineImages: { endcap: pic }, attachments: [pic.copyBlob().setName(safeName(m.title) + '.jpg')],
+        htmlBody: mailHtml(m), inlineImages: { endcap: pic }, attachments: [pic.copyBlob().setName(safeName(m.title) + '.jpg'), endcapPdf(m)],
       });
       rpc('done_endcap_mail', { p_id: job.id, p_status: 'sent', p_note: to.length + ' address' + (to.length === 1 ? '' : 'es') });
     } catch (e) {
@@ -157,4 +157,17 @@ function mailHtml(m) {
     + '<h3 style="margin:18px 0 6px">Items (shelf 1 is the top)</h3>'
     + '<table cellpadding="6" style="border-collapse:collapse;font-size:13px" border="1" bordercolor="#e5ddd5"><tr style="background:#f6f3ee"><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th></tr>' + rows + '</table>'
     + '<p style="color:#8a7f7a;font-size:12px;margin-top:16px">Sent from the Planogram site.</p></div>';
+}
+
+// A printable PDF: page 1 is the picture of both endcaps, then the item list.
+function endcapPdf(m) {
+  const html = '<html><head><style>body{font-family:Arial,sans-serif;color:#2a1f1c;margin:0}h2{margin:0 0 4px}p{margin:0 0 10px;color:#6b5f5a}'
+    + 'table{border-collapse:collapse;font-size:11px;width:100%}td,th{border:1px solid #e5ddd5;padding:4px 6px;text-align:left}th{background:#f6f3ee}</style></head><body>'
+    + '<h2>' + esc(m.title) + '</h2><p>Runs ' + day(m.from) + ' – ' + day(m.until) + '</p>'
+    + '<img src="data:image/jpeg;base64,' + m.image + '" style="width:100%">'
+    + '<div style="page-break-before:always"></div><h2>Items</h2><p>Shelf 1 is the top shelf.</p>'
+    + '<table><tr><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th></tr>'
+    + (m.items || []).map(it => '<tr><td>' + it.endcap + '</td><td>' + it.shelf + '</td><td>' + esc(it.brand) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.size) + '</td><td>' + esc(it.plu) + '</td><td>' + it.f + (it.s > 1 ? ' × ' + it.s + ' high' : '') + '</td></tr>').join('')
+    + '</table></body></html>';
+  return Utilities.newBlob(html, 'text/html', 'endcap.html').getAs('application/pdf').setName(safeName(m.title) + '.pdf');
 }

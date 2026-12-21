@@ -538,7 +538,7 @@ export function endcapScreen(node) {
       $('[data-x]', d).addEventListener('click', close);
       const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (from && to && to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };
       async function mail(to, test, dt) {
-        const img = await ecViewImage($('.ecv', d));
+        const img = await ecViewImage(ec);
         const K = byKey();
         const items = caps().flatMap((rows, c) => rows.flatMap((row, ri) => row.filter(k => K[k] && !isSign(K[k])).map(k => { const it = K[k]; return { endcap: c + 1, shelf: ri + 1, brand: it.brand || '', name: it.name || '', size: it.size || '', plu: it.plu || '', f: it.f || 1, s: it.s || 1 }; })));
         const id = `outbox:${Date.now()}`;
