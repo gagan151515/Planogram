@@ -406,3 +406,7 @@ h1{font-size:50px;color:var(--acc)}
 .ec-fit .fitwarn{color:var(--red);font-size:13px;font-weight:600}
 .ec-fit .sqz{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none}
 .ec-shelf.squeezed{justify-content:flex-start}
+
+.fresh{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:var(--line,#eee);color:var(--ink,#222);font-weight:600}
+.fresh svg{width:14px;height:14px}
+.fresh.up{background:#e3efdc;color:#3d6b2f}

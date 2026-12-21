@@ -500,11 +500,26 @@ export function endcapScreen(node) {
           $('[data-gsign]', d).addEventListener('click', () => fromSheet(true));
           return;
         }
-        sheetPane.innerHTML = `<div class="mut">Reading the form…</div>`;
+        const kOf = r => (r.theme || '') + '|' + (r.plu || r.desc || '');
+        const before = force && rows ? new Map(rows.map(r => [kOf(r), JSON.stringify(r)])) : null;
+        sheetPane.innerHTML = `<div class="mut">${before ? 'Checking the form…' : 'Reading the form…'}</div>`;
         try {
           setRows(await loadFeed(force));
+          // After Refresh: say plainly whether anything changed, and when it checked
+          let note = '';
+          if (before) {
+            const now = new Map(rows.map(r => [kOf(r), JSON.stringify(r)]));
+            const added = [...now.keys()].filter(k => !before.has(k)).length;
+            const gone = [...before.keys()].filter(k => !now.has(k)).length;
+            const changed = [...now].filter(([k, v]) => before.has(k) && before.get(k) !== v).length;
+            const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            const parts = [added && `${added} new`, changed && `${changed} changed`, gone && `${gone} removed`].filter(Boolean);
+            note = parts.length
+              ? `<span class="fresh up">${icon('check')} Updated at ${t}: ${parts.join(', ')}</span>`
+              : `<span class="fresh">${icon('check')} Checked at ${t}: no changes</span>`;
+          }
           sheetPane.innerHTML = api() ? `<div class="mut" style="font-size:13px">Read just now. <button class="linkbtn" data-reload>Read again</button></div>`
-            : `<div class="mut" style="font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>Last change from the form arrived ${ago(feedInfo && feedInfo.at)}. Edits reach here about a minute after you make them.</span><button class="pill sm" data-reload title="Read the latest from the form">${icon('refresh-cw')} Refresh</button></div>`;
+            : `<div class="mut" style="font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">${note}<span>Last change from the form arrived ${ago(feedInfo && feedInfo.at)}. Edits reach here about a minute after you make them.</span><button class="pill sm" data-reload title="Read the latest from the form">${icon('refresh-cw')} Refresh</button></div>`;
           const rl = $('[data-reload]', d); rl && rl.addEventListener('click', () => fromSheet(true));
         } catch (e) {
           if (/not connected/.test(e.message)) { sheetPane.innerHTML = `<div class="mut">The form is not connected yet. <button class="pill sm" data-go-connect>${icon('link')} How to connect</button> or use Paste rows for now.</div>`; $('[data-go-connect]', d).addEventListener('click', () => show('connect')); return; }
