@@ -12,7 +12,22 @@ export const isSign = it => it && it.kind === 'sign';
 export const SIGN_W = 18, SIGN_H = 22;
 export function signHTML(it, ecW, k = 1) {
   const u = v => (v / ecW * 100 * k).toFixed(3) + 'cqw'; // cm → size on screen
-  return `<div class="shold" style="height:${u(SIGN_H)}"><div class="shc" style="width:${u(SIGN_W - 2.6)};height:${u(SIGN_H - 3)};padding:${u(1.2)}"><div class="t" style="font-size:${u(2.7)}">${esc(it.text || '')}</div><div class="rule" style="width:${u(6)};margin-top:${u(.9)}"></div><div class="s" style="font-size:${u(1.15)};margin-top:${u(.8)}">${esc(it.sub || '')}</div></div><div class="stem" style="width:${u(4)};height:${u(1.2)}"></div><div class="shbase" style="height:${u(1.5)}"></div></div>`;
+  // Shrink the big text so its longest word fits on one line and all lines fit on the card (words never split).
+  const fit = (txt, max, room, roomH) => {
+    const words = String(txt || '').split(/\s+/).filter(Boolean);
+    if (!words.length) return max;
+    const longest = Math.max(...words.map(w => w.length));
+    let f = Math.min(max, room / (longest * 0.56));
+    for (; f > 0.8; f -= 0.1) { // check the lines fit in the height too
+      const per = Math.max(1, Math.floor(room / (f * 0.56)));
+      let lines = 1, cur = 0;
+      words.forEach(w => { if (cur && cur + 1 + w.length > per) { lines++; cur = w.length; } else cur += (cur ? 1 : 0) + w.length; });
+      if (lines * f * 1.08 <= roomH) break;
+    }
+    return f;
+  };
+  const room = SIGN_W - 2.6 - 2.4 - 0.9, tf = fit(it.text, 2.7, room, it.sub ? 10.5 : 13.5), sf = fit(it.sub, 1.15, room, 3);
+  return `<div class="shold" style="height:${u(SIGN_H)}"><div class="shc" style="width:${u(SIGN_W - 2.6)};height:${u(SIGN_H - 3)};padding:${u(1.2)}"><div class="t" style="font-size:${u(tf)}">${esc(it.text || '')}</div><div class="rule" style="width:${u(6)};margin-top:${u(.9)}"></div><div class="s" style="font-size:${u(sf)};margin-top:${u(.8)}">${esc(it.sub || '')}</div></div><div class="stem" style="width:${u(4)};height:${u(1.2)}"></div><div class="shbase" style="height:${u(1.5)}"></div></div>`;
 }
 
 export function ecViewHTML(ec, unitW = 360) {
