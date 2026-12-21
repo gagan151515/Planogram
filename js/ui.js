@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { esc } from './util.js';
 import { P, itemW, itemH } from './data.js';
+import { photoOf } from './photos.js';
 
 // crumbs: [[label, hash], ..., [label]]  (last is current)
 export function topbar(crumbs, actions = '') {
@@ -15,9 +16,9 @@ export function endcapMini(ec, W = 280, H = 210) {
   return `<div class="bay" style="width:100%;height:${H}px">` + ec.shelves.map((row, ri) => {
     const its = row.map(k => byKey[k]).filter(Boolean);
     const inner = its.map(it => {
-      const p = P[it.id], w = itemW(it) / ec.w * 100;
+      const p = P[it.id], w = itemW(it) / ec.w * 100, src = (p && p.src) || photoOf(it);
       const h = Math.min(100, Math.max(30, itemH(it) / 30 * 100));
-      const one = p && p.src ? `<img src="${p.src}" alt="" style="width:${100 / it.f}%;height:${h}%;object-fit:contain;object-position:bottom">` : `<span style="display:block;width:${100 / it.f - 4}%;margin:0 2%;height:${h}%;background:${esc(p ? p.color : '#d9d2c5')}"></span>`;
+      const one = src ? `<img src="${src}" alt="" style="width:${100 / it.f}%;height:${h}%;object-fit:contain;object-position:bottom">` : `<span style="display:block;width:${100 / it.f - 4}%;margin:0 2%;height:${h}%;background:${esc(p ? p.color : '#e2d9cb')}"></span>`;
       return `<div style="display:flex;align-items:flex-end;height:100%;flex:none;width:${w * it.f}%">${one.repeat(it.f)}</div>`;
     }).join('');
     return `<div class="shf${ec.eye.includes(ri) ? ' eye' : ''}" style="height:${sh}px;gap:2px"><div class="row" style="gap:2px;width:100%">${inner}</div></div>`;

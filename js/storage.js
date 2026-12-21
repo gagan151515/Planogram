@@ -48,6 +48,7 @@ export async function isStaff() {
 // ---- documents ----
 const docsOf = s => {
   const d = { endcap: s.endcap };
+  if (s.settings) d.settings = s.settings;
   s.stores.forEach((st, i) => { d['store:' + st.id] = { ...st, order: i }; });
   return d;
 };
@@ -64,26 +65,32 @@ function writeLocal(s) {
 export async function loadState() {
   if (!remote) return readLocal();
   setStatus('loading');
-  const { data, error } = await client().from('planogram_docs').select('id,data');
+  // Past endcaps and planograms (archive:…) are loaded only when the History screen opens.
+  const { data, error } = await client().from('planogram_docs').select('id,data').not('id', 'like', 'archive:%');
   if (error) { setStatus('error'); throw error; }
   setStatus('saved');
   if (!data.length) return null; // first run: caller seeds and saves
   const stores = [];
-  let endcap = null;
+  let endcap = null, settings = null;
   data.forEach(r => {
     lastSaved[r.id] = JSON.stringify(r.data);
     if (r.id === 'endcap') endcap = r.data;
+    else if (r.id === 'settings') settings = r.data;
     else if (r.id.startsWith('store:')) stores.push(r.data);
   });
   stores.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   stores.forEach(st => delete st.order);
-  return { v: 1, stores, endcap, savedAt: null };
+  return { v: 1, stores, endcap, settings, savedAt: null };
 }
 
 let timer = null, pending = null, inflight = Promise.resolve();
+let localStores = {};
 export function saveState(s) {
   writeLocal(s); // also a local copy, so nothing is lost if the network drops
-  if (!remote) return true;
+  if (!remote) {
+    s.stores.forEach(st => { const j = JSON.stringify(st); if (localStores[st.id] && localStores[st.id] !== j) storeSnapshot(st); localStores[st.id] = j; });
+    return true;
+  }
   pending = s;
   setStatus('saving');
   clearTimeout(timer);
@@ -105,9 +112,43 @@ export function flush() {
     const { error } = await client().from('planogram_docs').upsert(rows);
     if (error) { console.error(error); pending = pending || s; setStatus('error'); return; }
     rows.forEach(r => { lastSaved[r.id] = JSON.stringify(r.data); });
+    // One copy per store per day it was edited, for the History screen.
+    rows.filter(r => r.id.startsWith('store:')).forEach(r => storeSnapshot(r.data));
     setStatus(pending ? 'saving' : 'saved');
   });
   return inflight;
+}
+
+// ---- history (past endcaps and planograms) ----
+// Each copy is its own row "archive:<kind>:<…>" with { meta, data }. meta is small, so the list loads fast.
+const AKEY = 'planogram.archive.v1';
+const readArch = () => { try { return JSON.parse(localStorage.getItem(AKEY) || '{}'); } catch (e) { return {}; } };
+const writeArch = a => { try { localStorage.setItem(AKEY, JSON.stringify(a)); } catch (e) { /* full: keep the newest in memory only */ } };
+
+export async function saveArchive(id, meta, data) {
+  const doc = { meta: { ...meta, at: meta.at || new Date().toISOString(), by: userEmail() }, data };
+  if (!remote) { const a = readArch(); a[id] = doc; writeArch(a); return; }
+  const { error } = await client().from('planogram_docs').upsert({ id, data: doc, updated_at: new Date().toISOString(), updated_by: userEmail() });
+  if (error) throw error;
+}
+export async function listArchive() {
+  if (!remote) return Object.entries(readArch()).map(([id, d]) => ({ id, meta: d.meta }));
+  const { data, error } = await client().from('planogram_docs').select('id,meta:data->meta').like('id', 'archive:%');
+  if (error) throw error;
+  return data;
+}
+export async function getArchive(id) {
+  if (!remote) { const d = readArch()[id]; return d ? d.data : null; }
+  const { data, error } = await client().from('planogram_docs').select('data').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data ? data.data.data : null;
+}
+const snapped = {};
+function storeSnapshot(st) {
+  const day = new Date().toISOString().slice(0, 10), id = `archive:store:${st.id}:${day}`;
+  // re-written through the day, so the copy is how the store looked at the end of that day
+  clearTimeout(snapped[id]);
+  snapped[id] = setTimeout(() => saveArchive(id, { kind: 'store', store: st.id, name: st.name, day }, st).catch(e => console.error(e)), 5000);
 }
 
 export function resetState() { memory = null; try { localStorage.removeItem(KEY); } catch (e) {} }
