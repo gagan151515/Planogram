@@ -4,14 +4,14 @@ import { loadState, saveState } from './storage.js';
 export { remote } from './storage.js';
 
 export const STORE_SEED = [
-  // Real Langley Farm Market stores: [name, street address, aisle count].
+  // Real Langley Farm Market stores: [name, aisle count]. No addresses on the site (Gagan's ask).
   // GUESS: aisle counts are still the mockup samples until real floor plans arrive.
-  ['LFM Coquitlam', '2168 Austin Ave', 8],
-  ['LFM Burnaby', '7815 Kingsway', 10],
-  ['LFM Pitt Meadows', '12438 Harris Rd', 8],
-  ['LFM Maple Ridge (207 St)', '11935 207 St', 6],
-  ['LFM Maple Ridge (Lougheed)', '22621 Lougheed Hwy #1', 9],
-  ['LFM Richmond', 'Unit 640, 5300 No. 3 Rd', 7],
+  ['LFM Coquitlam', 8],
+  ['LFM Burnaby', 10],
+  ['LFM Pitt Meadows', 8],
+  ['LFM Maple Ridge (207 St)', 6],
+  ['LFM Maple Ridge (Lougheed)', 9],
+  ['LFM Richmond', 7],
 ];
 
 // GUESS: measurements until real ones arrive. Taken from the old planner export.
@@ -106,8 +106,8 @@ const fromPlanner = s => ({ w: s.w, shelves: s.shelves.map(sh => ({ h: sh.h, blo
 
 function seed(planner) {
   const aisle1 = planner.find(a => a.num === 'Aisle 1');
-  const stores = STORE_SEED.map(([name, region, n], si) => ({
-    id: 's' + (si + 1), name, region,
+  const stores = STORE_SEED.map(([name, n], si) => ({
+    id: 's' + (si + 1), name,
     aisles: Array.from({ length: n }, (_, i) => {
       const sides = {};
       for (const side of ['A', 'B']) {
@@ -139,7 +139,7 @@ function seed(planner) {
     sends: [],
   };
   spreadItems(endcap, endcap.items.map(it => it.key));
-  return { v: 5, stores, endcap, settings: {}, savedAt: null };
+  return { v: 6, stores, endcap, settings: {}, savedAt: null };
 }
 
 function migrate(s) {
@@ -152,7 +152,6 @@ function migrate(s) {
       const real = STORE_SEED[i];
       if (!real) return;
       if (/^Store \d+$/.test(st.name)) st.name = real[0];
-      if (SAMPLE_REGIONS.includes(st.region)) st.region = real[1];
     });
     s.v = 2;
     changed = true;
@@ -175,6 +174,12 @@ function migrate(s) {
   if (s.v < 5) {
     s.settings = s.settings || {};
     s.v = 5;
+    changed = true;
+  }
+  // v6: no store addresses on the site, so drop any that were saved.
+  if (s.v < 6) {
+    s.stores.forEach(st => { delete st.region; });
+    s.v = 6;
     changed = true;
   }
   if (!s.settings) s.settings = {};
