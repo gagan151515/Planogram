@@ -24,8 +24,18 @@ export function rowsFromPaste(table) {
 }
 
 // Private Google script. Returns { rows: [{ theme, sub, start, end, plu, brand, desc, size, ad, img, lbDesc, lbSize }] }
+// Where the rows come from: the Google script that sends them to the site's database every 15 minutes
+// (no settings needed), Google sign-in, or a Google script web app (address and key).
+export let feedInfo = null; // { at } of the last rows the Google script sent
 export async function fetchFeed(api) {
-  if (api && api.mode === 'google') { const { googleFeed } = await import('./google.js'); return (await googleFeed()).filter(r => isEndcap(r.ad)); }
+  if (!api) {
+    const { getFeedDoc } = await import('./storage.js');
+    const doc = await getFeedDoc();
+    if (!doc) throw new Error('the sheet is not connected yet');
+    feedInfo = { at: doc.at || doc.saved };
+    return (doc.rows || []).filter(r => isEndcap(r.ad));
+  }
+  if (api.mode === 'google') { const { googleFeed } = await import('./google.js'); return (await googleFeed()).filter(r => isEndcap(r.ad)); }
   if (!api || !api.url) throw new Error('the sheet is not connected yet');
   const u = new URL(api.url);
   u.searchParams.set('key', api.key || '');
