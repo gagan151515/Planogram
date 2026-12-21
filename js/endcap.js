@@ -115,7 +115,7 @@ export function endcapScreen(node) {
     const st = it.s || 1, up = canStack(it, st + 1);
     const bar = el(`<div class="selbar card"><span class="nm" title="${esc(it.name)}">${esc(it.name)}</span>
       <span class="grp"><button data-f="-1" aria-label="One less facing" ${it.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button data-f="1" aria-label="One more facing">${icon('plus')}</button></span>
-      <span class="grp" title="${up || st > 1 ? 'Stack this item on top of itself' : 'Too tall to stack on this shelf'}"><button data-s="-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${st > 1 ? `Stacked ${st} high` : 'Stack'}</b><button data-s="1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
+      <span class="grp" title="${up || st > 1 ? 'Stack this item on top of itself' : 'Too tall to stack on this shelf'}"><button data-s="-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b title="Stacked ${st} high">${st > 1 ? st : 'Stack'}</b><button data-s="1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
       <button class="szb" data-size title="Width × height on the shelf${it.est ? ' (estimated, click to correct)' : ''}">${Math.round(itemW(it))} × ${Math.round(itemH(it))} cm${it.est ? ' ~' : ''}</button></div>`);
     document.body.appendChild(bar);
     const r = n.getBoundingClientRect(), bw = bar.offsetWidth;
