@@ -38,7 +38,22 @@ function parse() {
 
 const SCREENS = { home: homeScreen, map: mapScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: coolerScreen, endcap: endcapScreen, history: historyScreen };
 
+// The pages visited in this tab, so Back returns to the page you came from.
+const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();
+function track() {
+  const h = location.hash || '#/';
+  if (trail[trail.length - 2] === h) trail.pop();
+  else if (trail[trail.length - 1] !== h) trail.push(h);
+  if (trail.length > 50) trail.splice(0, trail.length - 50);
+  try { sessionStorage.setItem('planogram.trail', JSON.stringify(trail)); } catch (e) { /* private mode */ }
+}
+addEventListener('app-back', e => {
+  const prevHash = trail[trail.length - 2];
+  if (prevHash) nav(prevHash); else nav(e.detail || '#/');
+});
+
 function render() {
+  track();
   const ctx = pendingCtx || {};
   pendingCtx = null;
   const route = parse();

@@ -6,11 +6,15 @@
  * Costs, margins and sales are never sent. Nothing to deploy, no web address, no key on the site.
  *
  * Set up once:
- *  1. In Supabase → SQL Editor, run supabase/endcap-feed.sql (with the same SECRET as below).
+ *  1. In Supabase → SQL Editor, run supabase/endcap-feed.sql and supabase/endcap-mail.sql
+ *     (with the same SECRET as below).
  *  2. Go to script.google.com → New project. Paste this whole file over the sample code. Save.
  *  3. At the top pick the function "setup" and click Run. Allow the access Google asks for
  *     (your own script reading your own sheets and sending to your site).
  *  That's it: it sends now, then checks the form every minute and sends when it changed. Click Run on "push" any time to send straight away.
+ *
+ * It also emails endcaps: when you press Send on the endcap screen, the site queues the email and this
+ * script sends it from your Google account (to the addresses below) within about a minute.
  */
 const FORM_ID = 'PASTE_WEEKLY_SPECIALS_FORM_ID';
 const FORM_TAB = 'Weekly Specials Form';
@@ -20,6 +24,17 @@ const SUPABASE_URL = 'https://hojyzutsmhscztuwxmdv.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_yAdkkiCHlY-DygdejxDh_g_CKmoKbXZ'; // public key, same as the website's
 const SECRET = 'PASTE_THE_SECRET_FROM_THE_SQL';
 
+// Who gets the endcap email. The site sends only these short names, never addresses.
+const EMAILS = {
+  s1: 'PASTE_EMAIL', // LFM Coquitlam (Austin)
+  s2: 'PASTE_EMAIL', // LFM Burnaby (Kingsway)
+  s3: 'PASTE_EMAIL', // LFM Pitt Meadows
+  s4: 'PASTE_EMAIL', // LFM Maple Ridge (207 St)
+  s5: 'PASTE_EMAIL', // LFM Maple Ridge (Lougheed)
+  s6: 'PASTE_EMAIL', // LFM Richmond (Lansdowne)
+  ho: 'PASTE_EMAIL', // Head Office
+};
+
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('push').timeBased().everyMinutes(1).create();
@@ -27,6 +42,7 @@ function setup() {
 }
 
 function push(force) {
+  try { sendMail(); } catch (e) { Logger.log('Email: ' + e.message); }
   const props = PropertiesService.getScriptProperties();
   // Cheap check every minute: only read the form when it was edited since the last look
   // (and at least every 6 hours, so the site knows the link still works and LBoss photos stay fresh).
@@ -96,3 +112,49 @@ function endcapRows() {
   return rows;
 }
 
+
+// ---------- endcap emails ----------
+function rpc(name, body) {
+  const r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: SUPABASE_KEY }, payload: JSON.stringify(Object.assign({ p_secret: SECRET }, body)),
+  });
+  if (r.getResponseCode() >= 300) throw new Error(name + ' answered ' + r.getResponseCode() + ': ' + r.getContentText());
+  return JSON.parse(r.getContentText() || 'null');
+}
+
+function sendMail() {
+  const jobs = rpc('take_endcap_mail', {}) || [];
+  jobs.forEach(job => {
+    const m = job.data;
+    try {
+      const me = Session.getEffectiveUser().getEmail();
+      const to = m.test ? [me] : (m.to || []).map(k => EMAILS[k]).filter(e => e && e.indexOf('@') > 0);
+      if (!to.length) throw new Error('No email address for ' + (m.to || []).join(', '));
+      const pic = Utilities.newBlob(Utilities.base64Decode(m.image), 'image/jpeg', 'endcap.jpg');
+      MailApp.sendEmail({
+        to: to.join(','), subject: m.subject, name: 'Planogram',
+        htmlBody: mailHtml(m), inlineImages: { endcap: pic }, attachments: [pic.copyBlob().setName(safeName(m.title) + '.jpg')],
+      });
+      rpc('done_endcap_mail', { p_id: job.id, p_status: 'sent', p_note: to.length + ' address' + (to.length === 1 ? '' : 'es') });
+    } catch (e) {
+      rpc('done_endcap_mail', { p_id: job.id, p_status: 'failed', p_note: e.message });
+    }
+  });
+}
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const safeName = s => String(s || 'Endcap').replace(/[^\w\- ]+/g, '').trim() || 'Endcap';
+const day = iso => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? (iso || '') : Utilities.formatDate(d, Session.getScriptTimeZone(), 'MMM d, yyyy'); };
+
+function mailHtml(m) {
+  const rows = (m.items || []).map(it => '<tr><td>' + it.endcap + '</td><td>' + it.shelf + '</td><td>' + esc(it.brand) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.size) + '</td><td>' + esc(it.plu) + '</td><td>' + it.f + (it.s > 1 ? ' × ' + it.s + ' high' : '') + '</td></tr>').join('');
+  return '<div style="font-family:Arial,sans-serif;color:#2a1f1c">'
+    + (m.test ? '<p style="background:#fff3cd;padding:8px 12px;border-radius:6px"><b>Test:</b> only you got this.</p>' : '')
+    + '<h2 style="margin:0 0 4px">' + esc(m.title) + '</h2>'
+    + '<p style="margin:0 0 14px;color:#6b5f5a">Runs ' + day(m.from) + ' – ' + day(m.until) + '. Please set up both endcaps as shown.</p>'
+    + '<img src="cid:endcap" alt="Both endcaps" style="max-width:100%;border:1px solid #eee;border-radius:8px">'
+    + '<h3 style="margin:18px 0 6px">Items (shelf 1 is the top)</h3>'
+    + '<table cellpadding="6" style="border-collapse:collapse;font-size:13px" border="1" bordercolor="#e5ddd5"><tr style="background:#f6f3ee"><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th></tr>' + rows + '</table>'
+    + '<p style="color:#8a7f7a;font-size:12px;margin-top:16px">Sent from the Planogram site.</p></div>';
+}

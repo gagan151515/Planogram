@@ -3,9 +3,10 @@ import { icon } from './icons.js';
 // Endcap copies are saved when a new theme is imported, when an endcap is sent, and by hand.
 // Store planograms are copied once per store per day they were edited.
 import { state, persist } from './data.js';
-import { listArchive, getArchive, saveArchive } from './storage.js';
+import { listArchive, getArchive, saveArchive, hideArchive } from './storage.js';
+import { ecViewHTML } from './ecview.js';
 import { esc, $, $$, toast, clone } from './util.js';
-import { topbar, bindNav, endcapMini } from './ui.js';
+import { topbar, bindNav } from './ui.js';
 import { bayHTML } from './shelves.js';
 import { nav } from './app.js';
 
@@ -29,9 +30,13 @@ export function historyScreen(node) {
     if (!list) return;
     const box = $('.hist-list', node);
     if (tab === 'endcap') {
-      const eps = list.filter(r => r.meta.kind === 'endcap').sort((a, b) => b.meta.at.localeCompare(a.meta.at));
-      box.innerHTML = eps.length ? eps.map(r => `<button class="hrow${r.id === openId ? ' on' : ''}" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">${fmt(r.meta.at)} · ${esc(r.meta.reason || '')}</span></button>`).join('')
-        : `<div class="mut">No past endcaps yet. A copy is kept each time you import a new theme or send an endcap, or press “Save a copy to History” on the endcap screen.</div>`;
+      // Sent (finalised) endcaps are the history. Saved-but-not-sent ones sit in a folded list below.
+      const eps = list.filter(r => r.meta.kind === 'endcap' && !r.meta.hidden).sort((a, b) => (b.meta.sentAt || b.meta.at).localeCompare(a.meta.sentAt || a.meta.at));
+      const isSent = r => r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
+      const sent = eps.filter(isSent), drafts = eps.filter(r => !isSent(r));
+      const row = r => `<div class="hrow-w"><button class="hrow${r.id === openId ? ' on' : ''}" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">${isSent(r) ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}` : `Saved ${fmt(r.meta.at)}`}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove from History" aria-label="Remove ${esc(r.meta.title)} from History">${icon('x')}</button></div>`;
+      box.innerHTML = (sent.length ? sent.map(row).join('') : `<div class="mut" style="padding:4px 2px 10px">No sent endcaps yet. When you send an endcap to the stores, it shows here.</div>`)
+        + (drafts.length ? `<details class="hdrafts"${drafts.some(r => r.id === openId) ? ' open' : ''}><summary>Saved, not sent yet (${drafts.length})</summary>${drafts.map(row).join('')}</details>` : '');
     } else {
       const st = list.filter(r => r.meta.kind === 'store');
       const by = {};
@@ -42,6 +47,15 @@ export function historyScreen(node) {
       }).join('');
     }
     $$('.hrow', box).forEach(b => b.addEventListener('click', () => open(b.dataset.id)));
+    $$('[data-hide]', box).forEach(b => b.addEventListener('click', async e => {
+      e.stopPropagation();
+      const id = b.dataset.hide, r = list.find(x => x.id === id);
+      if (!confirm(`Remove “${r.meta.title}” from History?`)) return;
+      try { await hideArchive(id); } catch (err) { toast('Could not remove it: ' + err.message); return; }
+      r.meta.hidden = true;
+      if (openId === id) { openId = null; $('.hist-r', node).innerHTML = '<div class="mut hist-empty">Pick one on the left to see it.</div>'; }
+      drawList(); toast('Removed from History');
+    }));
   }
 
   async function open(id) {
@@ -52,15 +66,22 @@ export function historyScreen(node) {
     try { data = await getArchive(id); } catch (e) { pane.innerHTML = `<div style="color:var(--red)">${esc(e.message)}</div>`; return; }
     if (openId !== id || !data) return;
     if (r.meta.kind === 'endcap') {
-      pane.innerHTML = `<div class="hist-h"><div><h2>${esc(data.title)}</h2><div class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items · saved ${fmt(r.meta.at)}${r.meta.by ? ' by ' + esc(r.meta.by) : ''}</div></div><button class="pill ac" data-reuse>${icon('undo-2')} Use this endcap again</button></div>
-        <div class="hist-ec">${[0, 1].map(c => `<div><div class="sign">${esc(c ? data.sign2 : data.sign)}</div>${endcapMini({ ...data, shelves: c ? data.shelves2 : data.shelves }, 300, 460)}<div class="mut" style="text-align:center;font-size:12px;margin-top:6px">Endcap ${c + 1}</div></div>`).join('')}</div>`;
+      const sentNote = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '') ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}${r.meta.sentTo ? ' to ' + esc(r.meta.sentTo.join(', ')) : ''}` : `Saved ${fmt(r.meta.at)}, not sent yet`;
+      pane.innerHTML = `<div class="hist-h"><div><h2>${esc(data.title)}</h2><div class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items · ${sentNote}</div></div><button class="pill ac" data-reuse>${icon('undo-2')} ${r.meta.status === 'sent' ? 'Use as a starting point' : 'Keep working on it'}</button></div><div data-view></div>`;
+      // as big as the pane allows, the same as the endcap screen; nothing is cut off
+      const unitW = Math.max(220, Math.min(420, Math.floor((pane.clientWidth - 36 - 28) / 2), Math.floor((pane.clientHeight - $('.hist-h', pane).offsetHeight - 110) / 1.85)));
+      $('[data-view]', pane).innerHTML = ecViewHTML(data, unitW);
       $('[data-reuse]', pane).addEventListener('click', async () => {
-        if (!confirm(`Put “${data.title}” back on the endcap screen? The endcap there now is saved to History first.`)) return;
-        const ec = S.endcap;
-        try { await saveArchive(`archive:endcap:${Date.now()}`, { kind: 'endcap', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: new Set([...ec.shelves.flat(), ...ec.shelves2.flat()]).size, reason: 'Before reusing ' + data.title }, clone(ec)); }
-        catch (e) { toast('Could not save the current endcap first: ' + e.message); return; }
+        const ec = S.endcap, sentOne = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
+        const busy = [...ec.shelves.flat(), ...ec.shelves2.flat()].length && !ec.items.every(i => i.sample);
+        if (!confirm(`Put “${data.title}” on the endcap screen?${busy ? ' The endcap there now is saved first.' : ''}${sentOne ? ' The sent one stays in History as it is.' : ''}`)) return;
+        if (busy) {
+          try { const id = ec.archId || `archive:endcap:${Date.now()}`; await saveArchive(id, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: new Set([...ec.shelves.flat(), ...ec.shelves2.flat()]).size, reason: 'Saved' }, clone({ ...ec, archId: undefined })); }
+          catch (e) { toast('Could not save the current endcap first: ' + e.message); return; }
+        }
         Object.assign(ec, clone(data));
-        persist(); toast(`${data.title} is back on the endcap ✓`); nav('#/endcap');
+        if (sentOne) delete ec.archId; else ec.archId = r.id; // keep saving into the same entry
+        persist(); toast(`${data.title} is on the endcap ✓`); nav('#/endcap');
       });
     } else {
       const st = data;
