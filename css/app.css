@@ -432,3 +432,15 @@ h1{font-size:50px;color:var(--acc)}
 .send-grid input[type=date]{width:100%;min-width:0;box-sizing:border-box}.send-grid label{min-width:0}
 .backbtn{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:9px 16px 9px 12px;box-shadow:0 6px 20px rgba(0,0,0,.08);font-size:14px;font-weight:600;color:var(--ink)}.backbtn:hover{background:var(--soft)}.backbtn .ic{width:16px;height:16px}
 .topl{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0}
+/* sign holder: barn red card in a clear acrylic T-stand */
+.it.sign{flex-direction:column;justify-content:flex-end;align-items:center}
+.shold{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%;pointer-events:none}
+.shc{position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;background:#8A2A2A;border:.45cqw solid rgba(235,245,250,.75);box-shadow:0 0 0 .14cqw rgba(110,140,155,.7),0 .6cqw 1cqw -.4cqw rgba(0,0,0,.4)}
+.shc::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.35) 0,rgba(255,255,255,0) 30%)}
+.shc .t{font-family:'Gloock',Georgia,serif;line-height:1.05;color:#FAF8F3;word-break:break-word}
+.shc .rule{height:.18cqw;background:#D39B3A}
+.shc .s{font-family:'Geist','Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#D39B3A;line-height:1.2}
+.shold .stem{background:linear-gradient(90deg,rgba(120,150,165,.7),rgba(235,245,250,.9),rgba(120,150,165,.7))}
+.shold .shbase{width:100%;border-radius:.3cqw;background:linear-gradient(rgba(255,255,255,.95) 0,rgba(255,255,255,.95) 18%,rgba(150,178,192,.85) 20%,rgba(105,135,150,.9) 100%);border:1px solid rgba(90,120,135,.6);box-sizing:border-box}
+.ec-unit .it.sign img{filter:none}
+.ec-missing .mi .ph.sgn{background:#8A2A2A;border:2px solid #dfe8ec;border-radius:3px;width:26px;height:32px}
