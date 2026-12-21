@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // The endcaps (two side by side, set up at the same time), designed here and sent to every store.
 import { remote, saveArchive, queueMail, mailStatus } from './storage.js';
-import { ecViewHTML, ecViewImage } from './ecview.js';
+import { ecViewHTML, ecViewImage, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH } from './data.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -29,6 +29,16 @@ export function endcapScreen(node) {
   const caps = () => [ec.shelves, ec.shelves2];
   const allRows = () => caps().flat();
   const onBoard = () => new Set(allRows().flat());
+  const productCount = () => [...onBoard()].filter(k => !isSign(byKey()[k])).length; // sign holders aren't products
+  // Every endcap has one sign holder. Until it is on a shelf it waits in "Not on the endcap".
+  function ensureSigns() {
+    let added = false;
+    [0, 1].forEach(c => {
+      const key = 'sign' + (c + 1);
+      if (!ec.items.find(i => i.key === key)) { ec.items.push({ key, kind: 'sign', name: `Sign holder · endcap ${c + 1}`, text: ec.title || '', sub: '', w: SIGN_W, h: SIGN_H, f: 1 }); added = true; }
+    });
+    return added;
+  }
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
   let zoom = null;         // px width of one endcap; null = fit to screen
   const hist = history(() => S.endcap, v => { S.endcap = v; ec = v; draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
@@ -55,6 +65,7 @@ export function endcapScreen(node) {
   // Items are drawn at true proportions against the endcap width (cqw), so they touch side by side.
   // it.s = how many high the item is stacked.
   function itemHTML(it, k = 1) {
+    if (isSign(it)) return `<div class="it sign${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="Sign holder: double-click to type on it, drag to move it" style="width:${itemW(it) / ec.w * 100 * k}%">${signHTML(it, ec.w, k)}<button class="itx" data-x title="Take off the shelf" aria-label="Take the sign holder off the shelf">${icon('x')}</button></div>`;
     const src = srcOf(it);
     const st = it.s || 1;
     const w = itemW(it) * it.f / ec.w * 100 * k;
@@ -79,7 +90,7 @@ export function endcapScreen(node) {
     dropKey = null;
     const full = allRows().filter(r => r.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0) > ec.w + .01).length;
     $('.ec-fit', node).innerHTML = full || ec.squeeze ? `${full ? `<span class="fitwarn">${full} shel${full > 1 ? 'ves are' : 'f is'} too full</span>` : ''}<button class="pill" data-spread title="Move items between shelves, in the same order, so each shelf is filled about the same and none hangs over">${icon('rows-3')} Spread evenly</button><label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${ec.squeeze ? ' checked' : ''}> Squeeze to fit</label>` : '';
-    const n = onBoard().size;
+    const n = productCount();
     $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · 2 endcaps · ${n} items`;
     $('.ec-src', node).textContent = ec.feed ? `From the form: ${ec.feed.theme}${ec.feed.start ? ` · promo ${fmtDate(ec.feed.start)} – ${fmtDate(ec.feed.end)}` : ''}` : (ec.source && ec.source.label) || '';
     $('.ec-title', node).textContent = ec.title;
@@ -113,6 +124,16 @@ export function endcapScreen(node) {
     const it = sel && byKey()[sel];
     const n = sel && $(`.it[data-key="${CSS.escape(sel)}"]`, node);
     if (!it || !n) return;
+    if (isSign(it)) {
+      const bar = el(`<div class="selbar card"><span class="nm">Sign holder</span><button class="szb" data-edit>${icon('pencil')} Type on the sign</button></div>`);
+      document.body.appendChild(bar);
+      const r = n.getBoundingClientRect(), bw = bar.offsetWidth;
+      bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+      bar.style.top = Math.max(8, r.top - bar.offsetHeight - 10) + 'px';
+      bar.addEventListener('pointerdown', e => e.stopPropagation());
+      $('[data-edit]', bar).addEventListener('click', () => signDialog(it));
+      return;
+    }
     const st = it.s || 1, up = canStack(it, st + 1);
     const bar = el(`<div class="selbar card"><span class="nm" title="${esc(it.name)}">${esc(it.name)}</span>
       <span class="grp"><button data-f="-1" aria-label="One less facing" ${it.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button data-f="1" aria-label="One more facing">${icon('plus')}</button></span>
@@ -126,6 +147,19 @@ export function endcapScreen(node) {
     $$('[data-f]', bar).forEach(b => b.addEventListener('click', () => setF(it, it.f + +b.dataset.f)));
     $$('[data-s]', bar).forEach(b => b.addEventListener('click', () => setS(it, st + +b.dataset.s)));
     $('[data-size]', bar).addEventListener('click', () => sizeDialog(it));
+  }
+
+  function signDialog(it) {
+    dialog(`<h2>Sign holder</h2><div class="mut" style="margin-top:4px">What this endcap's sign says.</div>
+      <label style="display:block;margin-top:16px"><div class="mut" style="font-size:13px">Big text</div><input class="field" data-sgt maxlength="40" value="${esc(it.text || '')}"></label>
+      <label style="display:block;margin-top:12px"><div class="mut" style="font-size:13px">Small line (optional)</div><input class="field" data-sgs maxlength="40" value="${esc(it.sub || '')}" placeholder="e.g. Fresh start deals"></label>
+      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>Save</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-sgt]', d).focus();
+      const save = () => { hist.push(); it.text = $('[data-sgt]', d).value.trim(); it.sub = $('[data-sgs]', d).value.trim(); commit(); close(); draw(); };
+      $('[data-ok]', d).addEventListener('click', save);
+      $$('input', d).forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') save(); }));
+    });
   }
 
   function sizeDialog(it) {
@@ -143,12 +177,12 @@ export function endcapScreen(node) {
     });
   }
 
-  function setF(it, f) { if (f < 1 || f === it.f) return; hist.push(); it.f = f; commit(); draw(); }
+  function setF(it, f) { if (isSign(it) || f < 1 || f === it.f) return; hist.push(); it.f = f; commit(); draw(); }
   function removeSel() {
     if (!sel) return;
     hist.push();
     without(sel);
-    commit(); toast(ec.feed && ec.feed.rows[sel] ? 'Removed. It waits in “Not on the endcap” on the right.' : 'Removed from the endcap. Undo brings it back.'); sel = null; draw();
+    commit(); toast((ec.feed && ec.feed.rows[sel]) || isSign(byKey()[sel]) ? 'Removed. It waits in “Not on the endcap” on the right.' : 'Removed from the endcap. Undo brings it back.'); sel = null; draw();
   }
 
   // Where a dragged product would land.
@@ -175,8 +209,10 @@ export function endcapScreen(node) {
     $$('.it', body).forEach(n => {
       const key = n.dataset.key;
       const x = $('.itx', n);
-      x.addEventListener('pointerdown', e => e.stopPropagation());
-      x.addEventListener('click', e => { e.stopPropagation(); sel = key; removeSel(); });
+      if (x) {
+        x.addEventListener('pointerdown', e => e.stopPropagation());
+        x.addEventListener('click', e => { e.stopPropagation(); sel = key; removeSel(); });
+      }
       // side handles: facings
       $$('.hd', n).forEach(h => {
         let it, w0, unit, tip;
@@ -230,9 +266,10 @@ export function endcapScreen(node) {
   // Anything the form marks End Cap for this theme shows here until it is back on a shelf.
   // To stop seeing one: put it on the endcap, or take "End Cap" off it in the form and Check for changes.
   function missingItems() {
-    if (!ec.feed) return [];
     const on = onBoard(), K = byKey();
-    return Object.keys(ec.feed.rows).filter(k => !on.has(k)).map(k => K[k] || addItemFromFeed(k));
+    const signs = ec.items.filter(i => isSign(i) && !on.has(i.key));
+    if (!ec.feed) return signs;
+    return [...signs, ...Object.keys(ec.feed.rows).filter(k => !on.has(k)).map(k => K[k] || addItemFromFeed(k))];
   }
   function addItemFromFeed(k) {
     const r = ec.feed.rows[k];
@@ -248,8 +285,8 @@ export function endcapScreen(node) {
     $('.ec-main', node).classList.toggle('has-miss', !!miss.length);
     if (was !== !box.hidden) requestAnimationFrame(() => { if (zoom == null || Math.abs(zoom - fitW()) < 40) fit(); });
     if (!miss.length) { box.innerHTML = ''; return; }
-    box.innerHTML = `<div class="mh"><b>Not on the endcap</b><span class="tag">${miss.length}</span></div><div class="mut" style="font-size:12px;margin:2px 0 8px">Marked End Cap in the form. Drag onto a shelf, or press +.</div>
-      <div class="ml">${miss.map(it => { const s = srcOf(it); return `<div class="mi" data-key="${esc(it.key)}" title="${esc(it.name)}">${s ? `<img src="${s}" alt="">` : '<span class="ph"></span>'}<span class="nm">${esc(it.name)}<small class="mut">${esc(it.size || '')}</small></span><button data-add aria-label="Add ${esc(it.name)}" title="Put on the shelf with the most room">${icon('plus')}</button></div>`; }).join('')}</div>`;
+    box.innerHTML = `<div class="mh"><b>Not on the endcap</b><span class="tag">${miss.length}</span></div><div class="mut" style="font-size:12px;margin:2px 0 8px">${miss.every(isSign) ? 'Drag the sign holder onto a shelf, or press +.' : 'Marked End Cap in the form, and the sign holders. Drag onto a shelf, or press +.'}</div>
+      <div class="ml">${miss.map(it => { const s = srcOf(it); return `<div class="mi${isSign(it) ? ' misign' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)}">${isSign(it) ? '<span class="ph sgn"></span>' : s ? `<img src="${s}" alt="">` : '<span class="ph"></span>'}<span class="nm">${esc(it.name)}<small class="mut">${esc(it.size || '')}</small></span><button data-add aria-label="Add ${esc(it.name)}" title="Put on the shelf with the most room">${icon('plus')}</button></div>`; }).join('')}</div>`;
     $$('.mi', box).forEach(row => {
       const key = row.dataset.key;
       $('[data-add]', row).addEventListener('pointerdown', e => e.stopPropagation());
@@ -267,7 +304,9 @@ export function endcapScreen(node) {
   function placeBest(key) {
     const K = byKey(), it = K[key];
     let best = null, room = -Infinity;
+    const own = isSign(it) ? +key.slice(4) - 1 : -1; // a sign holder goes on its own endcap
     caps().forEach((rows, c) => rows.forEach((row, ri) => {
+      if (own >= 0 && c !== own) return;
       const free = ec.w - row.reduce((t, k) => t + (K[k] ? itemW(K[k]) * K[k].f : 0), 0);
       if (free > room + .01) { room = free; best = { c, ri }; }
     }));
@@ -308,7 +347,18 @@ export function endcapScreen(node) {
       if (!moved) break;
     }
   }
-  function spread() { hist.push(); pack(allRows().flat()); commit(); draw(); toast('Spread evenly across both endcaps'); }
+  // Sign holders stay where you put them; only products move.
+  function packKeepingSigns(keys) {
+    const K = byKey(), keep = [];
+    caps().forEach((rows, c) => rows.forEach((r, ri) => r.forEach((k, i) => { if (isSign(K[k])) keep.push({ k, c, ri, i }); })));
+    pack(keys.filter(k => !isSign(K[k])));
+    keep.forEach(x => caps()[x.c][x.ri].splice(Math.min(x.i, caps()[x.c][x.ri].length), 0, x.k));
+  }
+  function spread() {
+    hist.push();
+    packKeepingSigns(allRows().flat());
+    commit(); draw(); toast('Spread evenly across both endcaps');
+  }
 
   // ---------- keyboard ----------
   const onKey = e => {
@@ -406,6 +456,15 @@ export function endcapScreen(node) {
   const onResize = () => { if (zoom == null || Math.abs(zoom - fitW()) < 2) fit(); };
   addEventListener('resize', onResize);
 
+  // double-click a sign holder to type on it (on the stage, since a click redraws the items)
+  let lastTap = { key: null, t: 0 };
+  body.addEventListener('pointerdown', e => {
+    const n = e.target.closest('.it.sign'); if (!n || e.target.closest('.itx')) return;
+    const now = Date.now(), key = n.dataset.key;
+    if (lastTap.key === key && now - lastTap.t < 450) { lastTap = { key: null, t: 0 }; const it = byKey()[key]; if (it) setTimeout(() => signDialog(it), 0); return; }
+    lastTap = { key, t: now };
+  }, true);
+  if (ensureSigns()) commit();
   draw(true);
   fit();
   requestAnimationFrame(fit);
@@ -417,7 +476,7 @@ export function endcapScreen(node) {
   const snapshot = () => clone({ title: ec.title, sign: ec.sign, sign2: ec.sign2, w: ec.w, shelves: ec.shelves, shelves2: ec.shelves2, eye: ec.eye, items: ec.items, feed: ec.feed || null });
   // One History entry per endcap: saving again (or sending) updates the same entry.
   function archive(reason, extra = {}) {
-    const n = onBoard().size;
+    const n = productCount();
     if (!ec.archId) { ec.archId = `archive:endcap:${Date.now()}`; commit(); }
     return saveArchive(ec.archId, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: n, reason, ...extra }, snapshot());
   }
@@ -427,6 +486,7 @@ export function endcapScreen(node) {
     Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, sends: [], prevTitle: '' });
     delete ec.archId; delete ec.squeeze;
     pending = []; sel = null;
+    ensureSigns();
   }
 
   // ---------- dialogs ----------
@@ -454,7 +514,7 @@ export function endcapScreen(node) {
   // sent from your Google account by the same Google script that reads the form (apps-script/EndcapPush.gs).
   // The endcap is then saved in History as sent, and the endcap screen starts empty for the next theme.
   function sendDialog() {
-    if (!onBoard().size) { toast('Put some items on the endcap first.'); return; }
+    if (!productCount()) { toast('Put some items on the endcap first.'); return; }
     const HO = { id: 'ho', name: 'Head Office', region: 'Grocery buyer' };
     const all = [...S.stores, HO];
     const pick = new Set(all.map(s => s.id));
@@ -480,7 +540,7 @@ export function endcapScreen(node) {
       async function mail(to, test, dt) {
         const img = await ecViewImage($('.ecv', d));
         const K = byKey();
-        const items = caps().flatMap((rows, c) => rows.flatMap((row, ri) => row.filter(k => K[k]).map(k => { const it = K[k]; return { endcap: c + 1, shelf: ri + 1, brand: it.brand || '', name: it.name || '', size: it.size || '', plu: it.plu || '', f: it.f || 1, s: it.s || 1 }; })));
+        const items = caps().flatMap((rows, c) => rows.flatMap((row, ri) => row.filter(k => K[k] && !isSign(K[k])).map(k => { const it = K[k]; return { endcap: c + 1, shelf: ri + 1, brand: it.brand || '', name: it.name || '', size: it.size || '', plu: it.plu || '', f: it.f || 1, s: it.s || 1 }; })));
         const id = `outbox:${Date.now()}`;
         await queueMail(id, { status: 'queued', test, to, title: ec.title, from: dt.from, until: dt.to, subject: `${test ? 'TEST · ' : ''}Endcap: ${ec.title} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, items, image: img.split(',')[1], at: new Date().toISOString() });
         watchMail(id, test ? 'The test email' : 'The endcap email');
@@ -629,14 +689,17 @@ export function endcapScreen(node) {
             if (onBoard().size && fresh && !ec.items.every(i => i.sample)) { try { await archive('Saved before importing ' + t.name); } catch (e) { console.error(e); } }
             hist.push();
             if (fresh) delete ec.archId;
-            ec.items = items;
+            const signs = ec.items.filter(isSign);
+            signs.forEach(sg => { if (!sg.text || sg.text === ec.title) sg.text = t.name; });
+            ec.items = [...signs, ...items];
             ec.feed = { id: themeId(t), theme: t.name, start: t.start, end: t.end, at: new Date().toISOString(), rows: Object.fromEntries(t.rows.map(r => [itemFromRow(r).key, feedRow(r)])) };
             ec.title = t.name;
             if (DEFAULT_SIGNS.includes(ec.sign) || ec.sign === (ec.prevTitle || '')) ec.sign = t.name;
             if (DEFAULT_SIGNS.includes(ec.sign2) || ec.sign2 === (ec.prevTitle || '')) ec.sign2 = t.name;
             ec.prevTitle = t.name;
             ec.source = { label: 'From the Weekly Specials Form' };
-            pack(items.map(i => i.key));
+            packKeepingSigns(items.map(i => i.key));
+            ensureSigns();
             pending = [];
             sel = null; commit(); close(); draw(true); fit();
             toast(`Imported ${items.length} items for ${t.name}`);
