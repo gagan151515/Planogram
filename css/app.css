@@ -399,3 +399,5 @@ h1{font-size:50px;color:var(--acc)}
 .hist-sec{background:#fff;border-radius:10px;padding:6px;height:150px;min-width:0}
 .hist-sec .bay{height:100%}
 .ec-main.has-miss .zoom-ctl{right:290px}
+.gconn{display:flex;gap:18px;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.adv{margin-top:14px;font-size:14px}.adv summary{cursor:pointer;color:var(--mut)}

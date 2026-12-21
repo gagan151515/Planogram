@@ -66,7 +66,7 @@ export async function loadState() {
   if (!remote) return readLocal();
   setStatus('loading');
   // Past endcaps and planograms (archive:…) are loaded only when the History screen opens.
-  const { data, error } = await client().from('planogram_docs').select('id,data').not('id', 'like', 'archive:%');
+  const { data, error } = await client().from('planogram_docs').select('id,data').not('id', 'like', 'archive:%').not('id', 'like', 'feed:%');
   if (error) { setStatus('error'); throw error; }
   setStatus('saved');
   if (!data.length) return null; // first run: caller seeds and saves
@@ -142,6 +142,13 @@ export async function getArchive(id) {
   const { data, error } = await client().from('planogram_docs').select('data').eq('id', id).maybeSingle();
   if (error) throw error;
   return data ? data.data.data : null;
+}
+// The End Cap rows the Google script sends (apps-script/EndcapPush.gs). null if it never sent any.
+export async function getFeedDoc() {
+  if (!remote) return null;
+  const { data, error } = await client().from('planogram_docs').select('data,updated_at').eq('id', 'feed:endcap').maybeSingle();
+  if (error) throw error;
+  return data ? { ...data.data, saved: data.updated_at } : null;
 }
 const snapped = {};
 function storeSnapshot(st) {
