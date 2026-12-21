@@ -133,12 +133,13 @@ function seed(planner) {
   const endcap = {
     title: 'Spring endcap', sign: 'Fresh picks this week', w: DIMS.endcapW, eye: DIMS.endcapEye.slice(),
     shelves: Array.from({ length: DIMS.endcapShelves }, () => []),
+    sign2: 'More fresh picks', shelves2: Array.from({ length: DIMS.endcapShelves }, () => []),
     items: items.map((id, i) => ({ key: 'k' + id, id, name: P[id].name, brand: P[id].brand, adType: i % 3 === 1 ? 'Flyer + Endcap' : 'Endcap', f: 1, sample: true })),
     source: { label: 'Sample items (sheet not connected yet)', url: '', column: '' },
     sends: [],
   };
   spreadItems(endcap, endcap.items.map(it => it.key));
-  return { v: 3, stores, endcap, savedAt: null };
+  return { v: 4, stores, endcap, savedAt: null };
 }
 
 function migrate(s) {
@@ -162,17 +163,26 @@ function migrate(s) {
     s.v = 3;
     changed = true;
   }
+  // v4: a second endcap beside the first (they are set up at the same time).
+  if (s.v < 4) {
+    const ec = s.endcap;
+    if (!ec.shelves2) ec.shelves2 = ec.shelves.map(() => []);
+    if (!ec.sign2) ec.sign2 = 'More fresh picks';
+    s.v = 4;
+    changed = true;
+  }
   return changed;
 }
 
-// Spread item keys across endcap shelves in order, filling each to ~90% at 1 facing.
+// Spread item keys across the shelves of both endcaps in order, filling each to ~90% at 1 facing.
 export function spreadItems(ec, keys) {
   const byKey = Object.fromEntries(ec.items.map(i => [i.key, i]));
-  const n = ec.shelves.length;
+  const rows = ec.shelves.concat(ec.shelves2 || []);
+  const n = rows.length;
   const per = Math.ceil(keys.length / n) || 1;
   keys.forEach((k, i) => {
     const r = Math.min(n - 1, Math.floor(i / per));
-    if (byKey[k]) ec.shelves[r].push(k);
+    if (byKey[k]) rows[r].push(k);
   });
 }
 

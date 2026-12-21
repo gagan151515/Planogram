@@ -301,3 +301,19 @@ h1{font-size:50px;color:var(--acc)}
 /* endcap shelves at true height for the endcap width; the endcap scrolls when it is taller than the screen */
 .ec-body{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 .ec-shelf{flex:none;min-height:0}
+
+/* two endcaps side by side, zoom with the mouse wheel */
+.ec-stage{flex:1;min-height:0;overflow:auto;position:relative;border-radius:12px;background:var(--paper);cursor:grab;scrollbar-width:thin}
+.ec-stage.panning{cursor:grabbing;user-select:none}
+.ec-world{display:flex;align-items:flex-start;justify-content:center;padding:20px 24px;min-width:100%;width:max-content;min-height:100%}
+.ec-unit{flex:none;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 10px 24px -14px rgba(42,31,28,.35)}
+.ec-gap{flex:none}
+.ec-unit .ec-body{flex:none;overflow:visible;cursor:default}
+.ec-unit .ec-sign{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+.ec-lbl{text-align:center;font-size:12px;padding:6px 0}
+.zoom-ctl{position:absolute;right:30px;bottom:30px;display:flex;gap:2px;background:#fff;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;z-index:5}
+.zoom-ctl button{min-width:32px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:13px;padding:0 8px}
+.zoom-ctl button:hover{background:var(--soft)}
+.ec-main{position:absolute}
+.ec-card .prev.two{display:flex;gap:16px}
+.ec-card .prev.two>div{flex:1;min-width:0}
