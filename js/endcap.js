@@ -48,8 +48,24 @@ export function endcapScreen(node) {
     const col = `<span class="col" style="width:${100 / it.f}%">${unit.repeat(st)}</span>`;
     return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)} · ${it.f} facing${it.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${w}%">${col.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i><button class="itx" data-x title="Remove from the endcap" aria-label="Remove ${esc(it.name)}">${icon('x')}</button></div>`;
   }
-  const ecShelfH = () => 213 / ec.shelves.length - 4; // cm, GUESS: 7 ft endcap split evenly
-  const canStack = (it, n) => n >= 1 && itemH(it) * n <= ecShelfH() + .01;
+  // Clear height of each shelf in cm (both endcaps share them). GUESS: 7 ft endcap, 4 cm per shelf board.
+  // Starts split evenly; the ruler beside endcap 1 lets you drag the shelves to real heights.
+  const ECH = 213, BOARD = 4, MINH = 8;
+  const hs = () => {
+    const n = ec.shelves.length;
+    if (!Array.isArray(ec.hs) || ec.hs.length !== n) ec.hs = Array.from({ length: n }, () => ECH / n - BOARD);
+    return ec.hs;
+  };
+  const totalH = () => hs().reduce((t, h) => t + h, 0);
+  const rowOf = key => { for (const rows of caps()) { const ri = rows.findIndex(r => r.includes(key)); if (ri >= 0) return ri; } return 0; };
+  const canStack = (it, n) => n >= 1 && itemH(it) * n <= hs()[rowOf(it.key)] + .01;
+  // tallest thing on a shelf row (either endcap), so a shelf can't be dragged lower than its items
+  const rowNeed = ri => { const K = byKey(); return Math.max(MINH, ...caps().map(rows => Math.max(0, ...(rows[ri] || []).map(k => K[k] ? itemH(K[k]) * (K[k].s || 1) : 0)))); };
+  const fmt = h => String(Math.round(h * 2) / 2);
+  function rulerHTML() {
+    const H = hs(); let fromFloor = totalH() + BOARD * H.length;
+    return `<div class="ec-ruler" title="Drag a handle to move that shelf up or down"><span class="ec-rtop">${Math.round(fromFloor)} cm</span>${H.map((h, ri) => { fromFloor -= h + BOARD; return `<div class="ec-rseg" data-ri="${ri}" style="height:${h / ec.w * 100}cqw"><span class="ec-rh">${fmt(h)} cm</span>${ri < H.length - 1 ? `<i class="ec-rgrip" data-ri="${ri}" title="Shelf ${ri + 2} sits ${Math.round(fromFloor)} cm off the floor. Drag to move it."><b>${Math.round(fromFloor)}</b></i>` : ''}</div>`; }).join('')}</div>`;
+  }
   function setS(it, n) { if (n === (it.s || 1) || !canStack(it, n)) return; hist.push(); if (n > 1) it.s = n; else delete it.s; commit(); draw(); }
 
   function draw(stagger) {
@@ -57,8 +73,9 @@ export function endcapScreen(node) {
     caps().forEach((rows, c) => { $(`.ec-body[data-cap="${c}"]`, node).innerHTML = rows.map((row, ri) => {
       const used = row.reduce((t, k) => t + (K[k] ? itemW(K[k]) * K[k].f : 0), 0);
       const over = used > ec.w + .01;
-      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-cap="${c}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k], ri) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
-    }).join(''); });
+      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-cap="${c}" data-row="${ri}" style="height:${hs()[ri] / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k], ri) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
+    }).join('') + (c ? '' : rulerHTML()); });
+    bindRuler();
     if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
     dropKey = null;
     const n = onBoard().size;
@@ -163,6 +180,32 @@ export function endcapScreen(node) {
     });
   }
 
+  // ruler: drag the handle between two shelves to move that shelf board up or down.
+  // The shelf above gets taller and the one below shorter (the endcap's total height stays the same).
+  function bindRuler() {
+    $$('.ec-rgrip', node).forEach(g => g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const ri = +g.dataset.ri, H = hs(), a0 = H[ri], b0 = H[ri + 1];
+      const pxPerCm = $('.ec-shelf', node).getBoundingClientRect().width / ec.w;
+      const lo = rowNeed(ri), hi = a0 + b0 - rowNeed(ri + 1);
+      const y0 = e.clientY; let moved = false;
+      g.classList.add('on');
+      const mv = ev => {
+        if (!moved) { moved = true; hist.push(); $$('.selbar').forEach(x => x.remove()); }
+        const a = Math.max(lo, Math.min(hi, Math.round((a0 + (ev.clientY - y0) / pxPerCm) * 2) / 2));
+        H[ri] = a; H[ri + 1] = a0 + b0 - a;
+        [ri, ri + 1].forEach(r => {
+          $$(`.ec-shelf[data-row="${r}"]`, node).forEach(n => { n.style.height = H[r] / ec.w * 100 + 'cqw'; });
+          const seg = $(`.ec-rseg[data-ri="${r}"]`, node); seg.style.height = H[r] / ec.w * 100 + 'cqw'; $('.ec-rh', seg).textContent = fmt(H[r]) + ' cm';
+        });
+        $('b', g).textContent = Math.round(H.slice(ri + 1).reduce((t, h) => t + h + BOARD, 0));
+      };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); g.classList.remove('on'); if (moved) { commit(); draw(); toast(`Shelf ${ri + 1}: ${fmt(H[ri])} cm · shelf ${ri + 2}: ${fmt(H[ri + 1])} cm`); } };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    }));
+  }
+
   // keyboard
   const onKey = e => {
     if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable=true]')) return;
@@ -195,8 +238,7 @@ export function endcapScreen(node) {
   // ---------- zoom ----------
   // Sizes inside an endcap are in cqw (% of its width), so zooming just changes the endcap's width.
   const GAP = .3; // gap between the two endcaps, as a share of one endcap's width
-  const unitH = u => u * (ec.shelves.length * ecShelfH() / ec.w) + 70; // shelves + sign + label, px
-  const fitW = () => Math.max(120, Math.min((stage.clientWidth - 48) / (2 + GAP), (stage.clientHeight - 40 - 70) / (ec.shelves.length * ecShelfH() / ec.w)));
+  const fitW = () => Math.max(120, Math.min((stage.clientWidth - 48 - 64) / (2 + GAP), (stage.clientHeight - 40 - 70) / (totalH() / ec.w)));
   function applyZoom(u, cx, cy) {
     // keep the point under the mouse (or the middle of the view) in place while zooming
     const sr = stage.getBoundingClientRect();
@@ -224,7 +266,7 @@ export function endcapScreen(node) {
   $('[data-zfit]', node).addEventListener('click', fit);
   // drag an empty spot to move around when zoomed in
   stage.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.target.closest('.it,.ec-sign,.hd')) return;
+    if (e.button !== 0 || e.target.closest('.it,.ec-sign,.hd,.ec-rgrip')) return;
     const x0 = e.clientX, y0 = e.clientY, l0 = stage.scrollLeft, t0 = stage.scrollTop;
     let moved = false;
     const mv = ev => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) { moved = true; stage.classList.add('panning'); } stage.scrollLeft = l0 - (ev.clientX - x0); stage.scrollTop = t0 - (ev.clientY - y0); };
@@ -240,7 +282,7 @@ export function endcapScreen(node) {
 
   // ---------- dialogs ----------
   function shelvesDialog() {
-    dialog(`<h2>Shelves</h2><div class="mut" style="margin-top:4px">Each endcap is ${Math.round(ec.w)} cm wide. Both endcaps use the same shelves. Eye-level shelves are marked in blue.</div>
+    dialog(`<h2>Shelves</h2><div class="mut" style="margin-top:4px">Each endcap is ${Math.round(ec.w)} cm wide. Both endcaps use the same shelves. Eye-level shelves are marked in red. Drag the handles on the ruler to set each shelf's height.</div>
       <div style="display:flex;gap:14px;margin-top:18px;align-items:end"><label style="flex:1"><div class="mut" style="font-size:13px">Number of shelves</div><input class="field" type="number" min="3" max="10" value="${ec.shelves.length}" data-n></label>
       <label style="flex:2"><div class="mut" style="font-size:13px">Eye-level shelves (from the top, comma separated)</div><input class="field" value="${ec.eye.map(i => i + 1).join(', ')}" data-eye></label></div>
       <div class="foot"><span class="mut" style="font-size:13px">Items on removed shelves move to the bottom shelf.</span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>Apply</button></span></div>`, (d, close) => {
@@ -254,6 +296,7 @@ export function endcapScreen(node) {
           while (rows.length < n) rows.push([]);
         });
         ec.eye = eye;
+        if (n !== (ec.hs || []).length) ec.hs = null; // new shelf count: split the height evenly again
         commit(); close(); draw(); fit();
       });
     });
@@ -278,7 +321,7 @@ export function endcapScreen(node) {
       ok.addEventListener('click', () => {
         const from = $('[data-from]', d).value, to = $('[data-to]', d).value;
         if (from && to && to < from) { toast('The end date is before the start date.'); return; }
-        ec.sends.push({ at: new Date().toISOString(), stores: [...pick], from, to, layout: clone({ title: ec.title, sign: ec.sign, sign2: ec.sign2, shelves: ec.shelves, shelves2: ec.shelves2, eye: ec.eye, items: ec.items }) });
+        ec.sends.push({ at: new Date().toISOString(), stores: [...pick], from, to, layout: clone({ title: ec.title, sign: ec.sign, sign2: ec.sign2, shelves: ec.shelves, shelves2: ec.shelves2, eye: ec.eye, hs: hs(), items: ec.items }) });
         commit(); close();
         toast(`Sent to ${pick.size} store${pick.size === 1 ? '' : 's'} ✓`, 'ac');
       });

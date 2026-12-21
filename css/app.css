@@ -324,3 +324,13 @@ h1{font-size:50px;color:var(--acc)}
 .it .itx .ic{width:12px;height:12px}
 .it:hover .itx,.it.sel .itx{display:grid}
 .it .itx:hover{background:var(--red);color:#fff}
+
+/* height ruler beside endcap 1: drag a handle to move a shelf */
+.ec-world{padding-left:80px}
+.ec-ruler{position:absolute;right:100%;top:8px;margin-right:10px;width:46px;display:flex;flex-direction:column;border-right:2px solid #c9bfb1;font-family:'Geist Mono',monospace;user-select:none;cursor:default}
+.ec-rtop{position:absolute;top:-18px;right:-2px;font-size:10px;color:var(--mut);white-space:nowrap}
+.ec-rseg{position:relative;flex:none;box-sizing:content-box;border-bottom:3px solid transparent}
+.ec-rh{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--mut);white-space:nowrap}
+.ec-rgrip{position:absolute;right:-9px;bottom:-11px;width:30px;height:16px;border-radius:6px;background:#fff;border:1.5px solid var(--acc);color:var(--acc);display:grid;place-items:center;cursor:ns-resize;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.12);font-style:normal;touch-action:none}
+.ec-rgrip b{font:600 9px 'Geist Mono',monospace}
+.ec-rgrip:hover,.ec-rgrip.on{background:var(--acc);color:#fff}
