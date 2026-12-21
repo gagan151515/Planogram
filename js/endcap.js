@@ -25,19 +25,10 @@ export function endcapScreen(node) {
 
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-import>${icon('sheet')} Import from Google Sheet</button><button class="pill dk" data-send>${icon('rocket')} Send to ${S.stores.length} stores</button>`) + `
-  <div class="card help-card"><b style="font-size:18px">Adjusting items</b>
-    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf, to another shelf, or across to the other endcap.'], ['search', 'Zoom', 'Scroll the mouse wheel over the endcaps to zoom. Drag an empty spot to move around.'], ['layers', 'Stack', 'Select an item and stack it two or three high when it fits the shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
-    <div class="sel-box" style="margin-top:20px"></div>
-  </div>
   <div class="card ec-main">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px"><b class="ec-title" style="font-size:20px;outline:none" spellcheck="false">${esc(ec.title)}</b><span class="tag ec-meta"></span></div>
     <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Double-click to edit the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
     <div class="zoom-ctl"><button data-z="-1" aria-label="Zoom out" title="Zoom out">${icon('minus')}</button><button data-zfit title="Fit both endcaps on screen">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in">${icon('plus')}</button></div>
-  </div>
-  <div class="card items-card">
-    <div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Items</b><button class="pill flat sm" data-sync>${icon('refresh-cw')} Sync sheet</button></div>
-    <div class="mut src" style="font-size:13px;margin:4px 0 8px"></div>
-    <div class="items-list"></div>
   </div>
   <div class="toolbar"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-import>${icon('sheet')} Import from sheet</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-signbtn>${icon('signpost')} Header sign</button><button data-undo disabled>${icon('undo-2')} Undo</button></div>`;
   bindNav(node, nav);
@@ -55,7 +46,7 @@ export function endcapScreen(node) {
     const hCq = itemH(it) / ec.w * 100;
     const unit = p && p.src ? `<img src="${p.src}" alt="">` : `<span class="ph" style="height:${hCq}cqw;background:#cbbfae;display:grid;place-items:center;font-size:9px;color:#5a4a44;overflow:hidden">${esc((it.name || '').slice(0, 14))}</span>`;
     const col = `<span class="col" style="width:${100 / it.f}%">${unit.repeat(st)}</span>`;
-    return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)} · ${it.f} facing${it.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${w}%">${col.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i></div>`;
+    return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)} · ${it.f} facing${it.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${w}%">${col.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i><button class="itx" data-x title="Remove from the endcap" aria-label="Remove ${esc(it.name)}">${icon('x')}</button></div>`;
   }
   const ecShelfH = () => 213 / ec.shelves.length - 4; // cm, GUESS: 7 ft endcap split evenly
   const canStack = (it, n) => n >= 1 && itemH(it) * n <= ecShelfH() + .01;
@@ -72,45 +63,27 @@ export function endcapScreen(node) {
     dropKey = null;
     const n = onBoard().size;
     $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · 2 endcaps · ${n} items`;
-    $('.src', node).textContent = ec.source.label + (ec.source.column ? ` · rows where “${ec.source.column}” contains Endcap` : '');
-    drawList();
-    drawSel();
     bindItems();
+    drawSel();
   }
 
-  function drawList() {
-    const ob = onBoard();
-    const list = $('.items-list', node);
-    list.innerHTML = ec.items.length ? ec.items.map(it => {
-      const p = P[it.id], on = ob.has(it.key);
-      return `<button class="irow${it.key === sel ? ' hl' : ''}${on ? '' : ' off'}" data-key="${esc(it.key)}" title="${on ? 'Select on endcap' : 'Not on the endcap. Click to put it back.'}">${p && p.src ? `<img src="${p.src}" alt="">` : `<span class="ph" style="background:#cbbfae;border-radius:4px"></span>`}<span class="n">${esc(it.name)}${p ? '' : ' <span class="mut">(no photo)</span>'}</span><span class="tag" style="font-size:11px">${esc(it.adType)}</span><b>${on ? '×' + it.f : '＋'}</b></button>`;
-    }).join('') : `<div class="mut" style="padding:20px 8px">No items yet. Use Import from Google Sheet.</div>`;
-    $$('.irow', list).forEach(r => r.addEventListener('click', () => {
-      const k = r.dataset.key;
-      if (!onBoard().has(k)) {
-        hist.push();
-        const K = byKey();
-        // put it back on the shelf with the most free space
-        let best = 0, bestFree = -1e9;
-        allRows().forEach((row, ri) => { const free = ec.w - row.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0); if (free > bestFree) { bestFree = free; best = row; } });
-        best.push(k);
-        dropKey = k;
-        commit();
-      }
-      sel = k; draw();
-    }));
-  }
-
+  // Small bar above the selected item: facings and stacking. Delete is the × on the item.
   function drawSel() {
-    const box = $('.sel-box', node);
+    $$('.selbar').forEach(x => x.remove());
     const it = sel && byKey()[sel];
-    if (!it || !onBoard().has(sel)) { box.innerHTML = `<div class="mut" style="font-size:13px">Click an item on the endcap to select it.</div>`; return; }
-    box.innerHTML = `<div style="border-top:1px solid var(--soft);padding-top:14px"><div class="mut" style="font-size:13px">Selected</div><div style="font-weight:600;margin:2px 0 10px">${esc(it.name)}</div>
-      <div class="row" style="display:flex;gap:8px;align-items:center"><button class="pill flat sm" data-f="-1" aria-label="One less facing">${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button class="pill flat sm" data-f="1" aria-label="One more facing">${icon('plus')}</button><span style="flex:1"></span><button class="pill flat sm" data-del>${icon('trash-2')} Delete</button></div>
-      <div class="row" style="display:flex;gap:8px;align-items:center;margin-top:8px" title="${canStack(it, (it.s || 1) + 1) || (it.s || 1) > 1 ? 'Stack this item on top of itself' : 'Too tall to stack on this shelf'}"><button class="pill flat sm" data-s="-1" aria-label="Stack one lower" ${(it.s || 1) < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${(it.s || 1) > 1 ? `Stacked ${it.s} high` : 'Not stacked'}</b><button class="pill flat sm" data-s="1" aria-label="Stack one higher" ${canStack(it, (it.s || 1) + 1) ? '' : 'disabled'}>${icon('plus')}</button></div></div>`;
-    $$('[data-f]', box).forEach(b => b.addEventListener('click', () => setF(it, it.f + +b.dataset.f)));
-    $$('[data-s]', box).forEach(b => b.addEventListener('click', () => setS(it, (it.s || 1) + +b.dataset.s)));
-    $('[data-del]', box).addEventListener('click', removeSel);
+    const n = sel && $(`.it[data-key="${CSS.escape(sel)}"]`, node);
+    if (!it || !n) return;
+    const st = it.s || 1, up = canStack(it, st + 1);
+    const bar = el(`<div class="selbar card"><span class="nm">${esc(it.name)}</span>
+      <span class="grp"><button data-f="-1" aria-label="One less facing" ${it.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button data-f="1" aria-label="One more facing">${icon('plus')}</button></span>
+      <span class="grp" title="${up || st > 1 ? 'Stack this item on top of itself' : 'Too tall to stack on this shelf'}"><button data-s="-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${st > 1 ? `Stacked ${st} high` : 'Stack'}</b><button data-s="1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span></div>`);
+    document.body.appendChild(bar);
+    const r = n.getBoundingClientRect(), bw = bar.offsetWidth;
+    bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+    bar.style.top = Math.max(8, r.top - bar.offsetHeight - 10) + 'px';
+    bar.addEventListener('pointerdown', e => e.stopPropagation());
+    $$('[data-f]', bar).forEach(b => b.addEventListener('click', () => setF(it, it.f + +b.dataset.f)));
+    $$('[data-s]', bar).forEach(b => b.addEventListener('click', () => setS(it, st + +b.dataset.s)));
   }
 
   function setF(it, f) { if (f < 1 || f === it.f) return; hist.push(); it.f = f; commit(); draw(); }
@@ -118,12 +91,15 @@ export function endcapScreen(node) {
     if (!sel) return;
     hist.push();
     without(sel);
-    commit(); toast('Taken off the endcap. It is still in the items list.'); sel = null; draw();
+    commit(); toast('Removed from the endcap. Undo brings it back.'); sel = null; draw();
   }
 
   function bindItems() {
     $$('.it', body).forEach(n => {
       const key = n.dataset.key;
+      const x = $('.itx', n);
+      x.addEventListener('pointerdown', e => e.stopPropagation());
+      x.addEventListener('click', e => { e.stopPropagation(); sel = key; removeSel(); });
       // side handles: facings
       $$('.hd', n).forEach(h => {
         let it, w0, unit, tip;
@@ -147,7 +123,7 @@ export function endcapScreen(node) {
       // item body: select or move
       let g, target;
       drag(n, {
-        filter: e => !e.target.classList.contains('hd'),
+        filter: e => !e.target.classList.contains('hd') && !e.target.closest('.itx'),
         onClick() { sel = sel === key ? null : key; draw(); },
         onStart() {
           const it = byKey()[key];
@@ -213,7 +189,6 @@ export function endcapScreen(node) {
   $('.ec-title', node).addEventListener('dblclick', e => editable(e.currentTarget, 'title'));
   $('[data-undo]', node).addEventListener('click', () => { if (hist.undo()) commit(); });
   $$('[data-import]', node).forEach(b => b.addEventListener('click', () => importDialog()));
-  $('[data-sync]', node).addEventListener('click', () => ec.source.url ? syncSheet() : importDialog());
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
 
@@ -229,6 +204,7 @@ export function endcapScreen(node) {
     const u0 = $('.ec-unit', node), r0 = u0.getBoundingClientRect();
     const fx = (cx - r0.left) / (r0.width || 1), fy = (cy - r0.top) / (r0.height || 1);
     zoom = u;
+    $$('.selbar').forEach(x => x.remove());
     $$('.ec-unit', node).forEach(n => { n.style.width = u + 'px'; });
     $('.ec-gap', node).style.width = (u * GAP) + 'px';
     const r1 = u0.getBoundingClientRect();
@@ -238,6 +214,7 @@ export function endcapScreen(node) {
     if (Math.abs(u - fitW()) < 1) $('[data-zfit]', node).textContent = 'Fit';
   }
   const fit = () => applyZoom(fitW());
+  stage.addEventListener('scroll', () => $$('.selbar').forEach(x => x.remove()), { passive: true });
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0015));
@@ -400,7 +377,7 @@ export function endcapScreen(node) {
     return { items, skipped, unmatched };
   }
 
-  return { leave() { removeEventListener('keydown', onKey); removeEventListener('resize', onResize); } };
+  return { leave() { removeEventListener('keydown', onKey); removeEventListener('resize', onResize); $$('.selbar').forEach(x => x.remove()); } };
 }
 
 async function fetchSheet(url) {
