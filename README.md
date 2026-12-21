@@ -53,7 +53,7 @@ Each store and the endcap is one row in `planogram_docs`, and only rows that cha
 
 ## Guesses to replace
 
-- Store names, regions and aisle counts (mockup samples).
+- Store names and aisle counts (mockup samples).
 - Measurements: aisle sections 305 cm with 5 shelves, cooler doors 76 cm with 5 shelves and 19 doors, multideck 3 × 244 cm, endcap 4 ft with 7 shelves (from the old planner export).
 - Eye-level shelves: 2nd and 3rd on aisles, 3rd and 4th on the endcap.
 - Product categories for the tray chips (worked out from product ids and names).

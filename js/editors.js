@@ -62,7 +62,7 @@ export function aisleScreen(node, route) {
   const secs = () => holder.sides[side];
   const base = editorBase(node, holder, label, () => holder.sides, v => { holder.sides = v; });
   const sideTabs = isMd ? '' : ['A', 'B'].map(s => `<button class="pill${s === side ? ' ac' : ' dim'}" data-side="${s}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('');
-  node.innerHTML = topbar([['All stores', '#/'], [`${st.name} · ${st.region}`, `#/store/${st.id}`], [title]],
+  node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], [title]],
     `${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">
     <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span></div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
@@ -123,7 +123,7 @@ export function coolerScreen(node, route) {
   const PAGE = 5;
   let page = 0, sel = 0;
   const base = editorBase(node, st.cooler, 'Cooler wall', () => st.cooler.doors, v => { st.cooler.doors = v; });
-  node.innerHTML = topbar([['All stores', '#/'], [`${st.name} · ${st.region}`, `#/store/${st.id}`], ['Cooler wall']],
+  node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Cooler wall']],
     `<button class="pill" data-prev aria-label="Previous doors">${icon('arrow-left')}</button><button class="pill" data-next></button><button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card cool-card">
     <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">Cooler wall</span><span class="mut">Glass doors · 5 shelves each</span></div></div>
