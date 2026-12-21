@@ -1,7 +1,8 @@
 import { icon } from './icons.js';
 // The endcaps (two side by side, set up at the same time), designed here and sent to every store.
-import { remote, saveArchive, queueMail, mailStatus } from './storage.js';
-import { ecViewHTML, ecViewImage, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
+import { remote, saveArchive } from './storage.js';
+import { sendEndcapDialog } from './send.js';
+import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH } from './data.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -478,13 +479,13 @@ export function endcapScreen(node) {
   function archive(reason, extra = {}) {
     const n = productCount();
     if (!ec.archId) { ec.archId = `archive:endcap:${Date.now()}`; commit(); }
-    return saveArchive(ec.archId, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: n, reason, ...extra }, snapshot());
+    return saveArchive(ec.archId, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: n, reason, ...(ec.sentMeta || {}), ...extra }, snapshot());
   }
   // After sending: start a fresh, empty endcap (same shelves) for the next theme.
   function blankEndcap() {
     const nS = ec.shelves.length;
     Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, sends: [], prevTitle: '' });
-    delete ec.archId; delete ec.squeeze;
+    delete ec.archId; delete ec.sentMeta; delete ec.squeeze;
     pending = []; sel = null;
     ensureSigns();
   }
@@ -515,71 +516,16 @@ export function endcapScreen(node) {
   // The endcap is then saved in History as sent, and the endcap screen starts empty for the next theme.
   function sendDialog() {
     if (!productCount()) { toast('Put some items on the endcap first.'); return; }
-    const HO = { id: 'ho', name: 'Head Office', region: 'Grocery buyer' };
-    const all = [...S.stores, HO];
-    const pick = new Set(all.map(s => s.id));
-    const d0 = new Date(); d0.setDate(d0.getDate() + ((8 - d0.getDay()) % 7 || 7));
-    const d1 = new Date(d0); d1.setDate(d1.getDate() + 27);
-    const iso = d => d.toISOString().slice(0, 10);
-    const from0 = ec.feed && ec.feed.start ? ec.feed.start : iso(d0), to0 = ec.feed && ec.feed.end ? ec.feed.end : iso(d1);
-    const label = () => { const st = [...pick].filter(id => id !== 'ho').length; return `${st} store${st === 1 ? '' : 's'}${pick.has('ho') ? ' + Head Office' : ''}`; };
-    dialog(`<h2>Send ${esc(ec.title)}</h2><div class="mut" style="font-size:15px;margin-bottom:12px">Everyone ticked gets an email with this picture of both endcaps and the list of items, sent from your Google account.</div>
-      <div class="send-grid"><div>
-        <div data-list>${all.map(s => `<button class="srow" data-id="${s.id}"><span class="chk on">✓</span><span style="flex:1;font-size:15px">${esc(s.name)}</span><span class="mut" style="font-size:13px">${esc(s.region)}</span></button>`).join('')}</div>
-        <div style="display:flex;gap:12px;margin:14px 0 0"><label style="flex:1"><div class="mut" style="font-size:13px">Runs from</div><input class="field" type="date" value="${from0}" data-from style="margin-top:4px"></label><label style="flex:1"><div class="mut" style="font-size:13px">To</div><input class="field" type="date" value="${to0}" data-to style="margin-top:4px"></label></div>
-      </div><div><div class="mut" style="font-size:13px;margin-bottom:6px">What the stores will see</div><div class="send-pv" data-pv>${ecViewHTML(ec, 250)}</div></div></div>
-      <div class="foot"><span class="mut" style="font-size:12px;max-width:300px" data-note>${remote ? 'After sending, this endcap is saved in History as sent and the endcap screen starts empty for the next one.' : 'Emails need the shared database. This copy only works in this browser.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill" data-test title="Email this only to you, to check how it looks">${icon('send')} Send a test to me</button><button class="pill ac" data-ok>${icon('send')} Send to ${label()}</button></span></div>`, (d, close) => {
-      const ok = $('[data-ok]', d), note = $('[data-note]', d);
-      $$('.srow', d).forEach(r => r.addEventListener('click', () => {
-        const id = r.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id);
-        $('.chk', r).classList.toggle('on', pick.has(id)); $('.chk', r).textContent = pick.has(id) ? '✓' : '';
-        ok.innerHTML = `${icon('send')} Send to ${label()}`; ok.disabled = !pick.size;
-      }));
-      $('[data-x]', d).addEventListener('click', close);
-      const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (from && to && to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };
-      async function mail(to, test, dt) {
-        const img = await ecViewImage(ec);
-        const K = byKey();
-        const items = caps().flatMap((rows, c) => rows.flatMap((row, ri) => row.filter(k => K[k] && !isSign(K[k])).map(k => { const it = K[k]; return { endcap: c + 1, shelf: ri + 1, brand: it.brand || '', name: it.name || '', size: it.size || '', plu: it.plu || '', f: it.f || 1, s: it.s || 1 }; })));
-        const id = `outbox:${Date.now()}`;
-        await queueMail(id, { status: 'queued', test, to, title: ec.title, from: dt.from, until: dt.to, subject: `${test ? 'TEST · ' : ''}Endcap: ${ec.title} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, items, image: img.split(',')[1], at: new Date().toISOString() });
-        watchMail(id, test ? 'The test email' : 'The endcap email');
-        return id;
+    sendEndcapDialog(ec, {
+      from: ec.feed && ec.feed.start, to: ec.feed && ec.feed.end,
+      note: 'After sending, this endcap is saved in History as sent and the endcap screen starts empty for the next one.',
+      confirmMore: 'It is then saved in History as sent, and the endcap screen starts empty.',
+      async onSent(dt, names, label) {
+        await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, { status: 'sent', sentAt: new Date().toISOString(), sentTo: names, from: dt.from, until: dt.to });
+        hist.push(); blankEndcap(); commit(); draw(); fit();
+        toast(`Sent to ${label} ✓ Saved in History. This is a fresh endcap for the next theme.`, 'ac');
       }
-      $('[data-test]', d).addEventListener('click', async e => {
-        const btn = e.currentTarget, dt = dates(); if (!dt) return;
-        if (!remote) { toast('Emails need the shared database.'); return; }
-        btn.disabled = true; note.textContent = 'Making the picture and queuing the test…';
-        try { await mail(['me'], true, dt); note.textContent = 'Test queued. Your Google script emails it to you within about a minute.'; }
-        catch (err) { note.textContent = 'Could not queue the test: ' + err.message; }
-        btn.disabled = false;
-      });
-      ok.addEventListener('click', async () => {
-        const dt = dates(); if (!dt) return;
-        if (!confirm(`Email ${ec.title} to ${label()} now?\n\nIt is then saved in History as sent, and the endcap screen starts empty.`)) return;
-        ok.disabled = true; note.textContent = 'Making the picture and sending…';
-        const names = all.filter(s => pick.has(s.id)).map(s => s.name);
-        try {
-          if (remote) await mail([...pick], false, dt);
-          await archive(`Sent to ${label()} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, { status: 'sent', sentAt: new Date().toISOString(), sentTo: names, from: dt.from, until: dt.to });
-        } catch (err) { ok.disabled = false; note.textContent = 'Could not send: ' + err.message; return; }
-        hist.push(); blankEndcap(); commit(); close(); draw(); fit();
-        toast(`Sent to ${label()} ✓ Saved in History. This is a fresh endcap for the next theme.`, 'ac');
-      });
     });
-  }
-  // Tell the person when the Google script has actually emailed it (it checks every minute).
-  function watchMail(id, what) {
-    let n = 0;
-    const t = setInterval(async () => {
-      n++;
-      try {
-        const doc = await mailStatus(id);
-        if (doc && doc.status === 'sent') { clearInterval(t); toast(`${what} was sent ✓`, 'ac'); }
-        else if (doc && doc.status === 'failed') { clearInterval(t); toast(`${what} could not be sent: ${doc.note || 'unknown problem'}`); }
-      } catch (e) { /* try again next time */ }
-      if (n > 24) { clearInterval(t); toast(`${what} is still waiting for your Google script. Check that setup was run with the latest code.`); }
-    }, 10000);
   }
 
   // ---------- import from the Weekly Specials Form ----------
@@ -688,7 +634,7 @@ export function endcapScreen(node) {
             const fresh = !(ec.feed && ec.feed.id === themeId(t));
             if (onBoard().size && fresh && !ec.items.every(i => i.sample)) { try { await archive('Saved before importing ' + t.name); } catch (e) { console.error(e); } }
             hist.push();
-            if (fresh) delete ec.archId;
+            if (fresh) { delete ec.archId; delete ec.sentMeta; }
             const signs = ec.items.filter(isSign);
             signs.forEach(sg => { if (!sg.text || sg.text === ec.title) sg.text = t.name; });
             ec.items = [...signs, ...items];
