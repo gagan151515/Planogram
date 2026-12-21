@@ -449,7 +449,7 @@ export function endcapScreen(node) {
   }
 
   function importDialog() {
-    let rows = null, themes = [], showPast = false;
+    let rows = null, themes = [], from = new Date().toISOString().slice(0, 10);
     const connected = !!api();
     dialog(`<div><h2>Import from the Weekly Specials Form</h2><div class="mut" style="font-size:15px">Every row marked End Cap in column AE comes in (also “Flyer + End Cap”), for the theme you pick from column C. 1 facing each, spread over both endcaps.</div></div>
       <div class="tabs"><button class="chip on" data-t="sheet">${icon('sheet')} From the sheet</button><button class="chip" data-t="paste">${icon('clipboard-paste')} Paste rows</button><button class="chip" data-t="connect">${icon('link')} Connection</button></div>
@@ -507,12 +507,14 @@ export function endcapScreen(node) {
       function pickTheme() {
         const pv = $('[data-preview]', d);
         if (!rows.length) { pv.innerHTML = `<div class="mut">No rows marked End Cap were found.</div>`; return; }
-        const coming = themes.filter(t => !t.past), past = themes.filter(t => t.past);
-        const row = t => `<button class="srow" data-th="${esc(themeId(t))}"><span style="flex:1;font-size:15px"><b style="font-weight:600">${esc(t.name)}</b><br><span class="mut" style="font-size:13px">${t.start ? `${fmtDate(t.start)} – ${fmtDate(t.end)}` : 'No dates'}</span></span><span class="tag">${t.rows.length} items</span>${ec.feed && ec.feed.id === themeId(t) ? '<span class="tag" style="background:var(--acc-soft);color:var(--acc)">On the endcap now</span>' : ''}${icon('arrow-right')}</button>`;
-        pv.innerHTML = `<div class="mut" style="font-size:13px;margin-bottom:6px">Pick the theme for this endcap pair:</div>${coming.map(row).join('') || '<div class="mut">No coming themes with End Cap rows.</div>'}
-          ${past.length ? `<button class="linkbtn" data-past style="margin-top:10px">${showPast ? 'Hide' : 'Show'} ${past.length} past themes</button>${showPast ? past.map(row).join('') : ''}` : ''}`;
+        // only promos that start on or after the date you are working from (today unless you change it)
+        const coming = themes.filter(t => t.start && t.start >= from);
+        const row = t => `<button class="srow" data-th="${esc(themeId(t))}"><span style="flex:1;font-size:15px"><b style="font-weight:600">${esc(t.name)}</b><br><span class="mut" style="font-size:13px">Promo ${fmtDate(t.start)} – ${fmtDate(t.end)}</span></span><span class="tag">${t.rows.length} items</span>${ec.feed && ec.feed.id === themeId(t) ? '<span class="tag" style="background:var(--acc-soft);color:var(--acc)">On the endcap now</span>' : ''}${icon('arrow-right')}</button>`;
+        pv.innerHTML = `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><span class="mut" style="font-size:14px">Upcoming promos starting from</span><input class="field" type="date" data-from value="${from}" style="width:auto;padding:6px 10px">${from !== new Date().toISOString().slice(0, 10) ? '<button class="linkbtn" data-today>back to today</button>' : ''}</div>
+          ${coming.map(row).join('') || `<div class="mut">No promos with End Cap items start on or after ${fmtDate(from)}.</div>`}`;
         $$('[data-th]', pv).forEach(b => b.addEventListener('click', () => preview(themes.find(t => themeId(t) === b.dataset.th))));
-        const pb = $('[data-past]', pv); pb && pb.addEventListener('click', () => { showPast = !showPast; pickTheme(); });
+        $('[data-from]', pv).addEventListener('change', e => { if (e.target.value) { from = e.target.value; pickTheme(); } });
+        const td = $('[data-today]', pv); td && td.addEventListener('click', () => { from = new Date().toISOString().slice(0, 10); pickTheme(); });
       }
       function preview(t) {
         const pv = $('[data-preview]', d);

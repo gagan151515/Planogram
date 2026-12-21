@@ -52,10 +52,20 @@ export async function fetchFeed(api) {
 }
 
 // One theme = one endcap pair. Grouped by Main Theme; the promo dates come from its rows.
+// Dates in the form can come as 2027-01-04 or 1/4/2027: always work with 2027-01-04.
+export function isoDate(v) {
+  const s = String(v || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`; }
+  const t = Date.parse(s);
+  return isNaN(t) ? '' : new Date(t).toISOString().slice(0, 10);
+}
 export const themeId = t => t.name + '|' + String(t.start || '').slice(0, 4);
 export function themesOf(rows) {
   const m = new Map();
-  rows.forEach(r => {
+  rows.forEach(r0 => {
+    const r = { ...r0, start: isoDate(r0.start), end: isoDate(r0.end) };
     const name = (r.theme || 'No theme').trim();
     // the same theme name comes back each year (Mother's Day 2025, 2026): keep the years apart
     const k = name + '|' + String(r.start || '').slice(0, 4);
@@ -65,10 +75,8 @@ export function themesOf(rows) {
     if (r.end && (!t.end || r.end > t.end)) t.end = r.end;
     t.rows.push(r);
   });
-  const today = new Date().toISOString().slice(0, 10);
-  const list = [...m.values()].map(t => ({ ...t, rows: dedupe(t.rows), past: !!t.end && t.end < today }));
-  // coming themes first (soonest first), then past ones (newest first)
-  return list.sort((a, b) => a.past - b.past || (a.past ? (b.start || '').localeCompare(a.start || '') : (a.start || '').localeCompare(b.start || '')));
+  // soonest promo first
+  return [...m.values()].map(t => ({ ...t, rows: dedupe(t.rows) })).sort((a, b) => (a.start || '9').localeCompare(b.start || '9'));
 }
 
 // The same PLU can be listed twice (once per vendor or store group): keep one.
