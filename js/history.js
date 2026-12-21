@@ -19,7 +19,7 @@ export function historyScreen(node) {
   let tab = 'endcap', list = null, openId = null;
   node.innerHTML = topbar([['Planogram', '#/'], ['History']], '') + `
   <div class="card hist">
-    <div class="hist-l"><div class="tabs" style="margin:0 0 12px"><button class="chip on" data-t="endcap">${icon('shopping-cart')} Endcaps</button><button class="chip" data-t="store">${icon('store')} Store planograms</button></div><div class="hist-list"><div class="mut">Loading…</div></div></div>
+    <div class="hist-l"><h2 class="hist-t">Sent endcaps</h2><div class="hist-list"><div class="mut">Loading…</div></div></div>
     <div class="hist-r"><div class="mut hist-empty">Pick one on the left to see it.</div></div>
   </div>`;
   bindNav(node, nav);
@@ -36,8 +36,7 @@ export function historyScreen(node) {
       const isSent = r => r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
       const sent = eps.filter(isSent), drafts = eps.filter(r => !isSent(r));
       const row = r => `<div class="hrow-w"><button class="hrow${r.id === openId ? ' on' : ''}" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">${isSent(r) ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}` : `Saved ${fmt(r.meta.at)}`}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove from History" aria-label="Remove ${esc(r.meta.title)} from History">${icon('x')}</button></div>`;
-      box.innerHTML = (sent.length ? sent.map(row).join('') : `<div class="mut" style="padding:4px 2px 10px">No sent endcaps yet. When you send an endcap to the stores, it shows here.</div>`)
-        + (drafts.length ? `<details class="hdrafts"${drafts.some(r => r.id === openId) ? ' open' : ''}><summary>Saved, not sent yet (${drafts.length})</summary>${drafts.map(row).join('')}</details>` : '');
+      box.innerHTML = (sent.length ? sent.map(row).join('') : `<div class="mut" style="padding:4px 2px 10px">No sent endcaps yet. When you send an endcap to the stores, it shows here.</div>`);
     } else {
       const st = list.filter(r => r.meta.kind === 'store');
       const by = {};
