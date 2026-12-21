@@ -49,9 +49,18 @@ export function ecViewHTML(ec, unitW = 360) {
   return `<div class="ecv">${unit(ec.shelves, ec.sign, 0)}${unit(ec.shelves2 || [], ec.sign2, 1)}</div>`;
 }
 
-// The view as a JPEG data URL (for email). Loads the picture library only when needed.
-export async function ecViewImage(el) {
+// A sharp picture of both endcaps for the email: drawn off screen at a large size (each endcap
+// 640 px wide, at 2x = 1280 px), so labels on the packs stay readable. Returns a JPEG data URL.
+export async function ecViewImage(ec) {
   if (!window.htmlToImage) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('./vendor/html-to-image.js', import.meta.url); s.onload = ok; s.onerror = () => no(new Error('Could not load the picture maker')); document.head.appendChild(s); });
-  await Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
-  return window.htmlToImage.toJpeg(el, { quality: 0.88, pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: false });
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff;padding:16px';
+  box.innerHTML = ecViewHTML(ec, 640);
+  document.body.appendChild(box);
+  try {
+    const el = box.firstElementChild;
+    await Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    return await window.htmlToImage.toJpeg(el, { quality: 0.92, pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: false });
+  } finally { box.remove(); }
 }
