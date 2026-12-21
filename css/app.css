@@ -277,3 +277,27 @@ h1{font-size:50px;color:var(--acc)}
 .store-card .foot{margin-top:auto;padding-top:12px}
 .store-card .nm{line-height:1.1;min-height:2.2em}
 .store-card .rg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Tight, true-to-scale shelves: products touch side by side and can stack */
+.bay{container-type:inline-size}
+.secs{overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
+.sec{min-width:0}
+.blk .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.blk .col img,.blk .col .ph{width:100%;min-height:0;flex:0 1 auto;object-fit:contain;object-position:bottom}
+.blk .col img,.it .col img{height:auto;max-height:100%}
+.blk .col .ph{border-radius:2px}
+.ec-body{container-type:inline-size}
+.ec-shelf{gap:0}
+.it .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.it .col img,.it .col .ph{width:100%;min-height:0;flex:0 1 auto;object-fit:contain;object-position:bottom}
+.selbar{position:fixed;z-index:60;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:14px;font-size:13px;white-space:nowrap;animation:pop .18s var(--ease) both}
+.selbar .nm{max-width:200px;overflow:hidden;text-overflow:ellipsis;font-weight:600;padding:0 4px}
+.selbar .grp{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:10px;padding:2px}
+.selbar .grp b{font-weight:500;padding:0 4px}
+.selbar button{width:28px;height:28px;border-radius:8px;display:grid;place-items:center}
+.selbar button:hover{background:#fff}
+.selbar button[disabled]{opacity:.35;pointer-events:none}
+.selbar button[data-a=del]:hover{color:var(--red)}
+/* endcap shelves at true height for the endcap width; the endcap scrolls when it is taller than the screen */
+.ec-body{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.ec-shelf{flex:none;min-height:0}

@@ -14,16 +14,21 @@ export function bayHTML(sec, si, o = {}) {
   }).join('') + '</div>';
 }
 
+// Products are drawn at true proportions against the section width (cqw = % of the bay's width),
+// so neighbours touch like on a real shelf. Stacked items (b.s high) repeat upwards.
+export const stackFits = (p, sh, s) => p && s >= 1 && p.h * s <= (sh.h || 34) + .01;
 function blockHTML(b, sec, sh, key, o) {
   const p = P[b.id];
   if (!p) return '';
+  const st = b.s || 1;
   const wPct = (p.w * b.f) / sec.w * 100;
-  const hPct = Math.max(25, Math.min(100, (p.h / (sh.h || 34)) * 100));
+  const hCq = p.h / sec.w * 100;
   const one = 100 / b.f;
-  const img = p.src ? `<img src="${p.src}" alt="" decoding="async" style="width:${one}%;height:${hPct}%">` : `<span class="ph" style="width:${one - 2}%;margin:0 1%;height:${hPct}%;background:${esc(p.color)}"></span>`;
+  const unit = p.src ? `<img src="${p.src}" alt="" decoding="async">` : `<span class="ph" style="height:${hCq}cqw;background:${esc(p.color)}"></span>`;
+  const col = `<span class="col" style="width:${one}%">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
-  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}" style="width:${wPct}%;height:100%">${img.repeat(b.f)}</div>`;
+  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}</div>`;
 }
 
 // Interactive editor over a list of sections.
@@ -40,6 +45,7 @@ export function shelfEditor(cfg) {
       if (stagger) $$('.blk', cfg.root).forEach((b, i) => { b.classList.add('drop-in'); b.style.animationDelay = Math.min(i * 6, 220) + 'ms'; });
       dropKey = null;
       bindBlocks();
+      selBar();
       cfg.onChange && cfg.onChange();
     },
     deleteSelected() {
@@ -55,6 +61,14 @@ export function shelfEditor(cfg) {
       const b = cfg.getSecs()[si].shelves[i].blocks[bi];
       if (!b || b.f + d < 1) return false;
       cfg.hist.push(); b.f += d; ed.render(); return true;
+    },
+    stack(d) {
+      if (!selected) return false;
+      const [si, i, bi] = selected.split(':').map(Number);
+      const sh = cfg.getSecs()[si].shelves[i], b = sh.blocks[bi];
+      const n = (b && b.s || 1) + d;
+      if (!b || n < 1 || !stackFits(P[b.id], sh, n)) return false;
+      cfg.hist.push(); if (n > 1) b.s = n; else delete b.s; ed.render(); return true;
     },
     clearSel() { selected = null; },
     get selected() { return selected; },
@@ -91,18 +105,18 @@ export function shelfEditor(cfg) {
           const secs = cfg.getSecs();
           cfg.hist.push();
           let { si, i, idx } = target;
-          let f = 1;
+          let f = 1, st = 1;
           if (fromKey) {
             const [fsi, fi, fbi] = fromKey.split(':').map(Number);
             const [moved] = secs[fsi].shelves[fi].blocks.splice(fbi, 1);
-            f = moved.f;
+            f = moved.f; st = moved.s || 1;
             if (fsi === si && fi === i && fbi < idx) idx--;
           }
           const row = secs[si].shelves[i].blocks;
           const prev = row[idx - 1], next = row[idx];
           if (!fromKey && prev && prev.id === id) { prev.f += 1; dropKey = `${si}:${i}:${idx - 1}`; }
           else if (!fromKey && next && next.id === id) { next.f += 1; dropKey = `${si}:${i}:${idx}`; }
-          else { row.splice(idx, 0, { id, f }); dropKey = `${si}:${i}:${idx}`; }
+          else { const nb = { id, f }; if (st > 1 && stackFits(P[id], secs[si].shelves[i], st)) nb.s = st; row.splice(idx, 0, nb); dropKey = `${si}:${i}:${idx}`; }
           selected = fromKey ? dropKey : null;
           ed.render();
           return true;
@@ -110,6 +124,32 @@ export function shelfEditor(cfg) {
       };
     },
   };
+  // Small bar above the selected product: facings, stack height, delete.
+  function selBar() {
+    $$('.selbar').forEach(x => x.remove());
+    if (!selected) return;
+    const node = $(`.blk[data-key="${selected}"]`, cfg.root);
+    if (!node) return;
+    const [si, i, bi] = selected.split(':').map(Number);
+    const sh = cfg.getSecs()[si].shelves[i], b = sh.blocks[bi], p = P[b.id], st = b.s || 1;
+    const up = stackFits(p, sh, st + 1);
+    const bar = el(`<div class="selbar card"><span class="nm">${esc(p.name)}</span>
+      <span class="grp"><button data-a="f-1" aria-label="One less facing" ${b.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${b.f} facing${b.f > 1 ? 's' : ''}</b><button data-a="f1" aria-label="One more facing">${icon('plus')}</button></span>
+      <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${st > 1 ? `Stacked ${st} high` : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
+      <button data-a="del" aria-label="Delete">${icon('trash-2')}</button></div>`);
+    document.body.appendChild(bar);
+    const r = node.getBoundingClientRect(), bw = bar.offsetWidth;
+    bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+    bar.style.top = Math.max(8, r.top - bar.offsetHeight - 8) + 'px';
+    bar.addEventListener('pointerdown', e => e.stopPropagation());
+    $$('[data-a]', bar).forEach(x => x.addEventListener('click', () => {
+      const a = x.dataset.a;
+      if (a === 'del') ed.deleteSelected();
+      else if (a[0] === 'f') ed.facings(+a.slice(1));
+      else ed.stack(+a.slice(1));
+    }));
+  }
+  ed.clearBar = () => $$('.selbar').forEach(x => x.remove());
   function bindBlocks() {
     $$('.blk', cfg.root).forEach(node => {
       const key = node.dataset.key;

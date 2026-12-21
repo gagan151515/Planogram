@@ -28,7 +28,7 @@ function editorBase(node, target, label, getObj, setObj) {
       });
       return false;
     },
-    leave() { if (dirty) base.save(true); removeEventListener('keydown', base.key); },
+    leave() { if (dirty) base.save(true); removeEventListener('keydown', base.key); document.querySelectorAll('.selbar').forEach(x => x.remove()); },
     dirty: () => dirty,
   };
   return base;
@@ -40,6 +40,8 @@ function keys(base, ed) {
     if ((e.key === 'Delete' || e.key === 'Backspace') && ed.deleteSelected()) e.preventDefault();
     if ((e.key === '+' || e.key === '=') && ed.facings(1)) e.preventDefault();
     if ((e.key === '-' || e.key === '_') && ed.facings(-1)) e.preventDefault();
+    if (e.key === 'ArrowUp' && ed.stack(1)) e.preventDefault();
+    if (e.key === 'ArrowDown' && ed.stack(-1)) e.preventDefault();
     if (e.key === 'Escape') { ed.clearSel(); ed.render(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); base.hist.undo(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); base.save(); }
@@ -65,7 +67,7 @@ export function aisleScreen(node, route) {
   <div class="card ed-card">
     <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span></div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
     <div class="secs">${secs().map((s, i) => `<div class="sec"><div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
-    <div class="mut" style="font-size:12px;margin-top:10px">Drag products from the tray onto a shelf. Click a product to select it, then press + or − to change facings, or Delete to remove it. Drag it to move it.</div>
+    <div class="mut" style="font-size:12px;margin-top:10px">Drag products from the tray onto a shelf. Click a product to change its facings, stack it, or delete it. Drag it to move it.</div>
   </div>
   <div class="card tray"></div>`;
   bindNav(node, nav);
@@ -77,6 +79,28 @@ export function aisleScreen(node, route) {
       $('.secfills', node).innerHTML = secs().map((s, i) => { const f = secsFill([s]); return `<span>Section ${i + 1} <b class="fillnum" style="color:${f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)'}">${f}%</b></span>`; }).join('');
     },
   });
+  // Size each section so products show at true proportions and fill the shelf height, like a real shelf.
+  // Sections wider than the screen scroll sideways.
+  const secsEl = $('.secs', node);
+  const sizeSecs = () => {
+    const box = $('.sec .box', node);
+    if (!box) return;
+    secs().forEach((s, i) => {
+      const n = s.shelves.length;
+      const rowPx = (box.clientHeight - 20 - 4 * (n - 1)) / n;
+      const shH = s.shelves.reduce((t, sh) => t + (sh.h || 34), 0) / n;
+      const px = Math.round(s.w * rowPx / shH + 20);
+      const min = (secsEl.clientWidth - 16 * (secs().length - 1)) / secs().length;
+      $$('.sec', node)[i].style.flex = `0 0 ${Math.max(px, min)}px`;
+    });
+  };
+  sizeSecs();
+  requestAnimationFrame(() => requestAnimationFrame(sizeSecs));
+  setTimeout(sizeSecs, 600);
+  addEventListener('resize', sizeSecs);
+  secsEl.addEventListener('scroll', () => ed.clearBar(), { passive: true });
+  const leave0 = base.leave;
+  base.leave = () => { removeEventListener('resize', sizeSecs); leave0(); };
   ed.render(true);
   tray($('.tray', node), id => ed.dragProduct(id, null));
   keys(base, ed);
