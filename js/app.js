@@ -7,6 +7,7 @@ import { homeScreen } from './home.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, coolerScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
+import { historyScreen } from './history.js';
 
 const app = $('#app');
 let current = null;      // { node, api, route }
@@ -31,10 +32,11 @@ function parse() {
     return { name: 'map', store: parts[1] };
   }
   if (parts[0] === 'endcap') return { name: 'endcap' };
+  if (parts[0] === 'history') return { name: 'history' };
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: coolerScreen, endcap: endcapScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: coolerScreen, endcap: endcapScreen, history: historyScreen };
 
 function render() {
   const ctx = pendingCtx || {};

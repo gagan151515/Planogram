@@ -139,7 +139,7 @@ function seed(planner) {
     sends: [],
   };
   spreadItems(endcap, endcap.items.map(it => it.key));
-  return { v: 4, stores, endcap, savedAt: null };
+  return { v: 5, stores, endcap, settings: {}, savedAt: null };
 }
 
 function migrate(s) {
@@ -171,6 +171,13 @@ function migrate(s) {
     s.v = 4;
     changed = true;
   }
+  // v5: settings doc (the private Google script that reads the Weekly Specials Form).
+  if (s.v < 5) {
+    s.settings = s.settings || {};
+    s.v = 5;
+    changed = true;
+  }
+  if (!s.settings) s.settings = {};
   return changed;
 }
 

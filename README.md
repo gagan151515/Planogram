@@ -35,7 +35,11 @@ Each store and the endcap is one row in `planogram_docs`, and only rows that cha
 - **Aisle editor** (`#/store/s3/aisle/4/B`): drag products from the tray onto shelves. Click a product, then press + or − for facings, Delete to remove, or drag it to move it. Undo and Save.
 - **Cooler** (`#/store/s3/cooler`): glass doors with 5 shelves, 5 doors at a time, with a side panel for the selected door.
 - **Multideck** (`#/store/s3/multideck`): same editor as an aisle, 3 bays.
-- **Endcap** (`#/endcap`): the one shared endcap. Import from a Google Sheet link or pasted rows (only rows whose ad-type column contains "Endcap"), drag side handles for facings, drag items between shelves, Delete keeps the item in the list, then Send to stores.
+- **Endcap** (`#/endcap`): two endcaps side by side, sent to all stores. Ctrl + scroll zooms (like Google Slides), plain scroll scrolls, drag empty space to move around. The bottom toolbar appears when the mouse reaches the bottom. Click a header sign or the title to type in it.
+  - **Import from Google Sheet**: reads the Weekly Specials Form through a private Google script (`apps-script/EndcapFeed.gs`, the sheet stays restricted). Every row with "End Cap" in column AE, for the Main Theme (column C) you pick. 1 facing each, spread over both endcaps. Photos and sizes come from `data/library.json` + `img/lib/` (the product library exported from the Aisle Planner) by PLU, else the LBoss file's image link (column V), else Open Food Facts; otherwise the size is estimated from the pack size. Pasting rows from the form also works.
+  - **Check for changes**: lists what changed in the form for this theme (new End Cap items, items no longer End Cap, changed details). Only ticked ones are applied.
+  - **Not on the endcap**: form items for this theme that are not on a shelf (for example removed by mistake). Drag them back or press +.
+- **History** (`#/history`): past endcaps (saved on import of a new theme, on send, or by hand; can be reused) and each store's planogram as it was at the end of each day it was edited.
 
 ## Files
 
