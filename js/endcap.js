@@ -7,7 +7,7 @@ import { topbar, bindNav } from './ui.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims, loadLibrary } from './formsheet.js';
 import { photoOf, photoAspect, ensurePhotos } from './photos.js';
-import { googleOn, googleSignedIn, preloadGoogle } from './google.js';
+import { googleSignedIn, preloadGoogle } from './google.js';
 import { nav } from './app.js';
 
 const fmtDate = d => { if (!d) return ''; const t = new Date(d + 'T12:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -457,13 +457,7 @@ export function endcapScreen(node) {
       <div data-pane="paste" style="display:none"><textarea class="field" data-csv placeholder="In the form, select the rows (with the header row, columns A to AE) and paste them here"></textarea><button class="pill dk sm" data-parse style="margin-top:8px">Read rows</button></div>
       <div data-pane="connect" style="display:none">
         <div class="gconn"><div><b style="font-size:16px">Your Google script sends the form here</b><div class="mut" style="font-size:14px;line-height:1.5;margin-top:4px">A small script in your Google account reads the Weekly Specials Form every 15 minutes and sends this site only the End Cap rows (no costs or margins). The form stays private and there is nothing to type here. Set it up once with <b>supabase/endcap-feed.sql</b> and <b>apps-script/EndcapPush.gs</b>.</div><div class="mut" style="font-size:13px;margin-top:6px" data-pushst></div></div></div>
-        ${googleOn() ? `<div class="gconn"><div><b style="font-size:16px">Connect Google Drive</b><div class="mut" style="font-size:14px;line-height:1.5;margin-top:4px">Sign in with your sft26.com Google account. The site then reads the Weekly Specials Form and the LBoss file with your own access. Nothing is made public, there is no key, and the site can only read, never change, your sheets.</div></div><button class="pill ac" data-gconnect>${icon('sheet')} ${api() && api().mode === 'google' ? 'Connected · test again' : 'Connect Google Drive'}</button></div>` : ''}
-        <details class="adv" ${googleOn() ? '' : 'open'}><summary>Other way: a Google script web app (address and key)</summary>
-        <div class="mut" style="font-size:14px;line-height:1.5;margin-top:8px">A small Google script that runs under your own Google account reads the form and gives this site only the End Cap rows (no costs or margins) and the photo links from the LBoss file. Set it up once with the steps in <b>apps-script/EndcapFeed.gs</b>, then paste its Web app address and key here.</div>
-        <label style="display:block;margin-top:14px"><div class="mut" style="font-size:13px">Web app address</div><input class="field" data-api placeholder="https://script.google.com/macros/s/…/exec" value="${esc(connected && api().url ? api().url : '')}"></label>
-        <label style="display:block;margin-top:10px"><div class="mut" style="font-size:13px">Key</div><input class="field" data-apikey type="password" value="${esc(connected && api().key ? api().key : '')}"></label>
-        <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="pill ac" data-save>${icon('check')} Save and test</button></div></details>
-        <div class="foot"><span class="mut" style="font-size:13px" data-cmsg></span><span class="row">${connected ? `<button class="pill flat" data-disc>Disconnect</button>` : ''}</span></div>
+        <div class="foot"><span class="mut" style="font-size:13px" data-cmsg></span><span class="row">${connected ? `<button class="pill flat" data-disc>Disconnect the old script</button>` : ''}</span></div>
       </div>
       <div data-preview style="margin-top:16px"></div>`, (d, close) => {
       const panes = $$('[data-pane]', d);
@@ -491,17 +485,6 @@ export function endcapScreen(node) {
       }
       fromSheet();
       $('[data-parse]', d).addEventListener('click', () => setRows(rowsFromPaste(parseCSV($('[data-csv]', d).value))));
-      $('[data-save]', d).addEventListener('click', async () => {
-        const url = $('[data-api]', d).value.trim(), key = $("[data-apikey]", d).value.trim(), msg = $('[data-cmsg]', d);
-        if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { msg.textContent = 'That is not a Google script web app address.'; return; }
-        msg.textContent = 'Testing…';
-        try {
-          const r = await fetchFeed({ url, key });
-          S.settings.api = { url, key }; commit(); feedCache = { at: Date.now(), rows: r };
-          msg.textContent = `Connected ✓ ${r.length} End Cap rows found.`;
-          show('sheet'); fromSheet();
-        } catch (e) { msg.textContent = 'Did not work: ' + e.message; }
-      });
       const gc = $('[data-gconnect]', d);
       gc && gc.addEventListener('click', async () => {
         const msg = $('[data-cmsg]', d);
