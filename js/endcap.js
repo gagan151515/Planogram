@@ -20,7 +20,7 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-import>${icon('sheet')} Import from Google Sheet</button><button class="pill dk" data-send>${icon('rocket')} Send to ${S.stores.length} stores</button>`) + `
   <div class="card help-card"><b style="font-size:18px">Adjusting items</b>
-    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf or down to another shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
+    ${[['move-horizontal', 'Drag the side handle', 'Stretch an item sideways to add facings. Pull it back to remove them.'], ['hand', 'Drag the item', 'Move it along the shelf or down to another shelf.'], ['layers', 'Stack', 'Select an item and stack it two or three high when it fits the shelf.'], ['trash-2', 'Delete', 'Takes it off the endcap. It stays in the items list.']].map(([i, t, d]) => `<div class="help-row"><b>${icon(i)}</b><div><div class="t">${t}</div><div class="d mut">${d}</div></div></div>`).join('')}
     <div class="sel-box" style="margin-top:20px"></div>
   </div>
   <div class="card ec-main">
@@ -38,21 +38,27 @@ export function endcapScreen(node) {
 
   const body = $('.ec-body', node);
 
+  // Items are drawn at true proportions against the endcap width (cqw), so they touch side by side.
+  // it.s = how many high the item is stacked.
   function itemHTML(it, ri) {
     const p = P[it.id];
+    const st = it.s || 1;
     const w = itemW(it) * it.f / ec.w * 100;
-    const shelfH = 213 / ec.shelves.length - 4;
-    const h = Math.max(28, Math.min(100, itemH(it) / shelfH * 100));
-    const one = p && p.src ? `<img src="${p.src}" alt="" style="width:${100 / it.f}%;height:${h}%">` : `<span class="ph" style="width:${100 / it.f - 3}%;margin:0 1.5%;height:${h}%;background:#cbbfae;display:grid;place-items:center;font-size:9px;color:#5a4a44;overflow:hidden">${esc((it.name || '').slice(0, 14))}</span>`;
-    return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)} · ${it.f} facing${it.f > 1 ? 's' : ''}" style="width:${w}%">${one.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i></div>`;
+    const hCq = itemH(it) / ec.w * 100;
+    const unit = p && p.src ? `<img src="${p.src}" alt="">` : `<span class="ph" style="height:${hCq}cqw;background:#cbbfae;display:grid;place-items:center;font-size:9px;color:#5a4a44;overflow:hidden">${esc((it.name || '').slice(0, 14))}</span>`;
+    const col = `<span class="col" style="width:${100 / it.f}%">${unit.repeat(st)}</span>`;
+    return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)} · ${it.f} facing${it.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${w}%">${col.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i></div>`;
   }
+  const ecShelfH = () => 213 / ec.shelves.length - 4; // cm, GUESS: 7 ft endcap split evenly
+  const canStack = (it, n) => n >= 1 && itemH(it) * n <= ecShelfH() + .01;
+  function setS(it, n) { if (n === (it.s || 1) || !canStack(it, n)) return; hist.push(); if (n > 1) it.s = n; else delete it.s; commit(); draw(); }
 
   function draw(stagger) {
     const K = byKey();
     body.innerHTML = ec.shelves.map((row, ri) => {
       const used = row.reduce((t, k) => t + (K[k] ? itemW(K[k]) * K[k].f : 0), 0);
       const over = used > ec.w + .01;
-      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-row="${ri}">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k], ri) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
+      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k], ri) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
     }).join('');
     if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
     dropKey = null;
@@ -92,8 +98,10 @@ export function endcapScreen(node) {
     const it = sel && byKey()[sel];
     if (!it || !onBoard().has(sel)) { box.innerHTML = `<div class="mut" style="font-size:13px">Click an item on the endcap to select it.</div>`; return; }
     box.innerHTML = `<div style="border-top:1px solid var(--soft);padding-top:14px"><div class="mut" style="font-size:13px">Selected</div><div style="font-weight:600;margin:2px 0 10px">${esc(it.name)}</div>
-      <div class="row" style="display:flex;gap:8px;align-items:center"><button class="pill flat sm" data-f="-1" aria-label="One less facing">${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button class="pill flat sm" data-f="1" aria-label="One more facing">${icon('plus')}</button><span style="flex:1"></span><button class="pill flat sm" data-del>${icon('trash-2')} Delete</button></div></div>`;
+      <div class="row" style="display:flex;gap:8px;align-items:center"><button class="pill flat sm" data-f="-1" aria-label="One less facing">${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button class="pill flat sm" data-f="1" aria-label="One more facing">${icon('plus')}</button><span style="flex:1"></span><button class="pill flat sm" data-del>${icon('trash-2')} Delete</button></div>
+      <div class="row" style="display:flex;gap:8px;align-items:center;margin-top:8px" title="${canStack(it, (it.s || 1) + 1) || (it.s || 1) > 1 ? 'Stack this item on top of itself' : 'Too tall to stack on this shelf'}"><button class="pill flat sm" data-s="-1" aria-label="Stack one lower" ${(it.s || 1) < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${(it.s || 1) > 1 ? `Stacked ${it.s} high` : 'Not stacked'}</b><button class="pill flat sm" data-s="1" aria-label="Stack one higher" ${canStack(it, (it.s || 1) + 1) ? '' : 'disabled'}>${icon('plus')}</button></div></div>`;
     $$('[data-f]', box).forEach(b => b.addEventListener('click', () => setF(it, it.f + +b.dataset.f)));
+    $$('[data-s]', box).forEach(b => b.addEventListener('click', () => setS(it, (it.s || 1) + +b.dataset.s)));
     $('[data-del]', box).addEventListener('click', removeSel);
   }
 
@@ -178,6 +186,8 @@ export function endcapScreen(node) {
     const it = sel && byKey()[sel];
     if (it && (e.key === '+' || e.key === '=')) setF(it, it.f + 1);
     if (it && (e.key === '-' || e.key === '_')) setF(it, it.f - 1);
+    if (it && e.key === 'ArrowUp') { e.preventDefault(); setS(it, (it.s || 1) + 1); }
+    if (it && e.key === 'ArrowDown') { e.preventDefault(); setS(it, (it.s || 1) - 1); }
     if (e.key === 'Escape' && sel) { sel = null; draw(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (hist.undo()) commit(); }
   };
