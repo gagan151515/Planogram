@@ -37,7 +37,7 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-check title="Compare this endcap with the form">${icon('refresh-cw')} Check for changes<span class="badge" hidden></span></button><button class="pill" data-import>${icon('sheet')} Import from Google Sheet</button><button class="pill dk" data-send>${icon('rocket')} Send to ${S.stores.length} stores</button>`) + `
   <div class="card ec-main">
-    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><span class="ec-src mut"></span></div>
+    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
       <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
       <div class="ec-missing card" hidden></div>
@@ -45,7 +45,7 @@ export function endcapScreen(node) {
     <div class="zoom-ctl"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit both endcaps on screen">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>
   </div>
   <div class="tb-handle" aria-hidden="true"></div>
-  <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-keep>${icon('save')} Save a copy to History</button><button data-undo disabled>${icon('undo-2')} Undo</button></div>`;
+  <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-spread2 title="Spread items evenly so no shelf hangs over">${icon('move-horizontal')} Spread evenly</button><button data-keep>${icon('save')} Save a copy to History</button><button data-undo disabled>${icon('undo-2')} Undo</button></div>`;
   bindNav(node, nav);
 
   const stage = $('.ec-stage', node);
@@ -53,11 +53,11 @@ export function endcapScreen(node) {
 
   // Items are drawn at true proportions against the endcap width (cqw), so they touch side by side.
   // it.s = how many high the item is stacked.
-  function itemHTML(it) {
+  function itemHTML(it, k = 1) {
     const src = srcOf(it);
     const st = it.s || 1;
-    const w = itemW(it) * it.f / ec.w * 100;
-    const hCq = itemH(it) / ec.w * 100;
+    const w = itemW(it) * it.f / ec.w * 100 * k;
+    const hCq = itemH(it) / ec.w * 100 * k;
     const unit = src ? `<img src="${src}" alt="">` : `<span class="ph" style="height:${hCq}cqw">${esc((it.name || '').slice(0, 28))}</span>`;
     const col = `<span class="col" style="width:${100 / it.f}%">${unit.repeat(st)}</span>`;
     return `<div class="it${it.key === sel ? ' sel' : ''}${it.key === dropKey ? ' drop-in' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)}${it.size ? ' · ' + esc(it.size) : ''} · ${it.f} facing${it.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${w}%">${col.repeat(it.f)}<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i><button class="itx" data-x title="Remove from the endcap" aria-label="Remove ${esc(it.name)}">${icon('x')}</button></div>`;
@@ -71,10 +71,13 @@ export function endcapScreen(node) {
     caps().forEach((rows, c) => { $(`.ec-body[data-cap="${c}"]`, node).innerHTML = rows.map((row, ri) => {
       const used = row.reduce((t, k) => t + (K[k] ? itemW(K[k]) * K[k].f : 0), 0);
       const over = used > ec.w + .01;
-      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}" data-cap="${c}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(k => K[k] ? itemHTML(K[k]) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}">${Math.round(used / ec.w * 100)}%</span></div>`;
+      const k = over && ec.squeeze ? ec.w / used : 1; // squeeze: draw a too-full shelf smaller so it fits (view only)
+      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-cap="${c}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(x => K[x] ? itemHTML(K[x], k) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}" title="${over ? (k < 1 ? 'Too full: squeezed to fit on screen only' : 'Too full: items hang past the end') : 'Shelf filled'}">${Math.round(used / ec.w * 100)}%${k < 1 ? ' squeezed' : ''}</span></div>`;
     }).join(''); });
     if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
     dropKey = null;
+    const full = allRows().filter(r => r.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0) > ec.w + .01).length;
+    $('.ec-fit', node).innerHTML = full || ec.squeeze ? `${full ? `<span class="fitwarn">${full} shel${full > 1 ? 'ves are' : 'f is'} too full</span>` : ''}<button class="pill" data-spread title="Move items between shelves, in the same order, so each shelf is filled about the same and none hangs over">${icon('rows-3')} Spread evenly</button><label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${ec.squeeze ? ' checked' : ''}> Squeeze to fit</label>` : '';
     const n = onBoard().size;
     $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · 2 endcaps · ${n} items`;
     $('.ec-src', node).textContent = ec.feed ? `From the form: ${ec.feed.theme}${ec.feed.start ? ` · promo ${fmtDate(ec.feed.start)} – ${fmtDate(ec.feed.end)}` : ''}` : (ec.source && ec.source.label) || '';
@@ -276,13 +279,35 @@ export function endcapScreen(node) {
     const K = byKey(), rows = allRows();
     rows.forEach(r => r.splice(0));
     const ws = keys.map(k => itemW(K[k]) * K[k].f);
-    const total = ws.reduce((a, b) => a + b, 0) || 1;
-    let run = 0;
+    // Fill shelf by shelf in order; each shelf aims for an equal share of what is still left,
+    // so one very wide item can't leave the other shelves empty.
+    let left = ws.reduce((a, b) => a + b, 0), r = 0, used = 0;
     keys.forEach((k, i) => {
-      const r = Math.min(rows.length - 1, Math.floor((run + ws[i] / 2) / total * rows.length));
-      rows[r].push(k); run += ws[i];
+      const target = left / (rows.length - r);
+      if (rows[r].length && used + ws[i] / 2 > target && r < rows.length - 1 && keys.length - i >= 1) { left -= used; r++; used = 0; }
+      rows[r].push(k); used += ws[i];
     });
+    unOverflow();
   }
+  // Keep the order but nudge end items to a neighbouring shelf that has room, until no shelf hangs over.
+  function unOverflow() {
+    const K = byKey(), rows = allRows();
+    const wOf = k => K[k] ? itemW(K[k]) * K[k].f : 0;
+    const used = r => r.reduce((t, k) => t + wOf(k), 0);
+    for (let pass = 0; pass < 200; pass++) {
+      let moved = false;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (used(r) <= ec.w + .01 || r.length < 2) continue;
+        const nx = rows[i + 1], pv = rows[i - 1];
+        if (nx && used(nx) + wOf(r[r.length - 1]) <= ec.w + .01) { nx.unshift(r.pop()); moved = true; }
+        else if (pv && used(pv) + wOf(r[0]) <= ec.w + .01) { pv.push(r.shift()); moved = true; }
+        else if (nx && used(nx) < used(r) - wOf(r[r.length - 1])) { nx.unshift(r.pop()); moved = true; } // pass the extra down to find room further on
+      }
+      if (!moved) break;
+    }
+  }
+  function spread() { hist.push(); pack(allRows().flat()); commit(); draw(); toast('Spread evenly across both endcaps'); }
 
   // ---------- keyboard ----------
   const onKey = e => {
@@ -318,6 +343,9 @@ export function endcapScreen(node) {
   $('[data-history]', node).addEventListener('click', () => nav('#/history'));
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
+  $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
+  $('[data-spread2]', node).addEventListener('click', spread);
+  $('.ec-head', node).addEventListener('change', e => { if (e.target.matches('[data-squeeze]')) { hist.push(); if (e.target.checked) ec.squeeze = true; else delete ec.squeeze; commit(); draw(); } });
   $('[data-keep]', node).addEventListener('click', async () => { try { await archive('Saved by hand'); toast('Saved a copy to History ✓'); } catch (e) { toast('Could not save the copy: ' + e.message); } });
 
   // ---------- toolbar: hidden until the mouse goes to the bottom of the screen ----------
@@ -456,7 +484,7 @@ export function endcapScreen(node) {
       <div data-pane="sheet"></div>
       <div data-pane="paste" style="display:none"><textarea class="field" data-csv placeholder="In the form, select the rows (with the header row, columns A to AE) and paste them here"></textarea><button class="pill dk sm" data-parse style="margin-top:8px">Read rows</button></div>
       <div data-pane="connect" style="display:none">
-        <div class="gconn"><div><b style="font-size:16px">Your Google script sends the form here</b><div class="mut" style="font-size:14px;line-height:1.5;margin-top:4px">A small script in your Google account reads the Weekly Specials Form every 15 minutes and sends this site only the End Cap rows (no costs or margins). The form stays private and there is nothing to type here. Set it up once with <b>supabase/endcap-feed.sql</b> and <b>apps-script/EndcapPush.gs</b>.</div><div class="mut" style="font-size:13px;margin-top:6px" data-pushst></div></div></div>
+        <div class="gconn"><div><b style="font-size:16px">Your Google script sends the form here</b><div class="mut" style="font-size:14px;line-height:1.5;margin-top:4px">A small script in your Google account checks the Weekly Specials Form every minute and sends this site only the End Cap rows (no costs or margins). The form stays private and there is nothing to type here. Set it up once with <b>supabase/endcap-feed.sql</b> and <b>apps-script/EndcapPush.gs</b>.</div><div class="mut" style="font-size:13px;margin-top:6px" data-pushst></div></div></div>
         <div class="foot"><span class="mut" style="font-size:13px" data-cmsg></span><span class="row">${connected ? `<button class="pill flat" data-disc>Disconnect the old script</button>` : ''}</span></div>
       </div>
       <div data-preview style="margin-top:16px"></div>`, (d, close) => {
@@ -476,7 +504,7 @@ export function endcapScreen(node) {
         try {
           setRows(await loadFeed(force));
           sheetPane.innerHTML = api() ? `<div class="mut" style="font-size:13px">Read just now. <button class="linkbtn" data-reload>Read again</button></div>`
-            : `<div class="mut" style="font-size:13px">Your Google script last sent the form ${ago(feedInfo && feedInfo.at)}. It sends every 15 minutes when something changed.</div>`;
+            : `<div class="mut" style="font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>Last change from the form arrived ${ago(feedInfo && feedInfo.at)}. Edits reach here about a minute after you make them.</span><button class="pill sm" data-reload title="Read the latest from the form">${icon('refresh-cw')} Refresh</button></div>`;
           const rl = $('[data-reload]', d); rl && rl.addEventListener('click', () => fromSheet(true));
         } catch (e) {
           if (/not connected/.test(e.message)) { sheetPane.innerHTML = `<div class="mut">The form is not connected yet. <button class="pill sm" data-go-connect>${icon('link')} How to connect</button> or use Paste rows for now.</div>`; $('[data-go-connect]', d).addEventListener('click', () => show('connect')); return; }
