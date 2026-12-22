@@ -37,6 +37,7 @@ function editorBase(node, target, label, getObj, setObj) {
 function keys(base, ed) {
   base.key = e => {
     if (e.target.closest && e.target.closest('input,textarea,[contenteditable=true]')) return;
+    if (base.zoomKey && (e.metaKey || e.ctrlKey) && ['+', '=', '-', '_', '0'].includes(e.key)) { e.preventDefault(); base.zoomKey(e.key); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && ed.deleteSelected()) e.preventDefault();
     if ((e.key === '+' || e.key === '=') && ed.facings(1)) e.preventDefault();
     if ((e.key === '-' || e.key === '_') && ed.facings(-1)) e.preventDefault();
@@ -68,6 +69,7 @@ export function aisleScreen(node, route) {
     <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span></div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
     ${isMd ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">Whole aisle</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along the aisle">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span></div>`}
     <div class="secs">${secs().map((s, i) => `<div class="sec"><div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
+    ${isMd ? '' : `<div class="zoom-ctl aisle-zoom"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit the shelves to the screen height">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>`}
     <div class="mut" style="font-size:12px;margin-top:10px">Drag products from the tray onto a shelf. Click a product to change its facings, stack it, or delete it. Drag it to move it.</div>
   </div>
   <div class="card tray"></div>`;
@@ -84,17 +86,24 @@ export function aisleScreen(node, route) {
   // Sections wider than the screen scroll sideways.
   const secsEl = $('.secs', node);
   let whole = !isMd && localStorage.getItem('planogram.aisleView') === 'whole';
+  let z = 1; // zoom: 1 = shelves fit the screen height (like Fit on the endcap)
   const sizeSecs = () => {
     const box = $('.sec .box', node);
     if (!box) return;
-    if (whole) { $$('.sec', node).forEach(el => { el.style.flex = '1 1 0'; }); drawMM(); return; }
+    if (whole) { $$('.sec', node).forEach(el => { el.style.flex = '1 1 0'; el.style.height = ''; }); secsEl.classList.remove('zoomed'); drawMM(); return; }
+    const hd = $('.sec .h', node), hdH = hd ? hd.offsetHeight + 8 : 30;
+    const fitBoxH = secsEl.clientHeight - 6 - hdH;          // box height when it fits the screen
+    const boxH = fitBoxH * z;
+    secsEl.classList.toggle('zoomed', z !== 1);
     secs().forEach((s, i) => {
       const n = s.shelves.length;
-      const rowPx = (box.clientHeight - 20 - 4 * (n - 1)) / n;
+      const rowPx = (boxH - 20 - 4 * (n - 1)) / n;
       const shH = s.shelves.reduce((t, sh) => t + (sh.h || 34), 0) / n;
       const px = Math.round(s.w * rowPx / shH + 20);
-      const min = (secsEl.clientWidth - 16 * (secs().length - 1)) / secs().length;
-      $$('.sec', node)[i].style.flex = `0 0 ${Math.max(px, min)}px`;
+      const min = z >= 1 ? (secsEl.clientWidth - 16 * (secs().length - 1)) / secs().length : 0;
+      const el = $$('.sec', node)[i];
+      el.style.flex = `0 0 ${Math.max(px, min)}px`;
+      el.style.height = z === 1 ? '' : (boxH + hdH) + 'px';
     });
     drawMM();
   };
@@ -113,6 +122,7 @@ export function aisleScreen(node, route) {
   }
   function setView(v) {
     whole = v === 'whole';
+    if (whole) { z = 1; drawZ(); }
     try { localStorage.setItem('planogram.aisleView', whole ? 'whole' : 'close'); } catch (e) {}
     ed.clearBar(); sizeSecs(); requestAnimationFrame(() => { sizeSecs(); drawMM(); });
   }
@@ -120,6 +130,49 @@ export function aisleScreen(node, route) {
     const target = f * secsEl.scrollWidth - secsEl.clientWidth / 2;
     secsEl.scrollTo({ left: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
   }
+  // ---------- zoom (Ctrl + scroll or -/Fit/+), same as the endcap screen ----------
+  function drawZ() { const b = $('[data-zfit]', node); if (b) b.textContent = z === 1 ? 'Fit' : Math.round(z * 100) + '%'; }
+  function applyZoom(nz, cx, cy) {
+    if (isMd) return;
+    nz = Math.max(.4, Math.min(4, nz));
+    if (Math.abs(nz - 1) < .03) nz = 1;
+    ed.clearBar();
+    const r = secsEl.getBoundingClientRect();
+    if (cx == null) { cx = r.left + secsEl.clientWidth / 2; cy = r.top + secsEl.clientHeight / 2; }
+    if (whole) {   // zooming from the whole-aisle view starts from the close-up view
+      whole = false;
+      try { localStorage.setItem('planogram.aisleView', 'close'); } catch (e) {}
+    }
+    const fx = (secsEl.scrollLeft + cx - r.left) / (secsEl.scrollWidth || 1);
+    const fy = (secsEl.scrollTop + cy - r.top) / (secsEl.scrollHeight || 1);
+    z = nz; sizeSecs();
+    secsEl.scrollLeft = fx * secsEl.scrollWidth - (cx - r.left);
+    secsEl.scrollTop = fy * secsEl.scrollHeight - (cy - r.top);
+    drawZ(); drawMM();
+  }
+  const zoomBy = (f, cx, cy) => applyZoom(z * f, cx, cy);
+  base.zoomKey = isMd ? null : k => { if (k === '0') applyZoom(1); else zoomBy(k === '-' || k === '_' ? .8 : 1.25); };
+  const onWheel = e => {
+    if (isMd || (!e.ctrlKey && !e.metaKey)) return;
+    e.preventDefault(); // stop the browser zooming the whole page
+    const r = secsEl.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0025)), inside ? e.clientX : null, inside ? e.clientY : null);
+  };
+  addEventListener('wheel', onWheel, { passive: false });
+  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.25 : .8)));
+  const zf = $('[data-zfit]', node); if (zf) zf.addEventListener('click', () => applyZoom(1));
+  // hold and drag an empty spot (or use the middle mouse button) to move around when zoomed in
+  secsEl.addEventListener('pointerdown', e => {
+    if (isMd || (e.button !== 0 && e.button !== 1) || e.target.closest('.blk,.it,button,.selbar')) return;
+    if (e.button === 0 && e.target.closest('.shf') && z <= 1) return;
+    if (e.button === 1) e.preventDefault();
+    const x0 = e.clientX, y0 = e.clientY, l0 = secsEl.scrollLeft, t0 = secsEl.scrollTop;
+    let moved = false;
+    const mv = ev => { if (!moved && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) <= 4) return; moved = true; secsEl.classList.add('panning'); secsEl.scrollLeft = l0 - (ev.clientX - x0); secsEl.scrollTop = t0 - (ev.clientY - y0); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); secsEl.classList.remove('panning'); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  });
   sizeSecs();
   requestAnimationFrame(() => requestAnimationFrame(sizeSecs));
   setTimeout(sizeSecs, 600);
@@ -151,7 +204,7 @@ export function aisleScreen(node, route) {
     requestAnimationFrame(() => requestAnimationFrame(() => { const el = $$('.sec', node)[i]; secsEl.scrollTo({ left: el.offsetLeft - secsEl.offsetLeft - 8, behavior: 'smooth' }); }));
   });
   const leave0 = base.leave;
-  base.leave = () => { removeEventListener('resize', sizeSecs); leave0(); };
+  base.leave = () => { removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
   tray($('.tray', node), id => ed.dragProduct(id, null));
   keys(base, ed);
