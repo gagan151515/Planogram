@@ -527,3 +527,10 @@ h1{font-size:50px;color:var(--acc)}
 .secclr{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--mut);font:inherit;font-size:12px;cursor:pointer;padding:2px 6px;border-radius:6px}
 .secclr .ic{width:13px;height:13px}
 .secclr:hover{background:var(--blush,#f4e6e2);color:var(--red)}
+.sec .h .secpct{font-weight:600;font-size:13px;margin-left:4px}
+.zonesel{font:inherit;font-size:12px;border:1px solid var(--line,#e2dcd2);border-radius:6px;background:#fff;padding:1px 4px;color:var(--ink)}
+.secs.cool .sec .h{flex-wrap:wrap;row-gap:4px;column-gap:6px;align-items:center}
+.secs.cool .sec .h .secr{gap:4px}
+.secs.cool .secclr{padding:3px}
+.secs.cool.whole .secr,.secs.cool.whole .dw{display:none}
+.secs.cool.whole .sec .h{justify-content:center}
