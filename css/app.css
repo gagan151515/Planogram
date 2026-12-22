@@ -454,3 +454,29 @@ h1{font-size:50px;color:var(--acc)}
 .catband i{font-style:normal;opacity:.8;letter-spacing:-.1em;font-size:15px}
 .catband.empty{color:var(--mut);border:1px dashed var(--soft);font-weight:500}.catband.empty .seg{background:transparent}
 .flowbtn{margin-left:8px}
+/* D12 + D14: Save/Undo next to Send, one Sheet button with a menu */
+.top .tsep{width:1px;height:26px;background:rgba(0,0,0,.12);margin:0 2px;align-self:center}
+.top .badge.sheet-n{background:#C8862A}
+[data-sheet] svg:last-child{width:14px;height:14px;opacity:.6}
+.unsaved-dot{width:8px;height:8px;border-radius:50%;background:#C8862A;display:inline-block;margin-left:2px}
+.unsaved-dot[hidden]{display:none}
+[data-keep].saved{background:#EAF1E4;color:#3F6B33}
+.sheet-menu{position:fixed;z-index:80;background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.18);width:360px;padding:8px;animation:menuin .15s ease-out}
+.sheet-menu button{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:10px 12px;border-radius:12px;font-size:14px}
+.sheet-menu button:hover,.sheet-menu button:focus-visible{background:var(--soft)}
+.sheet-menu button svg{flex:none;margin-top:2px;width:18px;height:18px}
+.sheet-menu b{display:block;font-weight:600}.sheet-menu small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+.sheet-menu .badge{margin-left:auto;background:#C8862A;color:#fff;border-radius:99px;font-size:11px;padding:1px 8px;font-weight:600;align-self:center}
+@keyframes menuin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+/* D20: whole aisle at once + mini-map */
+.aisle-nav{display:flex;align-items:center;gap:14px;margin:-4px 0 12px}
+.seg-tg{display:flex;background:var(--soft);border-radius:99px;padding:3px;flex:none}
+.seg-tg button{padding:6px 14px;border-radius:99px;font-size:13px;font-weight:500;color:var(--ink)}
+.seg-tg button.on{background:var(--acc);color:#fff}
+.aisle-mm{position:relative;display:flex;gap:3px;width:min(420px,40vw);height:30px;padding:3px;background:var(--soft);border-radius:10px;cursor:pointer;user-select:none;touch-action:none;flex:none}
+.aisle-mm .mm-sec{flex:1;min-width:0;border-radius:6px;background:#c9bfb2;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.aisle-mm .mm-sec:hover{background:#b3a797}
+.aisle-mm .mm-vp{position:absolute;top:0;bottom:0;border:2.5px solid var(--acc);border-radius:10px;pointer-events:none;transition:left .08s linear}
+.aisle-mm.all .mm-vp{border-color:transparent}
+.aisle-nav-note{font-size:12.5px}

@@ -80,6 +80,7 @@ export function aisleScreen(node, route) {
     `${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">
     <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span>${isMd ? '' : `<button class="pill sm flowbtn" data-flow title="Which way shoppers walk past this side. Click to flip.">${icon(flowDir() === 'rtl' ? 'arrow-left' : 'arrow-right')} Shopper flow</button>`}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
+    ${isMd ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">Whole aisle</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along the aisle">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span></div>`}
     <div class="secs">${secs().map((s, i) => `<div class="sec">${isMd ? '' : `<div class="catband" data-band="${i}"></div>`}<div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
     <div class="mut" style="font-size:12px;margin-top:10px">Drag products from the tray onto a shelf. Click a product to change its facings, stack it, or delete it. Drag it to move it.</div>
   </div>
@@ -90,16 +91,18 @@ export function aisleScreen(node, route) {
     root: node, getSecs: secs, eye: EYE, hist: base.hist,
     shelfLabel: (si, i) => `Drop on Section ${si + 1} · Shelf ${i + 1}${EYE.includes(i) ? ' · eye level' : ''}`,
     onChange: () => {
-      if (!isMd) secs().forEach((s, i) => { const b = $(`[data-band="${i}"]`, node); if (!b) return; const cs = secCats(s); b.classList.toggle('empty', !cs.length); const arrow = flowDir() === 'rtl' ? '‹‹' : '››'; b.innerHTML = cs.length ? cs.map(([c, f], j) => `<span class="seg" style="flex:${f};background:${CAT_COL[c] || '#8a7f72'}" title="${esc(CAT_NAME[c] || c)} · about ${Math.round(f * 100)}% of this section"><span>${esc(CAT_NAME[c] || c)}</span>${j === (flowDir() === 'rtl' ? 0 : cs.length - 1) ? `<i>${arrow}</i>` : ''}</span>`).join('') : '<span class="seg"><span>Empty</span></span>'; });
+      if (!isMd) secs().forEach((s, i) => { const b = $(`[data-band="${i}"]`, node); if (!b) return; const cs = secCats(s); const mb = $(`[data-mm="${i}"]`, node); if (mb) mb.style.background = cs.length ? CAT_COL[cs[0][0]] || '' : ''; b.classList.toggle('empty', !cs.length); const arrow = flowDir() === 'rtl' ? '‹‹' : '››'; b.innerHTML = cs.length ? cs.map(([c, f], j) => `<span class="seg" style="flex:${f};background:${CAT_COL[c] || '#8a7f72'}" title="${esc(CAT_NAME[c] || c)} · about ${Math.round(f * 100)}% of this section"><span>${esc(CAT_NAME[c] || c)}</span>${j === (flowDir() === 'rtl' ? 0 : cs.length - 1) ? `<i>${arrow}</i>` : ''}</span>`).join('') : '<span class="seg"><span>Empty</span></span>'; });
       $('.secfills', node).innerHTML = secs().map((s, i) => { const f = secsFill([s]); return `<span>Section ${i + 1} <b class="fillnum" style="color:${f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)'}">${f}%</b></span>`; }).join('');
     },
   });
   // Size each section so products show at true proportions and fill the shelf height, like a real shelf.
   // Sections wider than the screen scroll sideways.
   const secsEl = $('.secs', node);
+  let whole = !isMd && localStorage.getItem('planogram.aisleView') === 'whole';
   const sizeSecs = () => {
     const box = $('.sec .box', node);
     if (!box) return;
+    if (whole) { $$('.sec', node).forEach(el => { el.style.flex = '1 1 0'; }); drawMM(); return; }
     secs().forEach((s, i) => {
       const n = s.shelves.length;
       const rowPx = (box.clientHeight - 20 - 4 * (n - 1)) / n;
@@ -108,12 +111,60 @@ export function aisleScreen(node, route) {
       const min = (secsEl.clientWidth - 16 * (secs().length - 1)) / secs().length;
       $$('.sec', node)[i].style.flex = `0 0 ${Math.max(px, min)}px`;
     });
+    drawMM();
   };
+  // Mini-map: one block per section, sized like the sections, with a box for the part on screen.
+  function drawMM() {
+    const mm = $('.aisle-mm', node); if (!mm) return;
+    const els = $$('.sec', node), total = secsEl.scrollWidth || 1;
+    els.forEach((el, i) => { const b = $(`[data-mm="${i}"]`, mm); if (b) { b.style.flex = `${el.offsetWidth} 1 0`; const f = secsFill([secs()[i]]); b.title = `Section ${i + 1} · ${f}% full`; } });
+    const vp = $('.mm-vp', mm);
+    const w = Math.min(1, secsEl.clientWidth / total), l = secsEl.scrollLeft / total;
+    vp.style.left = (l * 100) + '%'; vp.style.width = (w * 100) + '%';
+    mm.classList.toggle('all', w > .995);
+    $$('[data-view]', node).forEach(b => b.classList.toggle('on', (b.dataset.view === 'whole') === whole));
+    const note = $('.aisle-nav-note', node);
+    if (note) note.textContent = w > .995 ? `All ${secs().length} sections on screen · click one to zoom in` : 'Click or drag on the map to move along the aisle';
+  }
+  function setView(v) {
+    whole = v === 'whole';
+    try { localStorage.setItem('planogram.aisleView', whole ? 'whole' : 'close'); } catch (e) {}
+    ed.clearBar(); sizeSecs(); requestAnimationFrame(() => { sizeSecs(); drawMM(); });
+  }
+  function scrollToFrac(f, smooth) {
+    const target = f * secsEl.scrollWidth - secsEl.clientWidth / 2;
+    secsEl.scrollTo({ left: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
+  }
   sizeSecs();
   requestAnimationFrame(() => requestAnimationFrame(sizeSecs));
   setTimeout(sizeSecs, 600);
   addEventListener('resize', sizeSecs);
-  secsEl.addEventListener('scroll', () => ed.clearBar(), { passive: true });
+  secsEl.addEventListener('scroll', () => { ed.clearBar(); drawMM(); }, { passive: true });
+  $$('[data-view]', node).forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  const mmEl = $('.aisle-mm', node);
+  if (mmEl) {
+    const fracAt = e => { const r = mmEl.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+    mmEl.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const secI = e.target.closest('[data-mm]') ? +e.target.closest('[data-mm]').dataset.mm : null;
+      if (whole && secI != null) {   // in whole-aisle view, clicking a section zooms in on it
+        setView('close');
+        requestAnimationFrame(() => requestAnimationFrame(() => { const el = $$('.sec', node)[secI]; secsEl.scrollTo({ left: el.offsetLeft - secsEl.offsetLeft - 8, behavior: 'smooth' }); }));
+        return;
+      }
+      scrollToFrac(fracAt(e), true);
+      mmEl.setPointerCapture(e.pointerId);
+      const mv = ev => scrollToFrac(fracAt(ev), false);
+      const up = () => { mmEl.removeEventListener('pointermove', mv); mmEl.removeEventListener('pointerup', up); };
+      mmEl.addEventListener('pointermove', mv); mmEl.addEventListener('pointerup', up);
+    });
+  }
+  // In whole-aisle view, a double-click on a section zooms in on it.
+  secsEl.addEventListener('dblclick', e => {
+    if (!whole) return; const sec = e.target.closest('.sec'); if (!sec || e.target.closest('.blk')) return;
+    const i = $$('.sec', node).indexOf(sec); setView('close');
+    requestAnimationFrame(() => requestAnimationFrame(() => { const el = $$('.sec', node)[i]; secsEl.scrollTo({ left: el.offsetLeft - secsEl.offsetLeft - 8, behavior: 'smooth' }); }));
+  });
   const leave0 = base.leave;
   base.leave = () => { removeEventListener('resize', sizeSecs); leave0(); };
   ed.render(true);
