@@ -43,11 +43,19 @@ export function endcapScreen(node) {
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
   let zoom = null;         // px width of one endcap; null = fit to screen
   const hist = history(() => S.endcap, v => { S.endcap = v; ec = v; draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
-  const commit = () => { persist(); };
+  let unsaved = false;      // changed since the last Save (shown on the Save button)
+  const drawSave = () => {
+    const b = $('[data-keep]', node); if (!b) return;
+    const saved = !unsaved && !!ec.archId;
+    b.classList.toggle('saved', saved);
+    $('[data-keep-t]', b).textContent = saved ? 'Saved ✓' : 'Save';
+    $('.unsaved-dot', b).hidden = !unsaved;
+  };
+  const commit = () => { persist(); unsaved = true; drawSave(); };
   const srcOf = it => (P[it.id] && P[it.id].src) || photoOf(it);
 
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
-    `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-check title="Compare this endcap with the form">${icon('refresh-cw')} Check for changes<span class="badge" hidden></span></button><button class="pill" data-import>${icon('sheet')} Import from Google Sheet</button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
+    `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Undo (Ctrl+Z)">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
     <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
@@ -57,7 +65,7 @@ export function endcapScreen(node) {
     <div class="zoom-ctl"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit both endcaps on screen">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>
   </div>
   <div class="tb-handle" aria-hidden="true"></div>
-  <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-spread2 title="Spread items evenly so no shelf hangs over">${icon('move-horizontal')} Spread evenly</button><button data-keep title="Save this endcap in History. Saving again updates the same one.">${icon('save')} Save</button><button data-undo disabled>${icon('undo-2')} Undo</button></div>`;
+  <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-spread2 title="Spread items evenly so no shelf hangs over">${icon('move-horizontal')} Spread evenly</button></div>`;
   bindNav(node, nav);
 
   const stage = $('.ec-stage', node);
@@ -368,6 +376,7 @@ export function endcapScreen(node) {
       if (e.key === '0') fit(); else zoomBy(e.key === '-' || e.key === '_' ? .8 : 1.25);
       return;
     }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return; }
     if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable=true]')) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); removeSel(); }
     const it = sel && byKey()[sel];
@@ -390,15 +399,32 @@ export function endcapScreen(node) {
   $$('.ec-sign', node).forEach(n => { n.addEventListener('pointerdown', e => e.stopPropagation()); n.addEventListener('click', () => editable(n, n.dataset.cap === '1' ? 'sign2' : 'sign')); });
   $('.ec-title', node).addEventListener('click', e => editable(e.currentTarget, 'title'));
   $('[data-undo]', node).addEventListener('click', () => { if (hist.undo()) commit(); });
-  $('[data-import]', node).addEventListener('click', () => importDialog());
-  $('[data-check]', node).addEventListener('click', () => checkDialog());
+  // One "Sheet" button: a small menu with Check for changes and Import.
+  $('[data-sheet]', node).addEventListener('click', e => {
+    e.stopPropagation();
+    const open = $('.sheet-menu'); if (open) { open.remove(); return; }
+    const n = pending ? pending.length : 0;
+    const r = e.currentTarget.getBoundingClientRect();
+    const m = document.createElement('div');
+    m.className = 'sheet-menu'; m.setAttribute('role', 'menu');
+    m.style.top = (r.bottom + 8) + 'px'; m.style.right = Math.max(12, innerWidth - r.right) + 'px';
+    m.innerHTML = `<button role="menuitem" data-m="check">${icon('refresh-cw')}<span><b>${n ? `Review ${n} change${n > 1 ? 's' : ''} from the form` : 'Check for changes'}</b><small>${n ? 'Tick the ones to apply. Nothing changes until you do.' : 'Compare this endcap with the Weekly Specials Form.'}</small></span>${n ? `<span class="badge">${n}</span>` : ''}</button><button role="menuitem" data-m="import">${icon('sheet')}<span><b>Import a promo from the form</b><small>Bring in the End Cap items of a theme.</small></span></button>`;
+    document.body.appendChild(m);
+    const close = () => { m.remove(); removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc1, true); };
+    const away = ev => { if (!m.contains(ev.target) && !ev.target.closest('[data-sheet]')) close(); };
+    const esc1 = ev => { if (ev.key === 'Escape') close(); };
+    addEventListener('pointerdown', away, true); addEventListener('keydown', esc1, true);
+    m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; close(); if (b.dataset.m === 'check') checkDialog(); else importDialog(); });
+  });
   $('[data-history]', node).addEventListener('click', () => nav('#/history'));
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
   $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
   $('[data-spread2]', node).addEventListener('click', spread);
   $('.ec-head', node).addEventListener('change', e => { if (e.target.matches('[data-squeeze]')) { hist.push(); if (e.target.checked) ec.squeeze = true; else delete ec.squeeze; commit(); draw(); } });
-  $('[data-keep]', node).addEventListener('click', async () => { try { const again = !!ec.archId; await archive('Saved'); toast(again ? 'Saved ✓ (updated the same endcap)' : 'Saved ✓'); } catch (e) { toast('Could not save: ' + e.message); } });
+  async function saveNow() { try { const again = !!ec.archId; await archive('Saved'); unsaved = false; drawSave(); toast(again ? 'Saved ✓ (updated the same endcap)' : 'Saved ✓'); } catch (e) { toast('Could not save: ' + e.message); } }
+  $('[data-keep]', node).addEventListener('click', saveNow);
+  drawSave();
 
   // ---------- toolbar: hidden until the mouse goes to the bottom of the screen ----------
   const tb = $('.toolbar', node);
@@ -486,7 +512,7 @@ export function endcapScreen(node) {
     const nS = ec.shelves.length;
     Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, sends: [], prevTitle: '' });
     delete ec.archId; delete ec.sentMeta; delete ec.squeeze;
-    pending = []; sel = null;
+    pending = []; sel = null; unsaved = false;
     ensureSigns();
   }
 
@@ -667,10 +693,10 @@ export function endcapScreen(node) {
     return diffFeed(ec.feed.rows, t ? t.rows : []);
   }
   function drawBadge() {
-    const b = $('[data-check] .badge', node);
+    const b = $('[data-sheet] .sheet-n', node);
     if (!b) return;
     const n = pending ? pending.length : 0;
-    b.hidden = !n; b.textContent = n;
+    b.hidden = !n; b.textContent = `${n} change${n === 1 ? '' : 's'}`;
   }
   async function checkDialog() {
     if (!ec.feed) { toast('Import a theme from the form first.'); return; }
@@ -725,5 +751,5 @@ export function endcapScreen(node) {
     toast([add && `${add} added`, gone && `${gone} taken off`, upd && `${upd} updated`].filter(Boolean).join(' · ') || 'Nothing changed');
   }
 
-  return { leave() { removeEventListener('keydown', onKey); removeEventListener('resize', onResize); removeEventListener('wheel', onWheel); removeEventListener('mousemove', onMouse); $$('.selbar').forEach(x => x.remove()); } };
+  return { leave() { const sm = $('.sheet-menu'); if (sm) sm.remove(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); removeEventListener('wheel', onWheel); removeEventListener('mousemove', onMouse); $$('.selbar').forEach(x => x.remove()); } };
 }
