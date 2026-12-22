@@ -8,6 +8,7 @@ import { mapScreen } from './map.js';
 import { aisleScreen, coolerScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
+import { ideasScreen } from './ideas.js';
 
 const app = $('#app');
 let current = null;      // { node, api, route }
@@ -33,10 +34,11 @@ function parse() {
   }
   if (parts[0] === 'endcap') return { name: 'endcap' };
   if (parts[0] === 'history') return { name: 'history' };
+  if (parts[0] === 'ideas') return { name: 'ideas' };
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: coolerScreen, endcap: endcapScreen, history: historyScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: coolerScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen };
 
 // The pages visited in this tab, so Back returns to the page you came from.
 const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();

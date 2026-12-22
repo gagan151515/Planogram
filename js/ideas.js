@@ -1,0 +1,79 @@
+import { icon } from './icons.js';
+// Future ideas: things we agreed to bring in later, so they aren't forgotten.
+// Each idea can have a "remind me" date; when it comes, the idea moves to "Due now"
+// and the home page shows a badge. Saved with the rest of the planogram data (shared).
+import { state, persist } from './data.js';
+import { esc, $, $$, toast } from './util.js';
+import { topbar, bindNav } from './ui.js';
+import { nav } from './app.js';
+
+const today = () => new Date().toISOString().slice(0, 10);
+const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const fmtDay = day => { const d = new Date(day + 'T12:00'); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
+
+// Ideas Gagan already said to bring later (Dec 2026). No private details here: the code is public.
+const START = [
+  ['Sales data for Auto-fill', 'Put best sellers at eye level and give them more facings, using sales from the stores.', 30],
+  ['Import file to prefill aisle planograms', 'Bring in all items from your file and lay them out, then take a final look before it goes live.', 14],
+  ['Auto-fill: facings by sales', 'Fast sellers get more space and the top sellers sit at eye level. Needs sales data.', 30],
+  ['Auto-fill: full case on the shelf', 'Enough facings to hold a full case of each item. Needs case pack sizes.', 30],
+  ['Auto-fill: value to premium price order', 'Lay products out left to right from value to premium. Needs prices.', 30],
+  ['Per-store setup and real store data', 'Real aisle counts, names and measurements for each store.', 30],
+  ['Store view with Done tracking', 'Each store opens the endcap, sets it, and marks it done (could include a photo of the finished set).', 30],
+  ['Custom web address', 'A short address for the site instead of the GitHub one.', 60],
+  ['Main page redesign', 'Pick from the main-screen ideas (15 to 17).', 60],
+  ['Motion "Studio" look', 'The motion-rich restyle preview. Wait until the endcap is finished.', 60],
+  ['Store photos from LBoss', 'Show the LBoss product photos on the site (they need a secure link first).', 30],
+  ['Monthly check and layout rules for endcaps', 'Rules for what goes where, and a monthly check against the form.', 60],
+];
+const seed = () => START.map(([title, note, d], i) => ({ id: 'i' + (i + 1), title, note, remind: inDays(d), done: false, added: today() }));
+
+export function ideas() {
+  const S = state();
+  if (!S.ideas) { S.ideas = seed(); persist(); }
+  return S.ideas;
+}
+export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= today()).length;
+
+export function ideasScreen(node) {
+  node.innerHTML = topbar([['Planogram', '#/'], ['Future ideas']], '') + `
+  <div class="card ideas">
+    <div class="id-head"><div><h2>Future ideas</h2><div class="mut">Things we agreed to bring in later. Set a date and it comes back to remind you.</div></div></div>
+    <form class="id-add"><input class="field" data-t placeholder="Type an idea to bring in later…" maxlength="200"><input class="field" type="date" data-d title="Remind me on"><button class="pill ac">${icon('plus')} Add</button></form>
+    <div class="id-list"></div>
+  </div>`;
+  bindNav(node, nav);
+  $('[data-d]', node).value = inDays(30);
+  const save = () => { persist(); };
+  const draw = () => {
+    const L = ideas(), t = today();
+    const due = L.filter(x => !x.done && x.remind && x.remind <= t);
+    const later = L.filter(x => !x.done && !(x.remind && x.remind <= t)).sort((a, b) => (a.remind || '9').localeCompare(b.remind || '9'));
+    const done = L.filter(x => x.done);
+    const row = x => `<div class="id-row${x.done ? ' done' : ''}" data-id="${esc(x.id)}">
+      <label class="id-ck" title="${x.done ? 'Not done yet' : 'Mark as brought in'}"><input type="checkbox" data-done ${x.done ? 'checked' : ''}></label>
+      <div class="id-tx"><b contenteditable="true" spellcheck="false" data-ed="title">${esc(x.title)}</b><div class="mut" contenteditable="true" spellcheck="false" data-ed="note" data-ph="Add a note">${esc(x.note || '')}</div></div>
+      ${x.done ? '' : `<label class="id-rm" title="Remind me on">${icon('history')}<input type="date" data-rem value="${esc(x.remind || '')}"></label>`}
+      <button class="hx" data-del title="Delete" aria-label="Delete ${esc(x.title)}">${icon('x')}</button></div>`;
+    const group = (h, xs, cls = '') => xs.length ? `<div class="id-g ${cls}"><div class="id-gh">${h}<span class="tag">${xs.length}</span></div>${xs.map(row).join('')}</div>` : '';
+    $('.id-list', node).innerHTML = group(`${icon('history')} Due now`, due, 'due') + group('Later', later) + group('Brought in', done, 'dn') || '<div class="mut">No ideas yet.</div>';
+    $$('.id-row', node).forEach(r => {
+      const x = L.find(i => i.id === r.dataset.id);
+      $('[data-done]', r).addEventListener('change', e => { x.done = e.target.checked; save(); draw(); });
+      const rem = $('[data-rem]', r); if (rem) rem.addEventListener('change', () => { x.remind = rem.value; save(); draw(); });
+      $('[data-del]', r).addEventListener('click', () => { L.splice(L.indexOf(x), 1); save(); draw(); toast('Idea deleted'); });
+      $$('[data-ed]', r).forEach(ed => {
+        ed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ed.blur(); } });
+        ed.addEventListener('blur', () => { const v = ed.textContent.trim(); if (ed.dataset.ed === 'title' && !v) { ed.textContent = x.title; return; } if (v !== (x[ed.dataset.ed] || '')) { x[ed.dataset.ed] = v; save(); } });
+      });
+    });
+  };
+  $('.id-add', node).addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('[data-t]', node).value.trim(); if (!t) return;
+    ideas().unshift({ id: 'i' + Date.now(), title: t, note: '', remind: $('[data-d]', node).value || '', done: false, added: today() });
+    $('[data-t]', node).value = ''; save(); draw();
+  });
+  draw();
+  return {};
+}
