@@ -1,0 +1,174 @@
+// Auto-fill for aisle planograms: put the products that aren't on the aisle yet onto the shelves,
+// grouped by category then brand, and add facings until each shelf is about 95% full.
+// The result is a starting point: everything stays editable, and Undo goes back in one step.
+import { icon } from './icons.js';
+import { P, PIDS, CATS, shelfUsed } from './data.js';
+import { esc, $, $$, dialog, toast } from './util.js';
+import { stackFits } from './shelves.js';
+
+const TARGET = .95;
+
+const placedOn = holder => {
+  const set = new Set();
+  Object.values(holder.sides).forEach(ss => ss.forEach(sec => sec.shelves.forEach(sh => (sh.blocks || []).forEach(b => set.add(b.id)))));
+  return set;
+};
+
+// Fill `secs` (one side of an aisle) with `ids`. Returns { placed, facings, left }.
+export function fillSecs(secs, ids, { clear = false } = {}) {
+  if (clear) secs.forEach(sec => sec.shelves.forEach(sh => { sh.blocks = []; }));
+  const queue = ids.slice();
+  const added = [];   // [shelf, sec, block]
+  // 1) one facing each, in order, shelf by shelf (top to bottom), section by section.
+  //    Spread them over all the shelves: each shelf takes its share, so there is room left for facings.
+  const shelves = secs.flatMap(sec => sec.shelves.map(sh => [sh, sec]));
+  const roomOf = (sh, sec) => Math.max(0, sec.w * TARGET - shelfUsed(sh));
+  const totalRoom = shelves.reduce((t, [sh, sec]) => t + roomOf(sh, sec), 0) || 1;
+  const singles = queue.reduce((t, id) => t + (P[id] ? P[id].w : 0), 0);
+  const share = Math.min(1, singles / totalRoom);
+  const pass = full => shelves.forEach(([sh, sec]) => {
+    let room = roomOf(sh, sec), budget = full ? room : room * share, used = 0;
+    for (let i = 0; i < queue.length;) {
+      const p = P[queue[i]];
+      if (!p || !stackFits(p, sh, 1)) { i++; continue; }       // too tall here: try it on a later shelf
+      if (p.w > room || (used && used + p.w > budget * 1.15)) break; // this shelf has its share: next shelf
+      const b = { id: p.id, f: 1 };
+      sh.blocks.push(b); added.push([sh, sec, b]); room -= p.w; used += p.w; queue.splice(i, 1);
+    }
+  });
+  pass(false);
+  if (queue.length) pass(true);
+  // 2) more facings, round by round, until each shelf is about 95% full
+  const byShelf = new Map();
+  added.forEach(([sh, sec, b]) => { if (!byShelf.has(sh)) byShelf.set(sh, { sec, bs: [] }); byShelf.get(sh).bs.push(b); });
+  let extra = 0;
+  byShelf.forEach(({ sec, bs }, sh) => {
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const b of bs) {
+        if (b.f >= 8) continue;
+        if (shelfUsed(sh) + P[b.id].w <= sec.w * TARGET) { b.f++; extra++; grew = true; }
+      }
+    }
+  });
+  return { placed: added.length, facings: added.length + extra, left: queue };
+}
+
+
+// Retail rules, the way grocery chains build a planogram when there is no sales data yet:
+//  1. Group by category, then by brand (the shopper's decision order).
+//  2. Each brand gets a VERTICAL block: a column running down several shelves, so every brand
+//     gets some eye-level space and shoppers see the brand at a glance.
+//  3. Inside a block, the tallest and heaviest items go at the bottom, the smallest at the top.
+//  4. At least 2 facings per item (one facing sells out fast and looks gappy).
+//  5. Then more facings, evenly, until each section is about 95% full.
+// Sections that already have products are left as they are.
+export function fillRetail(secs, ids, { clear = false } = {}) {
+  if (clear) secs.forEach(sec => sec.shelves.forEach(sh => { sh.blocks = []; }));
+  const MINF = 2;
+  // brand groups, in the given order (category, then brand)
+  const groups = [];
+  ids.forEach(id => { const p = P[id]; if (!p) return; const g = groups[groups.length - 1]; if (g && g.brand === (p.brand || p.name) && g.cat === p.cat) g.items.push(p); else groups.push({ brand: p.brand || p.name, cat: p.cat, items: [p] }); });
+  const free = secs.filter(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
+  // Small brands (fewer items than shelves) share a block with the next brand of the same category,
+  // so every block reaches from the bottom shelf to the top one.
+  const nSh = free.length ? free[0].shelves.length : 5;
+  const blocks = [];
+  groups.forEach(g => { const last = blocks[blocks.length - 1]; if (last && last.cat === g.cat && last.items.length < nSh) last.brands.push(g); else blocks.push({ cat: g.cat, brands: [g], get items() { return this.brands.flatMap(x => x.items); } }); });
+  // inside a block: brands with the tallest items first (they end up lowest), tallest items first in each brand
+  blocks.forEach(bk => { bk.brands.forEach(g => g.items.sort((a, b) => b.h - a.h || b.w - a.w)); bk.brands.sort((a, b) => b.items[0].h - a.items[0].h); });
+  groups.length = 0; blocks.forEach(bk => groups.push({ brand: bk.brands.map(x => x.brand).join(' + '), cat: bk.cat, items: bk.items }));
+  const left = [];
+  let placed = 0, facings = 0;
+  // 2) pack brand columns into the empty sections, left to right
+  const cols = [];  // { sec, w, items }
+  let si = 0, usedW = 0;
+  const nOf = sec => sec.shelves.length;
+  // spread the blocks over all the empty sections, not just the first ones
+  const colNeed = g => Math.max(Math.max(...g.items.map(p => p.w * MINF)), g.items.reduce((t, p) => t + p.w * MINF, 0) / nSh * 1.08);
+  const share = free.length ? groups.reduce((t, g) => t + colNeed(g), 0) / free.length : 0;
+  // split items into n shelf rows, bottom row first (items are tallest first, so tall ones go low)
+  const chunk = (items, n) => { const rows = Array.from({ length: n }, () => []); const per = Math.ceil(items.length / n); items.forEach((p, i) => rows[n - 1 - Math.min(n - 1, Math.floor(i / per))].push(p)); return rows; };
+  const rowW = row => row.reduce((t, p) => t + p.w * MINF, 0);
+  const queue = groups.map(g => g.items.filter(p => { const ok = free.length && free[0].shelves.some(sh => stackFits(p, sh, 1)); if (!ok) left.push(p); return ok; })).filter(x => x.length);
+  while (queue.length) {
+    const items = queue.shift();
+    const sec = free[si]; if (!sec) { left.push(...items, ...queue.flat()); break; }
+    const cap = sec.w * TARGET, n = nOf(sec);
+    const rows = chunk(items, n), w = Math.max(...rows.map(rowW));
+    if (w > cap && items.length > 1) { const h = Math.ceil(items.length / 2); queue.unshift(items.slice(0, h), items.slice(h)); continue; }  // too big: two blocks
+    if (usedW > 0 && (usedW + w > cap || (usedW + w / 2 > share && si < free.length - 1))) { si++; usedW = 0; queue.unshift(items); continue; }
+    // an item too tall for its row moves down to the first row it fits
+    for (let r = 0; r < n; r++) rows[r] = rows[r].filter(p => { if (stackFits(p, sec.shelves[r], 1)) return true; for (let q = r + 1; q < n; q++) if (stackFits(p, sec.shelves[q], 1)) { rows[q].push(p); return false; } left.push(p); return false; });
+    cols.push({ sec, w, segs: rows.map(row => row.map(p => ({ id: p.id, f: MINF }))) });
+    usedW += w;
+  }
+  // 5) widen the columns evenly so each section ends up about 95% full, then add facings to match
+  free.forEach(sec => {
+    const cs = cols.filter(c => c.sec === sec); if (!cs.length) return;
+    const k = sec.w * TARGET / cs.reduce((t, c) => t + c.w, 0);
+    cs.forEach(c => { c.w *= Math.max(1, k); });
+    cs.forEach(c => c.segs.forEach(seg => {
+      if (!seg.length) return;
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const b of seg) {
+          const used = seg.reduce((t, x) => t + P[x.id].w * x.f, 0);
+          if (b.f < 24 && used + P[b.id].w <= c.w) { b.f++; grew = true; }
+        }
+      }
+    }));
+    sec.shelves.forEach((sh, r) => {
+      sh.blocks = cs.flatMap(c => c.segs[r]);
+      // a shelf with gaps (a small block above) shares the spare room among its products
+      for (let grew = true; grew;) { grew = false; for (const b of sh.blocks) if (b.f < 24 && shelfUsed(sh) + P[b.id].w <= sec.w * TARGET) { b.f++; grew = true; } }
+      sh.blocks.forEach(b => { placed++; facings += b.f; });
+    });
+  });
+  return { placed, facings, left: left.map(p => p.id) };
+}
+
+export function autoFillDialog({ holder, side, hist, onDone }) {
+  const secs = holder.sides[side];
+  const placed = placedOn(holder);
+  const cats = CATS.filter(([k]) => k !== 'all');
+  const free = k => PIDS.filter(id => P[id].cat === k && !placed.has(id));
+  const onAisle = new Set([...placed].map(id => P[id] && P[id].cat).filter(Boolean));
+  const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
+  dialog(`<h2>${icon('wand-sparkles')} Auto-fill Side ${esc(side)}</h2>
+    <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on this aisle yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
+    <b style="font-size:14px">Which products?</b>
+    <div class="af-cats">${cats.map(([k, ic, l]) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${k}" ${n && onAisle.has(k) ? 'checked' : ''} ${n ? '' : 'disabled'}>${icon(ic)} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
+    <b style="font-size:14px">Layout</b>
+    <div class="af-mode">
+      <label><input type="radio" name="afs" value="retail" checked> <b>Retail rules</b> <span class="mut">· brand blocks down the shelves, tall items low, at least 2 facings, fills empty sections</span></label>
+      <label><input type="radio" name="afs" value="simple"> Simple fill <span class="mut">· shelf by shelf, left to right</span></label>
+    </div>
+    <b style="font-size:14px">Shelves</b>
+    <div class="af-mode">
+      <label><input type="radio" name="afm" value="keep" ${empty ? '' : 'checked'}> Keep what's there, fill the empty space</label>
+      <label><input type="radio" name="afm" value="clear" ${empty ? 'checked' : ''}> Start this side over</label>
+    </div>
+    <div class="foot"><span class="mut" style="font-size:13px" data-afsum></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>${icon('wand-sparkles')} Auto-fill</button></span></div>`, (d, close) => {
+    const sum = () => {
+      const ks = $$('[data-cat]:checked', d).map(x => x.dataset.cat);
+      const n = ks.reduce((t, k) => t + free(k).length, 0);
+      $('[data-afsum]', d).textContent = n ? `${n} products to place` : 'Tick at least one category';
+      $('[data-ok]', d).disabled = !n;
+    };
+    $$('[data-cat]', d).forEach(x => x.addEventListener('change', sum)); sum();
+    $('[data-x]', d).addEventListener('click', close);
+    $('[data-ok]', d).addEventListener('click', () => {
+      const ks = $$('[data-cat]:checked', d).map(x => x.dataset.cat);
+      const clear = $('[name=afm]:checked', d).value === 'clear';
+      const pool = clear ? new Set([...placedOn({ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) })]) : placed;
+      const order = ks.flatMap(k => PIDS.filter(id => P[id].cat === k && !pool.has(id))
+        .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
+      hist.push();
+      const r = ($('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs)(secs, order, { clear });
+      close();
+      onDone(r);
+      toast(`Placed ${r.placed} products, ${r.facings} facings${r.left.length ? `. ${r.left.length} didn't fit` : ''}. Undo to go back.`);
+    });
+  });
+}
