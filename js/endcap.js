@@ -11,6 +11,7 @@ import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, fee
 import { photoOf, photoAspect, ensurePhotos } from './photos.js';
 import { googleSignedIn, preloadGoogle } from './google.js';
 import { nav } from './app.js';
+import { shopperView } from './shopper.js';
 
 const fmtDate = d => { if (!d) return ''; const t = new Date(d + 'T12:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 const ago = iso => { const t = Date.parse(iso); if (!t) return 'some time ago'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(); };
@@ -65,7 +66,7 @@ export function endcapScreen(node) {
     <div class="zoom-ctl"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit both endcaps on screen">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>
   </div>
   <div class="tb-handle" aria-hidden="true"></div>
-  <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-spread2 title="Spread items evenly so no shelf hangs over">${icon('move-horizontal')} Spread evenly</button></div>`;
+  <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-spread2 title="Spread items evenly so no shelf hangs over">${icon('move-horizontal')} Spread evenly</button><button data-shopper title="See the endcaps at real height, the way a shopper does">${icon('eye')} Shopper view</button></div>`;
   bindNav(node, nav);
 
   const stage = $('.ec-stage', node);
@@ -421,6 +422,7 @@ export function endcapScreen(node) {
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
   $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
   $('[data-spread2]', node).addEventListener('click', spread);
+  $('[data-shopper]', node).addEventListener('click', () => shopperView(ec));
   $('.ec-head', node).addEventListener('change', e => { if (e.target.matches('[data-squeeze]')) { hist.push(); if (e.target.checked) ec.squeeze = true; else delete ec.squeeze; commit(); draw(); } });
   async function saveNow() { try { const again = !!ec.archId; await archive('Saved'); unsaved = false; drawSave(); toast(again ? 'Saved ✓ (updated the same endcap)' : 'Saved ✓'); } catch (e) { toast('Could not save: ' + e.message); } }
   $('[data-keep]', node).addEventListener('click', saveNow);

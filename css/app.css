@@ -473,3 +473,28 @@ h1{font-size:50px;color:var(--acc)}
 .aisle-mm .mm-vp{position:absolute;top:0;bottom:0;border:2.5px solid var(--acc);border-radius:10px;pointer-events:none;transition:left .08s linear}
 .aisle-mm.all .mm-vp{border-color:transparent}
 .aisle-nav-note{font-size:12.5px}
+
+/* D16: shopper view */
+.shv{position:fixed;inset:0;z-index:90;background:var(--bg,#edece6);display:flex;flex-direction:column;padding:16px 20px;gap:12px;animation:menuin .2s ease-out}
+.shv-top{display:flex;align-items:center;gap:14px}.shv-top>b{font-family:Gloock,Georgia,serif;font-weight:400;font-size:26px}
+.shv-top .seg-tg{margin-left:auto}
+.shv-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 360px;gap:16px}
+.shv-scene{position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(#f3efe8 0,#ebe5da 64%,#cfc6b8 64%,#bdb3a4 100%)}
+.shv-floor{position:absolute;left:0;right:0;bottom:54px;height:2px;background:rgba(0,0,0,.15)}
+.shv-stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.shv-stage .ecv{display:flex;gap:16px}
+.shv-stage.far{filter:blur(.6px)}
+.shv-zone{position:absolute;left:0;right:0;border-top:2px dashed var(--acc);border-bottom:2px dashed var(--acc);background:rgba(138,42,42,.06);pointer-events:none}
+.shv-zone span{position:absolute;right:8px;top:6px;background:var(--acc);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:12px;text-align:center;line-height:1.25}
+.shv-eye{position:absolute;left:0;right:0;border-top:2px solid #1f3a5a;pointer-events:none}
+.shv-eye span{position:absolute;right:10px;top:-22px;font-size:12px;color:#1f3a5a;font-weight:700}
+.shv-ruler{position:absolute;width:40px;font:500 11px 'Geist Mono',monospace;color:#6d625b}
+.shv-ruler i{position:absolute;left:0;width:14px;border-top:1px solid #9b8f86}
+.shv-ruler b{position:absolute;left:18px;top:-8px;font-weight:500}
+.shv-person{position:absolute}
+.shv-who{position:absolute;font-size:12.5px;color:#5d534c;max-width:520px}
+.shv-side{padding:20px;overflow:auto}
+.shv-side h3{font-family:Gloock,Georgia,serif;font-weight:400;font-size:24px;margin-bottom:10px}
+.shv-li{display:flex;gap:10px;font-size:13.5px;line-height:1.45;margin:10px 0}
+.shv-li i{font-style:normal;flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
+.shv-li.g i{background:var(--green)}.shv-li.a i{background:var(--amber)}
