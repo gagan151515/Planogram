@@ -74,7 +74,7 @@ function render() {
 // Transitions: zoom from a home card into a map, zoom from a map into an aisle, and back.
 // Demo: "draw" page transition. A thick barn-red brush stroke loops across the screen and covers it,
 // the page changes underneath, then the stroke pulls away from its start and shows the new page.
-const DRAW = 'M-260 160 C 260 -160 980 40 1060 300 C 1150 590 760 760 520 640 C 250 500 420 180 760 230 C 1120 280 1280 640 1000 860 C 820 1000 300 980 -200 1060';
+const DRAW = 'M-300 120 C 300 -260 1200 -120 1180 300 C 1160 640 760 780 520 640 C 260 490 420 160 780 220 C 1180 290 1560 520 1240 860 C 1000 1100 300 1040 -260 1000';
 async function drawTransition(prev, next) {
   const ov = document.createElement('div');
   ov.className = 'draw-tr';
