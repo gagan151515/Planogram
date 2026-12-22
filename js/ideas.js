@@ -15,7 +15,9 @@ const fmtDay = day => { const d = new Date(day + 'T12:00'); return isNaN(d) ? ''
 const START = [
   ['Sales data for Auto-fill', 'Put best sellers at eye level and give them more facings, using sales from the stores.', 30],
   ['Import file to prefill aisle planograms', 'Bring in all items from your file and lay them out, then take a final look before it goes live.', 14],
-  ['Auto-fill for aisle planograms', 'Fill an aisle by category and brand, with facings to about 95%. Demo shown; still deciding.', 14],
+  ['Auto-fill: facings by sales', 'Fast sellers get more space and the top sellers sit at eye level. Needs sales data.', 30],
+  ['Auto-fill: full case on the shelf', 'Enough facings to hold a full case of each item. Needs case pack sizes.', 30],
+  ['Auto-fill: value to premium price order', 'Lay products out left to right from value to premium. Needs prices.', 30],
   ['Per-store setup and real store data', 'Real aisle counts, names and measurements for each store.', 30],
   ['Store view with Done tracking', 'Each store opens the endcap, sets it, and marks it done (could include a photo of the finished set).', 30],
   ['Custom web address', 'A short address for the site instead of the GitHub one.', 60],
