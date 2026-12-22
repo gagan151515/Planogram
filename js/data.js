@@ -2,6 +2,7 @@
 // Saving goes through storage.js so it can be swapped for a shared backend later.
 import { loadState, saveState } from './storage.js';
 export { remote } from './storage.js';
+import { loadLibrary, useSizes, syncItem, keepTypedSizes, applyToProducts } from './products.js';
 
 export const STORE_SEED = [
   // Real Langley Farm Market stores: [name, aisle count]. No addresses on the site (Gagan's ask).
@@ -32,7 +33,7 @@ export const DIMS = {
   endcapEye: [2, 3],   // 3rd and 4th shelf from the top
 };
 
-// GUESS: categories, from product id ranges and names (names.json has no category).
+// GUESS: categories, from product id ranges and names (the library has no category).
 export const CATS = [
   ['all', 'shopping-bag', 'All'], ['pasta', 'wheat', 'Pasta & rice'], ['canned', 'soup', 'Canned & jars'],
   ['sauces', 'flame', 'Sauces & spreads'], ['oils', 'droplet', 'Oils & vinegar'], ['breakfast', 'croissant', 'Breakfast'],
@@ -64,40 +65,26 @@ let S = null;             // saved state
 export const state = () => S;
 
 export async function boot(onProgress) {
-  const [names, photos, planner] = await Promise.all([
-    fetch('data/names.json').then(r => r.json()),
-    fetch('data/photos.json').then(r => r.json()),
+  const [library, planner] = await Promise.all([
+    loadLibrary(),
     fetch('data/planner.json').then(r => r.json()),
   ]);
   onProgress && onProgress('Preparing photos…');
   const colors = {};
   planner.forEach(a => a.secs.forEach(s => s.shelves.forEach(sh => sh.blocks.forEach(b => colors[b.id] = b.color))));
-  for (const [id, [name, brand, w, h]] of Object.entries(names)) {
-    P[id] = { id, name, brand, w: +w || 10, h: +h || 20, cat: catOf(id, name), src: photos[id] || null, color: colors[id] || '#d9d2c5' };
+  for (const { id, name, brand, w, h, photo } of library.filter(p => p.aisle)) {
+    P[id] = { id, name, brand, w: +w || 10, h: +h || 20, cat: catOf(id, name), src: photo || null, color: colors[id] || '#d9d2c5' };
     PIDS.push(id);
   }
   PIDS.sort((a, b) => +a.slice(1) - +b.slice(1));
-  // Turn data URLs into blob URLs so many <img> tags share one decoded copy.
-  await Promise.all(PIDS.map(async id => {
-    const p = P[id];
-    if (!p.src) return;
-    try { p.src = URL.createObjectURL(dataUrlToBlob(p.src)); } catch (e) { /* keep data URL */ }
-  }));
   // warm the image decoder in the background so editors open without a hitch
   setTimeout(() => PIDS.forEach(id => { if (P[id].src) { const im = new Image(); im.src = P[id].src; im.decode && im.decode().catch(() => {}); } }), 300);
   const saved = await loadState();
   S = saved || seed(planner);
   const changed = migrate(S);
+  syncProducts();
   if (!saved || changed) saveState(S); // first run: store the starting layouts
   return S;
-}
-
-// Decode without fetch(), which some hosts' security rules block for data: URLs.
-function dataUrlToBlob(u) {
-  const [head, b64] = u.split(',');
-  const bin = atob(b64), bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: (head.match(/data:([^;]+)/) || [])[1] || 'image/webp' });
 }
 
 const emptyShelves = (n, h) => Array.from({ length: n }, () => ({ h, blocks: [] }));
@@ -183,7 +170,22 @@ function migrate(s) {
     changed = true;
   }
   if (!s.settings) s.settings = {};
+  // Sizes typed on endcap items belong to the product now, so planograms use them too. Done once: shared mode
+  // always loads as v1, so the saved sizes themselves are the marker, not s.v.
+  if (!s.settings.sizes) {
+    s.settings.sizes = {};
+    useSizes(s.settings.sizes);
+    keepTypedSizes(s.endcap.items);
+    changed = true;
+  }
   return changed;
+}
+
+// Put the current product data (library + typed sizes) on every planogram and on the open endcap.
+export function syncProducts() {
+  useSizes(S.settings.sizes);
+  applyToProducts(P);
+  S.endcap.items.forEach(syncItem);
 }
 
 // Spread item keys across the shelves of both endcaps in order, filling each to ~90% at 1 facing.

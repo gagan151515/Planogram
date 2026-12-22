@@ -1,6 +1,8 @@
 // The Weekly Specials Form: reading its End Cap rows, with Google sign-in (js/google.js), through the private
 // Google script (apps-script/EndcapFeed.gs), or from rows copied out of the sheet and pasted. The sheet stays restricted.
 
+import { syncItem } from './products.js';
+
 export const isEndcap = ad => /end\s*-?\s*cap/i.test(ad || '');
 
 // "0058449870234" -> "58449870234". Some cells hold two PLUs ("62784300186/\n62784300187").
@@ -86,28 +88,14 @@ function dedupe(rows) {
 }
 export const keyOf = r => 'p' + (pluKey(r.plu) || String(r.brand + ' ' + r.desc).toLowerCase().replace(/\W+/g, '-'));
 
-// Gagan's product library (188 products exported from the Aisle Planner): real photo and size by PLU.
-let LIB = null;
-export async function loadLibrary() {
-  if (LIB) return LIB;
-  try { const list = await (await fetch('data/library.json')).json(); LIB = {}; list.forEach(p => { if (p.plu) LIB[p.plu] = p; }); }
-  catch (e) { LIB = {}; }
-  return LIB;
-}
-export function libFor(plu) {
-  if (!LIB || !plu) return null;
-  return LIB[plu] || LIB[plu.slice(0, -1)] || Object.values(LIB).find(p => p.plu.slice(0, -1) === plu) || null;
-}
-
 const title = s => String(s || '').trim().replace(/\s+/g, ' ');
 // Item for the endcap from a form row. 1 facing; size is estimated until the photo arrives.
 export function itemFromRow(r) {
   const brand = title(r.brand), desc = title(r.desc);
   const name = desc.toLowerCase().startsWith(brand.toLowerCase()) || !brand ? desc : `${brand} ${desc}`;
-  const plu = pluKey(r.plu), lib = libFor(plu);
-  const dims = lib && lib.w && lib.h ? { w: lib.w, h: lib.h, est: lib.est ? 3 : 0 } : { ...estimateDims(r.size, null), est: 1 };
-  if (!dims.est) delete dims.est;
-  return { key: keyOf(r), id: null, plu, name, brand, size: title(r.size), sub: title(r.sub), adType: r.ad, img: r.img || '', lib: lib && lib.photo ? lib.photo : '', f: 1, ...dims };
+  const it = { key: keyOf(r), id: null, plu: pluKey(r.plu), name, brand, size: title(r.size), sub: title(r.sub), adType: r.ad, img: r.img || '', lib: '', f: 1, ...estimateDims(r.size, null), est: 1 };
+  syncItem(it); // real size and photo, when the product library has them
+  return it;
 }
 export const feedRow = r => ({ plu: pluKey(r.plu), brand: title(r.brand), desc: title(r.desc), size: title(r.size), sub: title(r.sub), ad: r.ad, img: r.img || '' });
 
