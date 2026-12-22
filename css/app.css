@@ -557,3 +557,6 @@ h1{font-size:50px;color:var(--acc)}
 /* bigger hit area for the section Clear button */
 .secclr{min-height:30px;padding:5px 10px}
 .sec .h{align-items:center}
+/* keyboard focus is visible everywhere (only when using the keyboard) */
+:where(button,a,select,input,[tabindex]):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.edit-btn:focus-visible{opacity:1!important}
