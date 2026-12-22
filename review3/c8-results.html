@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css">
+<style>
+.top{position:absolute;top:70px;left:28px;right:28px;display:flex;gap:8px;align-items:center}
+.wrap{position:absolute;left:28px;right:28px;top:122px;bottom:24px;display:grid;grid-template-columns:380px 1fr;gap:16px}
+.list{padding:16px}
+.h{display:flex;gap:12px;padding:10px;border-radius:14px;margin-bottom:8px;border:1px solid var(--line);background:var(--paper)}
+.h.on{border:2px solid var(--acc);background:#fff}
+.h .th{width:86px;height:70px;border-radius:8px;overflow:hidden;background:#e9ebed;flex:none}
+.h .th img{width:100%;height:100%;object-fit:cover}
+.h b{font-size:14.5px}.h small{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+.res{font-size:12.5px;font-weight:700;margin-top:4px}
+.up{color:var(--green)}.dn{color:var(--red)}
+.view{padding:18px 22px;position:relative;overflow:hidden}
+.view h2{font-family:Gloock;font-weight:400;font-size:28px}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.kp div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--mut)}.kp b{display:block;font-size:24px;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+.t{font-size:13px;width:100%;border-collapse:collapse}.t td,.t th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.t th{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:99px;background:var(--soft);position:relative;width:120px;display:inline-block;vertical-align:middle}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--green)}
+.sec{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 4px 0;border-bottom:1px solid var(--line)}
+.chart div{flex:1;border-radius:6px 6px 0 0;position:relative}
+.chart span{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--mut);white-space:nowrap}
+.note{font-size:12px;background:#FFF4E2;border-radius:10px;padding:9px 12px;margin-top:30px}
+.btn{display:inline-block;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;background:var(--soft);margin-right:6px}
+.btn.a{background:var(--acc);color:#fff}
+</style></head><body data-ready>
+<div class="ribbon"><b>Demo · C8 Results after the promo</b><span>Each sent endcap in History shows what it sold, from your POS report</span><span class="tagx">Demo only · not live · ALL numbers are made up</span></div>
+<div class="top"><span class="pill">← Back</span><span class="pill"><img src="../img/lfm-logo.png" style="width:24px;height:24px;border-radius:50%"> Planogram / <b>History</b></span><span class="pill" style="margin-left:auto">⇪ Add POS report (CSV)</span></div>
+<div class="wrap">
+ <div class="card list">
+  <div class="h on"><div class="th"><img src="newyear.jpg"></div><div><b>New Year, New Start</b><small>Jan 4 – Feb 7, 2027 · 6 stores</small><div class="res up">▲ +22% vs the 5 weeks before</div></div></div>
+  <div class="h"><div class="th" style="background:#d9cfc0"></div><div><b>Holiday Baking</b><small>Nov 30 – Dec 27 · 6 stores</small><div class="res up">▲ +18%</div></div></div>
+  <div class="h"><div class="th" style="background:#cfd6c6"></div><div><b>Fall Soups</b><small>Oct 26 – Nov 29 · 6 stores</small><div class="res dn">▼ −4%</div></div></div>
+  <div class="h"><div class="th" style="background:#e2d3bf"></div><div><b>Back to School</b><small>Aug 24 – Sep 27 · 6 stores</small><div class="res up">▲ +9%</div></div></div>
+  <div style="font-size:12px;color:var(--mut);margin-top:8px">Sort by result to see which themes work best.</div>
+ </div>
+ <div class="card view">
+  <div style="display:flex;align-items:center;gap:10px"><h2>New Year, New Start · results</h2><span class="chip add" style="font-size:12px">Finished Feb 7</span></div>
+  <div class="mut" style="font-size:13px">46 items · 2 endcaps · compared with the same items in the 5 weeks before the promo</div>
+  <div class="kp"><div><b>$18,420</b>sales, 6 stores</div><div><b style="color:var(--green)">+22%</b>vs the 5 weeks before</div><div><b>2,960</b>units sold</div><div><b>Burnaby</b>best store · $4,110</div></div>
+  <div class="grid2">
+   <div>
+    <div class="sec">Best and worst items</div>
+    <table class="t"><tr><th>Item</th><th>Shelf</th><th style="text-align:right">Units</th><th style="text-align:right">Lift</th></tr>
+     <tr><td>Garcia Tortilla Chips Salted</td><td>E2 · 2</td><td class="n">412</td><td class="n up">+61%</td></tr>
+     <tr><td>McVitie's Digestives Original</td><td>E2 · 3</td><td class="n">338</td><td class="n up">+48%</td></tr>
+     <tr><td>Bechtle Spätzle Bavarian</td><td>E1 · 3</td><td class="n">201</td><td class="n up">+40%</td></tr>
+     <tr><td>Renbo Coconut Water 1L</td><td>E2 · 5</td><td class="n">265</td><td class="n up">+12%</td></tr>
+     <tr><td colspan="4" style="color:var(--mut);font-size:11.5px">… 38 more</td></tr>
+     <tr><td>Morph Protein Bar Berry Blast</td><td>E2 · 4</td><td class="n">19</td><td class="n dn">−8%</td></tr>
+     <tr><td>The Bog Cranberry Juice</td><td>E2 · 6</td><td class="n">24</td><td class="n dn">−15%</td></tr>
+    </table>
+    <div style="font-size:12px;color:var(--mut);margin-top:8px">Eye-level shelves (2–3) sold 2.3× more per facing than the bottom shelf.</div>
+   </div>
+   <div>
+    <div class="sec">Sales by week (6 stores)</div>
+    <div class="chart">
+     <div style="height:48%;background:#d8d0c4"><span>−5 wk avg</span></div>
+     <div style="height:62%;background:var(--green)"><span>Wk 1</span></div>
+     <div style="height:66%;background:var(--green)"><span>Wk 2</span></div>
+     <div style="height:60%;background:var(--green)"><span>Wk 3</span></div>
+     <div style="height:56%;background:var(--green)"><span>Wk 4</span></div>
+     <div style="height:52%;background:var(--green)"><span>Wk 5</span></div>
+    </div>
+    <div class="sec" style="margin-top:30px">By store</div>
+    <table class="t">
+     <tr><td>LFM Burnaby</td><td><span class="bar"><i style="width:100%"></i></span></td><td class="n">$4,110</td></tr>
+     <tr><td>LFM Coquitlam</td><td><span class="bar"><i style="width:86%"></i></span></td><td class="n">$3,540</td></tr>
+     <tr><td>LFM Richmond</td><td><span class="bar"><i style="width:74%"></i></span></td><td class="n">$3,050</td></tr>
+     <tr><td>LFM Maple Ridge (207 St)</td><td><span class="bar"><i style="width:62%"></i></span></td><td class="n">$2,560</td></tr>
+     <tr><td>LFM Maple Ridge (Lougheed)</td><td><span class="bar"><i style="width:60%"></i></span></td><td class="n">$2,470</td></tr>
+     <tr><td>LFM Pitt Meadows</td><td><span class="bar"><i style="width:65%;background:var(--amber)"></i></span></td><td class="n">$2,690</td></tr>
+    </table>
+   </div>
+  </div>
+  <div class="note"><b>How it would work:</b> after a promo ends, you drop in the POS sales report (a CSV export by PLU and store). The app matches it to the endcap's PLUs and fills this in. Nothing is typed by hand. <span class="btn a" style="margin-left:8px">Use this layout again</span><span class="btn">Compare with Holiday Baking</span></div>
+ </div>
+</div>
+</body></html>

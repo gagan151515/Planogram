@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css">
+<style>
+.col{position:absolute;top:76px;bottom:24px}
+.step{position:absolute;top:-2px;left:16px;background:var(--acc);color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:4px 10px}
+.h3{font-family:Gloock;font-size:22px;margin:30px 0 4px}
+.sub{font-size:12.5px;color:var(--mut);margin-bottom:12px}
+/* email */
+.mail{background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:18px 18px;height:100%;position:relative;overflow:hidden}
+.mh{font-size:12px;color:var(--mut);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:10px;line-height:1.6}
+.mh b{color:var(--ink)}
+.pic{border-radius:10px;overflow:hidden;height:300px;background:#f6f3ee}
+.pic img{width:100%;height:100%;object-fit:contain}
+.cta{display:block;text-align:center;background:var(--green);color:#fff;font-weight:700;font-size:15px;border-radius:12px;padding:13px;margin:14px 0 6px}
+.cta2{display:block;text-align:center;border:1.5px solid var(--line);font-weight:600;font-size:13px;border-radius:12px;padding:9px}
+.due{font-size:12.5px;background:#FFF4E2;border-radius:10px;padding:8px 10px;margin-top:10px}
+/* phone */
+.phone{width:330px;height:680px;border-radius:44px;background:#1d1b1a;padding:12px;margin:0 auto;box-shadow:var(--shadow)}
+.scr{background:#faf8f3;border-radius:34px;height:100%;overflow:hidden;position:relative;padding:44px 16px 16px}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:100px;height:24px;background:#1d1b1a;border-radius:99px}
+.cam{height:250px;border-radius:16px;overflow:hidden;position:relative;background:#333}
+.cam img{position:absolute;width:210%;left:-108%;top:-6%;transform:rotate(-2deg) scale(1.05);filter:sepia(.18) saturate(1.1) brightness(.96) contrast(1.05)}
+.cam .ok{position:absolute;right:8px;bottom:8px;background:var(--green);color:#fff;border-radius:99px;font-size:11.5px;font-weight:700;padding:4px 10px}
+.row{display:flex;align-items:center;gap:10px;font-size:13.5px;padding:9px 0;border-bottom:1px solid var(--line)}
+.ck{width:22px;height:22px;border-radius:7px;background:var(--green);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+.ck.no{background:#fff;border:2px solid var(--red);color:var(--red)}
+.send{position:absolute;left:16px;right:16px;bottom:18px;background:var(--acc);color:#fff;text-align:center;font-weight:700;border-radius:14px;padding:13px;font-size:15px}
+/* HQ */
+.hq{background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:18px;height:100%}
+.kp{display:flex;gap:8px;margin:8px 0 12px}.kp div{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:11.5px;color:var(--mut)}.kp b{display:block;font-size:20px;color:var(--ink)}
+.st{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;border:1px solid var(--line);margin-bottom:7px}
+.th{width:62px;height:50px;border-radius:8px;overflow:hidden;flex:none;background:#e9e5de;position:relative;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:18px}
+.th img{position:absolute;width:250%;left:-20%;top:-10%;filter:sepia(.15) saturate(1.1)}
+.st b{font-size:13.5px}.st small{display:block;font-size:11.5px;color:var(--mut)}
+.bd{margin-left:auto;font-size:11.5px;font-weight:700;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.g{background:#E7F0E2;color:#3F6B33}.a{background:#FFF0D8;color:#9A6512}.r{background:#FBE4DD;color:#B4441F}
+</style></head><body data-ready>
+<div class="ribbon"><b>Demo · C2 Set + photo</b><span>Stores confirm the endcap is set from the email, with one photo. Head Office sees who's done.</span><span class="tagx">Demo only · not live · store statuses are made up</span></div>
+
+<div class="col" style="left:28px;width:470px">
+ <div class="mail"><span class="step">1 · The store's email</span>
+  <div class="h3">Endcap: New Year, New Start</div>
+  <div class="mh"><b>From:</b> Planogram · <b>To:</b> LFM Maple Ridge (Lougheed)<br>Runs Jan 4 – Feb 7, 2027 · 46 items · 2 endcaps</div>
+  <div class="pic"><img src="newyear.jpg"></div>
+  <span class="cta">✓ I've set it up · add a photo</span>
+  <span class="cta2">Something doesn't fit? Tell Head Office</span>
+  <div class="due">⏰ Please set by <b>Sun Jan 3, 6 PM</b>. The button opens a page on the phone. No sign-in needed: the link is only for this store and this endcap.</div>
+ </div>
+</div>
+
+<div class="col" style="left:526px;width:440px">
+ <div style="position:relative"><span class="step" style="left:0;top:0">2 · On the store's phone</span></div>
+ <div style="height:28px"></div>
+ <div class="phone"><div class="scr"><div class="notch"></div>
+  <div style="font-family:Gloock;font-size:20px">New Year, New Start</div>
+  <div style="font-size:12px;color:var(--mut);margin-bottom:10px">LFM Maple Ridge (Lougheed) · set by Jan 3</div>
+  <div class="cam"><img src="newyear.jpg"><span class="ok">Photo added ✓</span></div>
+  <div style="font-size:12.5px;font-weight:600;margin:12px 0 2px">Quick check</div>
+  <div class="row"><span class="ck">✓</span>Endcap 1 · all 22 items on</div>
+  <div class="row"><span class="ck">✓</span>Endcap 2 · signs up</div>
+  <div class="row"><span class="ck no">!</span><div>Couldn't fit: <b>The Bog ×2</b><br><small style="color:var(--mut)">Shelf 6 full · put on side stack</small></div></div>
+  <span class="send">Send to Head Office</span>
+ </div></div>
+</div>
+
+<div class="col" style="left:994px;right:28px">
+ <div class="hq"><span class="step">3 · Head Office sees it in the app</span>
+  <div class="h3">Who has set it?</div>
+  <div class="sub">New Year, New Start · due Sun Jan 3 · updates as photos come in</div>
+  <div class="kp"><div><b>4 / 6</b>set with photo</div><div><b>1</b>set, with a problem</div><div><b>1</b>not yet</div></div>
+  <div class="st"><div class="th"><img src="newyear.jpg"></div><div><b>LFM Coquitlam</b><small>Set Sat 2:14 PM · by Grocery</small></div><span class="bd g">Set ✓</span></div>
+  <div class="st"><div class="th"><img src="newyear.jpg" style="left:-130%"></div><div><b>LFM Burnaby</b><small>Set Sat 4:40 PM</small></div><span class="bd g">Set ✓</span></div>
+  <div class="st"><div class="th"><img src="newyear.jpg" style="left:-60%"></div><div><b>LFM Maple Ridge (Lougheed)</b><small>Couldn't fit The Bog ×2 (shelf 6)</small></div><span class="bd a">Set · 1 problem</span></div>
+  <div class="st"><div class="th"><img src="newyear.jpg" style="left:-90%;top:-60%"></div><div><b>LFM Maple Ridge (207 St)</b><small>Set Sun 9:05 AM</small></div><span class="bd g">Set ✓</span></div>
+  <div class="st"><div class="th"><img src="newyear.jpg" style="left:-10%;top:-50%"></div><div><b>LFM Richmond</b><small>Set Sun 10:20 AM</small></div><span class="bd g">Set ✓</span></div>
+  <div class="st"><div class="th">…</div><div><b>LFM Pitt Meadows</b><small>Email opened Fri · no photo yet</small></div><span class="bd r">Not yet · remind</span></div>
+  <div style="font-size:11.5px;color:var(--mut);margin-top:8px">Problems like "couldn't fit" also go on the endcap in History, so the next layout can fix them.</div>
+ </div>
+</div>
+</body></html>

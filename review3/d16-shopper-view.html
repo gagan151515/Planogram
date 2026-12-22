@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../review/kit.css">
+<style>
+.scene{position:absolute;left:28px;top:76px;width:1010px;height:900px;border-radius:20px;overflow:hidden;background:linear-gradient(#f3efe8 0,#ebe5da 62%,#cfc6b8 62%,#bdb3a4 100%)}
+.scene:before{content:"";position:absolute;left:0;right:0;top:62%;bottom:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 2px,transparent 2px 120px);transform:perspective(500px) rotateX(55deg);transform-origin:top}
+.floor{position:absolute;left:0;right:0;top:850px;height:2px;background:rgba(0,0,0,.15)}
+.cap{position:absolute;bottom:50px;overflow:hidden;box-shadow:0 30px 30px -20px rgba(0,0,0,.35)}
+.cap img{position:absolute;height:auto}
+.zone{position:absolute;left:0;right:0;border-top:2px dashed #8a2a2a;border-bottom:2px dashed #8a2a2a;background:rgba(138,42,42,.06)}
+.zone span{position:absolute;right:6px;top:6px;max-width:112px;text-align:center;line-height:1.25;background:#8a2a2a;color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px}
+.dim{position:absolute;left:0;right:0;background:rgba(243,239,232,.0)}
+.eye{position:absolute;left:0;right:0;border-top:2px solid #1f3a5a}
+.eye span{position:absolute;right:8px;top:-20px;font-size:12px;color:#1f3a5a;font-weight:700}
+.ruler{position:absolute;right:128px;bottom:50px;width:44px;font-size:11px;color:#6d625b;font-family:'Geist Mono',monospace}
+.ruler div{position:absolute;right:0;border-top:1px solid #9b8f86;width:16px;padding-top:0}
+.ruler div b{position:absolute;right:20px;top:-8px;font-weight:500;white-space:nowrap}
+.person{position:absolute;bottom:50px}
+.side{position:absolute;left:1058px;top:76px;right:28px;bottom:24px;padding:22px}
+.side h2{font-family:Gloock;font-weight:400;font-size:28px;line-height:1.1}
+.far{margin:14px 0;border-radius:14px;background:linear-gradient(#efe9df 0,#efe9df 70%,#cfc6b8 70%);height:190px;position:relative;overflow:hidden}
+.far img{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;height:150px;filter:blur(1.1px) saturate(.95)}
+.far small{position:absolute;left:10px;top:8px;font-size:11px;color:#6d625b;background:#fff9;padding:2px 8px;border-radius:99px}
+.li{display:flex;gap:10px;font-size:13.5px;line-height:1.4;margin:9px 0}
+.li i{font-style:normal;flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
+.g{background:var(--green)}.a{background:var(--amber)}.r{background:var(--red)}
+.tg{display:inline-flex;background:var(--soft);border-radius:99px;padding:3px;margin-top:10px}.tg span{padding:6px 14px;border-radius:99px;font-size:13px}.tg .on{background:var(--acc);color:#fff}
+</style></head><body data-ready>
+<div class="ribbon"><b>Demo · D16 Shopper view</b><span>See the endcap the way a shopper does: real height, eye line, and what reads from 3 m away</span><span class="tagx">Demo only · not live · uses your Dec 21 "New Year, New Start" endcap</span></div>
+<div class="scene" id="sc">
+ <div class="floor"></div>
+</div>
+<div class="card side">
+ <h2>What a shopper sees</h2>
+ <div class="tg"><span class="on">Standing in front</span><span>From 3 m away</span><span>Kid's height</span></div>
+ <div class="far"><small>From 3 m away (about what you see walking in)</small><img src="newyear.jpg"></div>
+ <div class="li"><i class="g">✓</i><div><b>Signs read from 3 m.</b> "Cooking Ingredients" and "Snacks &amp; Beverages" are clear.</div></div>
+ <div class="li"><i class="a">!</i><div><b>The buy zone (120–160 cm) is shelves 2–3, not 3–4.</b> On a 6-shelf, 213 cm endcap the eye line hits shelf 2. That's where the Bechtle noodles and Garcia chips sit. The app's "eye level" tag is on shelves 3–4 now, so hero items would go one shelf too low.</div></div>
+ <div class="li"><i class="a">!</i><div><b>Bottom shelf (below 50 cm)</b> holds the juices. Heavy bottles belong low, but shoppers bend for them, so keep the big brands here.</div></div>
+ <div class="li"><i class="r">✕</i><div><b>Small bars disappear from a distance.</b> Bob Snail and Morph read as coloured stripes. Put them in a tray or near eye level.</div></div>
+ <div class="li"><i class="a">!</i><div><b>Top shelf (above 170 cm)</b> is a stretch for many shoppers: keep light, boxed items here (cereal is right).</div></div>
+ <div style="margin-top:14px;font-size:12px;color:var(--mut)">How it would work: a "Shopper view" button on the endcap screen. It draws the endcap at true height next to a 170 cm shopper, marks the eye line and the buy zone, and has a 3 m preview. Nothing changes on the endcap itself.</div>
+</div>
+<script>
+const sc=document.getElementById('sc'), K=2.4, FLOOR=850; // px per cm
+const CAP=[[8,13,1280,2178],[1344,13,1280,2178]]; // crops in the email picture (x,y,w,h)
+const capH=225*K; // picture includes the sign: ~225 cm
+CAP.forEach(([x,y,w,h],i)=>{const s=capH/h, W=w*s; const d=document.createElement('div'); d.className='cap'; d.style.cssText=`left:${180+i*(W+26)}px;width:${W}px;height:${capH}px`;
+ d.innerHTML=`<img src="newyear.jpg" style="width:${2632*s}px;left:${-x*s}px;top:${-y*s}px">`; sc.appendChild(d);});
+const y=cm=>FLOOR-cm*K;
+sc.insertAdjacentHTML('beforeend',`<div class="zone" style="top:${y(160)}px;height:${40*K}px"><span>Buy zone · 120–160 cm</span></div><div class="eye" style="top:${y(157)}px"><span>Eye · 157 cm</span></div>`);
+const r=document.createElement('div'); r.className='ruler'; r.style.height=(220*K)+'px'; r.innerHTML=[0,50,100,170,213].map(c=>`<div style="bottom:${c*K}px"><b>${c}</b></div>`).join(''); sc.appendChild(r);
+// simple shopper silhouette, 170 cm
+const H=170*K; sc.insertAdjacentHTML('beforeend',`<svg class="person" style="left:40px" width="${H*.32}" height="${H}" viewBox="0 0 54 170"><g fill="#3b4a5a"><circle cx="27" cy="11" r="10"/><path d="M12 26h30l5 52-7 1-4-40v128h-9V100h-0v67h-9V39l-4 40-7-1z"/></g></svg><svg class="person" style="left:905px" width="${H*.32}" height="${H*.72}" viewBox="0 0 54 170" preserveAspectRatio="none"><g fill="#7a8a98"><circle cx="27" cy="11" r="10"/><path d="M12 26h30l5 52-7 1-4-40v128h-9V100h-0v67h-9V39l-4 40-7-1z"/></g></svg>`);
+sc.insertAdjacentHTML('beforeend',`<div style="position:absolute;left:30px;top:${FLOOR+12}px;font-size:12px;color:#5d534c">Shopper 170 cm</div><div style="position:absolute;left:890px;top:${FLOOR+12}px;font-size:12px;color:#5d534c">Child 122 cm</div>`);
+</script>
+</body></html>
