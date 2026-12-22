@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 // Aisle (one side), multideck and cooler editors.
-import { findStore, persist, shelfFill, secsFill, fillColor, P } from './data.js';
+import { findStore, persist, shelfFill, secsFill, fillColor, P, CATS } from './data.js';
 import { esc, $, $$, toast, history, clone, dialog } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
@@ -49,6 +49,19 @@ function keys(base, ed) {
   addEventListener('keydown', base.key);
 }
 
+// Category band over each section: the category that takes the most shelf width there.
+const CAT_COL = { pasta: '#C9A227', canned: '#B5523B', sauces: '#A8432F', oils: '#6F8F3A', breakfast: '#D08A2E', snacks: '#C46A2B', sweets: '#7A4B3A', drinks: '#3F7C93' };
+const CAT_NAME = Object.fromEntries(CATS.map(c => [c[0], c[2]]));
+function secCats(sec) {
+  const w = {};
+  let all = 0;
+  sec.shelves.forEach(sh => sh.blocks.forEach(b => { const p = P[b.id]; if (p) { const x = p.w * (b.f || 1); w[p.cat] = (w[p.cat] || 0) + x; all += x; } }));
+  const list = Object.entries(w).sort((a, b) => b[1] - a[1]).map(([c, x]) => [c, x / all]);
+  const big = list.filter(([, f], i) => i === 0 || f >= .15).slice(0, 3);
+  const tot = big.reduce((t, [, f]) => t + f, 0);
+  return big.map(([c, f]) => [c, f / tot]);
+}
+
 export function aisleScreen(node, route) {
   const st = findStore(route.store);
   if (!st) return { redirect: true };
@@ -60,13 +73,14 @@ export function aisleScreen(node, route) {
   const title = isMd ? 'Multideck' : (a.name || `Aisle ${a.num}`);
   const label = isMd ? 'Multideck' : `${title} · Side ${side}`;
   const secs = () => holder.sides[side];
+  const flowDir = () => (holder.flow && holder.flow[side]) || 'ltr';
   const base = editorBase(node, holder, label, () => holder.sides, v => { holder.sides = v; });
   const sideTabs = isMd ? '' : ['A', 'B'].map(s => `<button class="pill${s === side ? ' ac' : ' dim'}" data-side="${s}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('');
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], [title]],
     `${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">
-    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span></div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
-    <div class="secs">${secs().map((s, i) => `<div class="sec"><div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
+    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span>${isMd ? '' : `<button class="pill sm flowbtn" data-flow title="Which way shoppers walk past this side. Click to flip.">${icon(flowDir() === 'rtl' ? 'arrow-left' : 'arrow-right')} Shopper flow</button>`}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
+    <div class="secs">${secs().map((s, i) => `<div class="sec">${isMd ? '' : `<div class="catband" data-band="${i}"></div>`}<div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
     <div class="mut" style="font-size:12px;margin-top:10px">Drag products from the tray onto a shelf. Click a product to change its facings, stack it, or delete it. Drag it to move it.</div>
   </div>
   <div class="card tray"></div>`;
@@ -76,6 +90,7 @@ export function aisleScreen(node, route) {
     root: node, getSecs: secs, eye: EYE, hist: base.hist,
     shelfLabel: (si, i) => `Drop on Section ${si + 1} · Shelf ${i + 1}${EYE.includes(i) ? ' · eye level' : ''}`,
     onChange: () => {
+      if (!isMd) secs().forEach((s, i) => { const b = $(`[data-band="${i}"]`, node); if (!b) return; const cs = secCats(s); b.classList.toggle('empty', !cs.length); const arrow = flowDir() === 'rtl' ? '‹‹' : '››'; b.innerHTML = cs.length ? cs.map(([c, f], j) => `<span class="seg" style="flex:${f};background:${CAT_COL[c] || '#8a7f72'}" title="${esc(CAT_NAME[c] || c)} · about ${Math.round(f * 100)}% of this section"><span>${esc(CAT_NAME[c] || c)}</span>${j === (flowDir() === 'rtl' ? 0 : cs.length - 1) ? `<i>${arrow}</i>` : ''}</span>`).join('') : '<span class="seg"><span>Empty</span></span>'; });
       $('.secfills', node).innerHTML = secs().map((s, i) => { const f = secsFill([s]); return `<span>Section ${i + 1} <b class="fillnum" style="color:${f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)'}">${f}%</b></span>`; }).join('');
     },
   });
@@ -106,6 +121,8 @@ export function aisleScreen(node, route) {
   keys(base, ed);
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
+  const fb = $('[data-flow]', node);
+  if (fb) fb.addEventListener('click', () => { holder.flow = Object.assign({}, holder.flow, { [side]: flowDir() === 'rtl' ? 'ltr' : 'rtl' }); base.markDirty(); fb.innerHTML = `${icon(flowDir() === 'rtl' ? 'arrow-left' : 'arrow-right')} Shopper flow`; ed.render(); });
   $$('[data-side]', node).forEach(b => b.addEventListener('click', () => { if (b.dataset.side !== side) nav(`#/store/${st.id}/aisle/${a.num}/${b.dataset.side}`, { force: true }); }));
   const backToMap = e => {
     e && e.preventDefault();
