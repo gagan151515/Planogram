@@ -209,10 +209,11 @@ export function aisleScreen(node, route) {
   base.leave = () => { removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
   // Products already on this aisle (either side) are hidden from the tray, and come back once removed.
-  const placedIds = () => { const set = new Set(); Object.values(holder.sides).forEach(ss => ss.forEach(sec => sec.shelves.forEach(sh => (sh.blocks || []).forEach(b => set.add(b.id))))); return set; };
+  // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
+  const placedIds = () => { const set = new Set(); st.aisles.forEach(al => Object.values(al.sides).forEach(ss => ss.forEach(sec => sec.shelves.forEach(sh => (sh.blocks || []).forEach(b => set.add(b.id)))))); return set; };
   trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), isMd ? {} : { placed: placedIds });
   keys(base, ed);
-  const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog({ holder, side, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }));
+  const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog({ holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
   $$('[data-side]', node).forEach(b => b.addEventListener('click', () => { if (b.dataset.side !== side) nav(`#/store/${st.id}/aisle/${a.num}/${b.dataset.side}`, { force: true }); }));
