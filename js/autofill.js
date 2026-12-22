@@ -128,15 +128,18 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
-export function autoFillDialog({ holder, side, hist, onDone }) {
+export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone }) {
   const secs = holder.sides[side];
-  const placed = placedOn(holder);
+  // products already on any aisle of this store
+  const others = aisles.filter(a => a !== holder);
+  const unionOf = hs => { const set = new Set(); hs.forEach(h => placedOn(h).forEach(id => set.add(id))); return set; };
+  const placed = unionOf([holder, ...others]);
   const cats = CATS.filter(([k]) => k !== 'all');
   const free = k => PIDS.filter(id => P[id].cat === k && !placed.has(id));
   const onAisle = new Set([...placed].map(id => P[id] && P[id].cat).filter(Boolean));
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
   dialog(`<h2>${icon('wand-sparkles')} Auto-fill Side ${esc(side)}</h2>
-    <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on this aisle yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
+    <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on any aisle of this store yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
     <b style="font-size:14px">Which products?</b>
     <div class="af-cats">${cats.map(([k, ic, l]) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${k}" ${n && onAisle.has(k) ? 'checked' : ''} ${n ? '' : 'disabled'}>${icon(ic)} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
     <b style="font-size:14px">Layout</b>
@@ -161,7 +164,7 @@ export function autoFillDialog({ holder, side, hist, onDone }) {
     $('[data-ok]', d).addEventListener('click', () => {
       const ks = $$('[data-cat]:checked', d).map(x => x.dataset.cat);
       const clear = $('[name=afm]:checked', d).value === 'clear';
-      const pool = clear ? new Set([...placedOn({ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) })]) : placed;
+      const pool = clear ? unionOf([{ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) }, ...others]) : placed;
       const order = ks.flatMap(k => PIDS.filter(id => P[id].cat === k && !pool.has(id))
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
       hist.push();
