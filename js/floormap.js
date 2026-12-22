@@ -33,11 +33,10 @@ export function floorMap(W, H, store, o = {}) {
     [ay - aw * .62, ay + ah + aw * .12].forEach(y => s += `<rect class="${o.sm ? '' : 'ecspot'}" data-go="endcap" x="${x}" y="${y}" width="${aw}" height="${aw * .5}" rx="2" fill="#efebe3" stroke="#c4b9a9" ${o.sm ? '' : 'style="cursor:pointer"'}/>`);
     const sf = o.sideFills && o.sideFills[i];
     if (sf && !o.sm) {
-      // one fill line per side: Side A on the left edge, Side B on the right edge, with its %
+      // one fill line per side: Side A on the left edge, Side B on the right edge (colour = how full)
       sf.forEach((v, k) => {
         const fv = Math.min(100, v), bx = k ? x + aw - 7 : x + 3;
         s += `<rect x="${bx}" y="${ay + ah - 6 - (ah - 12) * fv / 100}" width="4" height="${(ah - 12) * fv / 100}" rx="2" fill="${fillHex(v)}" pointer-events="none"><title>Side ${k ? 'B' : 'A'} · ${v}% full</title></rect>`;
-        s += `<text x="${k ? x + aw + 5 : x - 5}" y="${ay + 14}" text-anchor="${k ? 'start' : 'end'}" font-size="11" font-weight="600" fill="${v ? fillHex(v) === '#d9d2c5' ? '#8a8072' : fillHex(v) : '#a39a8c'}" pointer-events="none">${v}%</text>`;
         s += `<text x="${k ? x + aw * .75 : x + aw * .25}" y="${ay + ah - 10}" text-anchor="middle" font-size="10" fill="#a39a8c" pointer-events="none">${k ? 'B' : 'A'}</text>`;
       });
     } else if (f != null && !o.sm) s += `<rect x="${x + 3}" y="${ay + ah - 6 - (ah - 12) * f / 100}" width="4" height="${(ah - 12) * f / 100}" rx="2" fill="${fillHex(f)}" pointer-events="none"/>`;
