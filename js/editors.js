@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 // Aisle (one side), multideck and cooler editors.
 import { findStore, persist, shelfFill, secsFill, fillColor, P } from './data.js';
+import { productPeek } from './peek.js';
 import { esc, $, $$, toast, history, clone, dialog } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
@@ -67,7 +68,7 @@ export function aisleScreen(node, route) {
     `${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">
     <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span></div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
-    ${isMd ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">Whole aisle</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along the aisle">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span></div>`}
+    ${isMd ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">Whole aisle</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along the aisle">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span><label class="lbl-tg" title="Show each product's name on the shelf edge"><input type="checkbox" data-labels> Name tags</label></div>`}
     <div class="secs">${secs().map((s, i) => `<div class="sec"><div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
     ${isMd ? '' : `<div class="zoom-ctl aisle-zoom"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit the shelves to the screen height">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>`}
     <div class="mut" style="font-size:12px;margin-top:10px">Drag products from the tray onto a shelf. Click a product to change its facings, stack it, or delete it. Drag it to move it.</div>
@@ -212,6 +213,15 @@ export function aisleScreen(node, route) {
   const placedIds = () => { const set = new Set(); Object.values(holder.sides).forEach(ss => ss.forEach(sec => sec.shelves.forEach(sh => (sh.blocks || []).forEach(b => set.add(b.id))))); return set; };
   trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), isMd ? {} : { placed: placedIds });
   keys(base, ed);
+  // Readable products: a big preview on hover, and optional name tags on the shelf edge.
+  const peekOff = productPeek(secsEl);
+  const lb = $('[data-labels]', node);
+  if (lb) {
+    lb.checked = localStorage.getItem('planogram.nameTags') !== '0';
+    const setLabels = () => { secsEl.classList.toggle('labels', lb.checked); try { localStorage.setItem('planogram.nameTags', lb.checked ? '1' : '0'); } catch (e) {} lb.blur(); };
+    setLabels(); lb.addEventListener('change', () => { setLabels(); sizeSecs(); });
+  }
+  const leave1 = base.leave; base.leave = () => { peekOff(); leave1(); };
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
   $$('[data-side]', node).forEach(b => b.addEventListener('click', () => { if (b.dataset.side !== side) nav(`#/store/${st.id}/aisle/${a.num}/${b.dataset.side}`, { force: true }); }));

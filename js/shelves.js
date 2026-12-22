@@ -28,7 +28,7 @@ function blockHTML(b, sec, sh, key, o) {
   const col = `<span class="col" style="width:${one}%">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
-  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}</div>`;
+  return `<div class="blk${sel}${anim}" data-key="${key}" data-id="${esc(b.id)}" data-f="${b.f}" data-st="${st}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}<span class="ptag">${esc(p.brand && !p.name.startsWith(p.brand) ? p.brand + ' ' + p.name : p.name)}</span></div>`;
 }
 
 // Interactive editor over a list of sections.
