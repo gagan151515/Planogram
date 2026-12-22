@@ -523,3 +523,7 @@ h1{font-size:50px;color:var(--acc)}
 .blk:hover .blkx,.blk.sel .blkx{display:grid}
 .blk .blkx:hover{background:var(--red);color:#fff}
 .secfills .sqz{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none}
+.sec .h .secr{display:inline-flex;align-items:center;gap:10px}
+.secclr{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--mut);font:inherit;font-size:12px;cursor:pointer;padding:2px 6px;border-radius:6px}
+.secclr .ic{width:13px;height:13px}
+.secclr:hover{background:var(--blush,#f4e6e2);color:var(--red)}
