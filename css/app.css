@@ -519,3 +519,4 @@ h1{font-size:50px;color:var(--acc)}
 .id-rm svg{width:15px;height:15px}
 .id-rm input{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;background:#fff}
 .top .actions .badge{margin-left:6px}
+.arow .pct{width:auto;white-space:nowrap}

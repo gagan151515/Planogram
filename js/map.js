@@ -9,14 +9,15 @@ export function mapScreen(node, route) {
   const st = findStore(route.store);
   if (!st) return { redirect: true };
   const fills = st.aisles.map(aisleFill);
+  const sideFills = st.aisles.map(a => [secsFill(a.sides.A), secsFill(a.sides.B)]);
   const sideFill = (a, s) => secsFill(a.sides[s]);
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button><button class="pill" data-go="endcap">${icon('tag')} Endcap</button>`) + `
-  <div class="card map-card">${floorMap(1000, 760, st, { fills })}</div>
+  <div class="card map-card">${floorMap(1000, 760, st, { fills, sideFills })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · 1 cooler wall</div>
     <div class="mut" style="margin:20px 0 4px;font-size:13px">Aisles</div>
-    <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
+    <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut" title="Side A ${sideFills[i][0]}% · Side B ${sideFills[i][1]}%">A ${sideFills[i][0]}% · B ${sideFills[i][1]}%</span></button>`).join('')}
       <button class="arow" data-go="cooler"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>
       <button class="arow" data-go="multideck"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Multideck</span><span class="mut" style="font-size:13px">${st.multideck.sides.A.length} bays · ${secsFill(st.multideck.sides.A)}%</span></button>
     </div>
