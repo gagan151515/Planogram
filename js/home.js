@@ -20,7 +20,7 @@ export function homeScreen(node) {
       <div class="thumb">${floorMap(170, 118, st, { sm: 1 })}</div>
       <div style="display:flex;align-items:center"><div class="nm" data-field="name" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" data-edit title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
       <div class="rg mut">${st.aisles.length} aisles</div>
-      <div class="foot"><span class="dots" title="${f}% planned">${[0, 1, 2].map(k => `<i class="${k < dots ? 'on' : ''}"></i>`).join('')}</span><span class="tag">${icon('store')} Open ${icon('arrow-right')}</span></div>
+      <div class="foot"><span class="dots" title="${f}% planned">${[0, 1, 2].map(k => `<i class="${k < dots ? 'on' : ''}"></i>`).join('')}<span class="dl">${f}% planned</span></span><span class="tag">${icon('store')} Open ${icon('arrow-right')}</span></div>
     </div>`;
   }).join('')}</div>
   <div class="card ec-card float" style="animation-delay:-2.4s" tabindex="0" role="button" aria-label="Open endcap">

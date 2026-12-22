@@ -544,3 +544,16 @@ h1{font-size:50px;color:var(--acc)}
 .secs.cool .sec .box .bay .shf.drop{background:rgba(138,42,42,.1)}
 .secs.cool{gap:22px}
 .secs.cool.whole .shf .gauge{display:none}
+
+/* ---- UI polish (review 12-22) ---- */
+/* tray tiles: brand on its own small line, product name below (2 lines) */
+.ti img{width:92px;height:62px}
+.ti .br{font-size:10px;letter-spacing:.02em;text-transform:uppercase;color:var(--mut);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ti .br+.n{margin-top:1px;font-weight:500}
+/* store cards: names take the same 2-line space so rows line up; dots say what they mean */
+.store-card .nm{min-height:2.3em;line-height:1.15}
+.store-card .dots{display:inline-flex;align-items:center}
+.store-card .dots .dl{white-space:nowrap;font-size:11px;color:var(--mut);margin-left:6px;font-style:normal}
+/* bigger hit area for the section Clear button */
+.secclr{min-height:30px;padding:5px 10px}
+.sec .h{align-items:center}
