@@ -67,9 +67,9 @@ export function aisleScreen(node, route) {
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], [title]],
     `${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">
-    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span>${isMd ? '' : `<button class="pill ac" data-autofill title="Fill the empty space with products not on this aisle yet">${icon('wand-sparkles')} Auto-fill</button>`}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div></div>
+    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">${esc(title)}</span><span class="mut">${isMd ? 'Grab & go fridge' : `Side ${side}`} · ${secs().length} sections · ${secs()[0].shelves.length} shelves</span>${isMd ? '' : `<button class="pill ac" data-autofill title="Fill the empty space with products not on this aisle yet">${icon('wand-sparkles')} Auto-fill</button>`}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div><button class="pill flat" data-clrside title="Take every product off ${isMd ? 'the multideck' : `Side ${side}`}">${icon('eraser')} Clear ${isMd ? 'all' : `Side ${side}`}</button></div>
     ${isMd ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">Whole aisle</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along the aisle">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span></div>`}
-    <div class="secs">${secs().map((s, i) => `<div class="sec"><div class="h"><b>Section ${i + 1}</b><span class="mut">${Math.round(s.w)} cm</span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
+    <div class="secs">${secs().map((s, i) => `<div class="sec"><div class="h"><b>Section ${i + 1}</b><span class="secr"><button class="secclr" data-clrsec="${i}" title="Take every product off Section ${i + 1}">${icon('eraser')} Clear</button><span class="mut">${Math.round(s.w)} cm</span></span></div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
     ${isMd ? '' : `<div class="zoom-ctl aisle-zoom"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit the shelves to the screen height">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>`}
   </div>
   <div class="card tray"></div>`;
@@ -85,6 +85,24 @@ export function aisleScreen(node, route) {
       if (over || holder.squeeze) $('.secfills', node).insertAdjacentHTML('afterbegin', `<label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${holder.squeeze ? ' checked' : ''}> Squeeze to fit</label>`);
       if (trayCtl) trayCtl.refresh();
     },
+  });
+  // bulk clear: one section or the whole side, after a confirm. Undo brings it all back.
+  const clearSecs = (list, what) => {
+    const n = list.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0);
+    if (!n) { toast(`${what} is already empty`); return; }
+    dialog(`<h3 style="margin:0 0 8px">Clear ${esc(what)}?</h3><div class="mut">This takes ${n} product${n > 1 ? 's' : ''} off the shelves. You can undo.</div>
+      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>${icon('eraser')} Clear</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-ok]', d).addEventListener('click', () => {
+        base.hist.push(); list.forEach(s => s.shelves.forEach(sh => { sh.blocks = []; }));
+        ed.clearSel(); ed.render(); close(); toast(`${what} cleared. Undo brings it back.`);
+      });
+    });
+  };
+  node.addEventListener('click', e => {
+    const b = e.target.closest('[data-clrsec],[data-clrside]'); if (!b) return;
+    if (b.dataset.clrside != null) clearSecs(secs(), isMd ? 'the multideck' : `Side ${side}`);
+    else clearSecs([secs()[+b.dataset.clrsec]], `Section ${+b.dataset.clrsec + 1}`);
   });
   $('.secfills', node).addEventListener('change', e => {
     if (!e.target.matches('[data-squeeze]')) return;
