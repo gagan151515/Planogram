@@ -3,11 +3,12 @@ import { icon } from './icons.js';
 import { remote, saveArchive } from './storage.js';
 import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
-import { state, persist, P, itemW, itemH } from './data.js';
+import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
+import { loadLibrary, saveSize } from './products.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { parseCSV } from './sheet.js';
-import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims, loadLibrary } from './formsheet.js';
+import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
 import { photoOf, photoAspect, ensurePhotos } from './photos.js';
 import { googleSignedIn, preloadGoogle } from './google.js';
 import { nav } from './app.js';
@@ -20,6 +21,7 @@ let feedCache = null; // { at, rows } from the Google script, shared between vis
 export function endcapScreen(node) {
   const S = state();
   S.settings = S.settings || {};
+  syncProducts(); // an endcap opened from History may hold old sizes
   let ec = S.endcap;
   let sel = null;          // selected item key
   let dropKey = null;
@@ -42,7 +44,7 @@ export function endcapScreen(node) {
   }
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
   let zoom = null;         // px width of one endcap; null = fit to screen
-  const hist = history(() => S.endcap, v => { S.endcap = v; ec = v; draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
+  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
   let unsaved = false;      // changed since the last Save (shown on the Save button)
   const drawSave = () => {
     const b = $('[data-keep]', node); if (!b) return;
@@ -172,15 +174,14 @@ export function endcapScreen(node) {
   }
 
   function sizeDialog(it) {
-    dialog(`<h2>Size on the shelf</h2><div class="mut" style="margin-top:4px">${esc(it.name)}${it.size ? ' · ' + esc(it.size) : ''}${it.est ? `<br>${it.est === 3 ? 'Estimated in the product library.' : 'Estimated from the pack size and photo.'} Type the real size if you know it.` : ''}</div>
+    dialog(`<h2>Size on the shelf</h2><div class="mut" style="margin-top:4px">${esc(it.name)}${it.size ? ' · ' + esc(it.size) : ''}${it.est ? `<br>${it.est === 3 ? 'Estimated in the product library.' : 'Estimated from the pack size and photo.'} Type the real size if you know it.` : ''}<br>The new size is used on both endcaps and every planogram.</div>
       <div style="display:flex;gap:14px;margin-top:18px"><label style="flex:1"><div class="mut" style="font-size:13px">Width (cm)</div><input class="field" type="number" min="1" max="120" step=".5" value="${Math.round(itemW(it) * 2) / 2}" data-w></label><label style="flex:1"><div class="mut" style="font-size:13px">Height (cm)</div><input class="field" type="number" min="1" max="60" step=".5" value="${Math.round(itemH(it) * 2) / 2}" data-h></label></div>
       <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>Save</button></span></div>`, (d, close) => {
       $('[data-x]', d).addEventListener('click', close);
       $('[data-ok]', d).addEventListener('click', () => {
         const w = +$('[data-w]', d).value, h = +$('[data-h]', d).value;
         if (!(w > 0 && h > 0)) return;
-        hist.push(); it.w = w; it.h = h; delete it.est;
-        if (it.id && P[it.id]) it.id = null; // own size now
+        hist.push(); saveSize(it, w, h); syncProducts(); // every item and planogram with this product
         commit(); close(); draw();
       });
     });
