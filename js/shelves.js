@@ -28,7 +28,7 @@ function blockHTML(b, sec, sh, key, o) {
   const col = `<span class="col" style="width:${one}%">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
-  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}</div>`;
+  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}</div>`;
 }
 
 // Interactive editor over a list of sections.
@@ -154,7 +154,30 @@ export function shelfEditor(cfg) {
     $$('.blk', cfg.root).forEach(node => {
       const key = node.dataset.key;
       let d;
+      // side handles on the selected product: drag to add or remove facings, like the endcap
+      $$('.hd', node).forEach(h => {
+        let b, sec, sh, w0, unit, tip;
+        drag(h, {
+          threshold: 1,
+          onStart() {
+            const [si, i, bi] = key.split(':').map(Number);
+            sec = cfg.getSecs()[si]; sh = sec.shelves[i]; b = sh.blocks[bi];
+            w0 = node.getBoundingClientRect().width; unit = w0 / b.f;
+            ed.clearBar(); cfg.hist.push();
+            tip = el(`<div class="ftip pill ac"></div>`); document.body.appendChild(tip);
+          },
+          onMove(e, dx) {
+            const f = Math.max(1, Math.round((w0 + (h.dataset.h === 'r' ? dx : -dx)) / unit));
+            if (f !== b.f) { b.f = f; const nn = el(blockHTML(b, sec, sh, key, { selected: key })); node.style.width = nn.style.width; node.innerHTML = nn.innerHTML; }
+            tip.innerHTML = `${icon('move-horizontal')} ${b.f} facing${b.f > 1 ? 's' : ''}`;
+            const r = node.getBoundingClientRect();
+            tip.style.left = (r.right + 14) + 'px'; tip.style.top = (r.top + r.height / 2 - 18) + 'px';
+          },
+          onEnd() { tip.remove(); ed.render(); },
+        });
+      });
       drag(node, {
+        filter: e => !e.target.classList.contains('hd'),
         onClick() { selected = selected === key ? null : key; ed.render(); },
         onStart() {
           const [si, i, bi] = key.split(':').map(Number);
