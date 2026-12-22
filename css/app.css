@@ -473,3 +473,8 @@ h1{font-size:50px;color:var(--acc)}
 .aisle-mm .mm-vp{position:absolute;top:0;bottom:0;border:2.5px solid var(--acc);border-radius:10px;pointer-events:none;transition:left .08s linear}
 .aisle-mm.all .mm-vp{border-color:transparent}
 .aisle-nav-note{font-size:12.5px}
+
+/* Aisle tray: hide products already on the aisle */
+.tray-placed{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;color:var(--mut);padding:0 6px;cursor:pointer}
+.tray-placed .tag{font-size:11px}
+.tray .ti.placed{opacity:.45}
