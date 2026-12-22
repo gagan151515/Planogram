@@ -9,9 +9,10 @@ export function mapScreen(node, route) {
   const st = findStore(route.store);
   if (!st) return { redirect: true };
   const fills = st.aisles.map(aisleFill);
+  const sideFills = st.aisles.map(a => [secsFill(a.sides.A), secsFill(a.sides.B)]);
   const sideFill = (a, s) => secsFill(a.sides[s]);
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button><button class="pill" data-go="endcap">${icon('tag')} Endcap</button>`) + `
-  <div class="card map-card">${floorMap(1000, 760, st, { fills })}</div>
+  <div class="card map-card">${floorMap(1000, 760, st, { fills, sideFills })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · 1 cooler wall</div>
