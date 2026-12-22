@@ -544,3 +544,31 @@ h1{font-size:50px;color:var(--acc)}
 .secs.cool .sec .box .bay .shf.drop{background:rgba(138,42,42,.1)}
 .secs.cool{gap:22px}
 .secs.cool.whole .shf .gauge{display:none}
+
+/* ---- UI polish (review 12-22) ---- */
+/* keyboard focus is visible everywhere */
+:where(button,a,select,input,[tabindex]):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* link pills look like the other pills */
+a.pill{color:inherit;text-decoration:none}
+/* tray tiles: brand on its own small line, product name below (2 lines) */
+.ti img{width:92px;height:62px}
+.sec .h{align-items:center}
+.ti .br{font-size:10px;letter-spacing:.02em;text-transform:uppercase;color:var(--mut);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ti .br+.n{margin-top:1px;font-weight:500}
+/* store cards: names take the same 2-line space so rows line up; dots say what they mean */
+.store-card .nm{min-height:2.3em;line-height:1.15}
+.store-card .dots .dl{white-space:nowrap;font-size:11px;color:var(--mut);margin-left:6px;font-style:normal}
+.store-card .dots{display:inline-flex;align-items:center}
+/* bigger hit area for the section Clear button */
+.secclr{min-height:30px;padding:5px 10px}
+/* tablets: secondary toolbar buttons become icons, editor header wraps onto two rows */
+@media (max-width:1100px){
+  .top .actions .pill:not(.dk):not(.ac),.top .backbtn{font-size:0;gap:0;padding:10px 12px}
+  .top .actions .pill:not(.dk):not(.ac) .ic,.top .backbtn .ic{width:18px;height:18px}
+  .top .actions .pill .badge,.top .actions .pill .dirty{font-size:11px}
+  .top .actions{flex-wrap:nowrap}
+  .ed-head{flex-wrap:wrap;row-gap:10px}
+  .ed-head .l>.mut{display:none}
+  .ed-head .secfills{order:3;width:100%;flex-wrap:wrap}
+}
+.edit-btn:focus-visible{opacity:1!important}
