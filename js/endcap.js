@@ -98,7 +98,7 @@ export function endcapScreen(node) {
     if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
     dropKey = null;
     const full = allRows().filter(r => r.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0) > ec.w + .01).length;
-    $('.ec-fit', node).innerHTML = full || ec.squeeze ? `${full ? `<span class="fitwarn">${full} shel${full > 1 ? 'ves are' : 'f is'} too full</span>` : ''}<button class="pill" data-spread title="Move items between shelves, in the same order, so each shelf is filled about the same and none hangs over">${icon('rows-3')} Spread evenly</button><label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${ec.squeeze ? ' checked' : ''}> Squeeze to fit</label>` : '';
+    $('.ec-fit', node).innerHTML = full || ec.squeeze ? `<button class="pill" data-spread title="Move items between shelves, in the same order, so each shelf is filled about the same and none hangs over">${icon('rows-3')} Spread evenly</button><label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${ec.squeeze ? ' checked' : ''}> Squeeze to fit</label>` : '';
     const n = productCount();
     $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · 2 endcaps · ${n} items`;
     $('.ec-src', node).textContent = ec.feed ? `From the form: ${ec.feed.theme}${ec.feed.start ? ` · promo ${fmtDate(ec.feed.start)} – ${fmtDate(ec.feed.end)}` : ''}` : (ec.source && ec.source.label) || '';

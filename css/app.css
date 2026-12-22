@@ -403,7 +403,6 @@ h1{font-size:50px;color:var(--acc)}
 .adv{margin-top:14px;font-size:14px}.adv summary{cursor:pointer;color:var(--mut)}
 
 .ec-fit{display:inline-flex;align-items:center;gap:10px;margin-left:auto}
-.ec-fit .fitwarn{color:var(--red);font-size:13px;font-weight:600}
 .ec-fit .sqz{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none}
 .ec-shelf.squeezed{justify-content:flex-start}
 
@@ -519,4 +518,8 @@ h1{font-size:50px;color:var(--acc)}
 .id-rm svg{width:15px;height:15px}
 .id-rm input{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;background:#fff}
 .top .actions .badge{margin-left:6px}
-.secfills .fitwarn{color:var(--red);font-weight:600}
+.blk .blkx{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.25);display:none;place-items:center;z-index:6;padding:0;border:0;cursor:pointer}
+.blk .blkx .ic{width:12px;height:12px}
+.blk:hover .blkx,.blk.sel .blkx{display:grid}
+.blk .blkx:hover{background:var(--red);color:#fff}
+.secfills .sqz{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none}
