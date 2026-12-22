@@ -447,6 +447,13 @@ h1{font-size:50px;color:var(--acc)}
 .ec-missing .mi .ph.sgn{background:#8A2A2A;border:2px solid #dfe8ec;border-radius:3px;width:26px;height:32px}
 .hist-t{font-family:Gloock,Georgia,serif;font-weight:400;font-size:20px;margin:0 0 12px}
 
+/* D21: category band over each aisle section + shopper flow */
+.catband{display:flex;gap:2px;height:26px;border-radius:8px;margin-bottom:6px;color:#fff;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;flex:none}
+.catband .seg{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:0 10px;min-width:0;flex:1}
+.catband .seg>span{overflow:hidden;text-overflow:ellipsis}
+.catband i{font-style:normal;opacity:.8;letter-spacing:-.1em;font-size:15px}
+.catband.empty{color:var(--mut);border:1px dashed var(--soft);font-weight:500}.catband.empty .seg{background:transparent}
+.flowbtn{margin-left:8px}
 /* D12 + D14: Save/Undo next to Send, one Sheet button with a menu */
 .top .tsep{width:1px;height:26px;background:rgba(0,0,0,.12);margin:0 2px;align-self:center}
 .top .badge.sheet-n{background:#C8862A}
