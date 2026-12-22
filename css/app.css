@@ -534,3 +534,13 @@ h1{font-size:50px;color:var(--acc)}
 .secs.cool .secclr{padding:3px}
 .secs.cool.whole .secr,.secs.cool.whole .dw{display:none}
 .secs.cool.whole .sec .h{justify-content:center}
+/* Cooler wall: glass doors (not the steel gondola look) */
+.secs.cool .sec .box{background:linear-gradient(115deg,#e9f0ef 0%,#f7faf9 35%,#e2ebea 60%,#f3f7f6 100%);border:6px solid #cdd6d4;border-radius:10px;padding:8px 6px 4px;position:relative}
+.secs.cool .sec .box::after{content:"";position:absolute;right:-12px;top:38%;width:5px;height:90px;max-height:30%;border-radius:4px;background:#9aaba9;pointer-events:none}
+.secs.cool .sec .box .bay{background:none;border:0;box-shadow:none;padding:0;gap:4px;border-radius:0}
+.secs.cool .sec .box .bay .shf{background:none;padding-bottom:0;border-bottom:3px solid #b6c4c2}
+.secs.cool .sec .box .bay .shf::after{display:none}
+.secs.cool .sec .box .bay .shf.over{border-bottom-color:var(--red)}
+.secs.cool .sec .box .bay .shf.drop{background:rgba(138,42,42,.1)}
+.secs.cool{gap:22px}
+.secs.cool.whole .shf .gauge{display:none}
