@@ -128,7 +128,7 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
-export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone }) {
+export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats }) {
   const secs = holder.sides[side];
   // products already on any aisle of this store
   const others = aisles.filter(a => a !== holder);
@@ -138,10 +138,10 @@ export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone }
   const free = k => PIDS.filter(id => P[id].cat === k && !placed.has(id));
   const onAisle = new Set([...placed].map(id => P[id] && P[id].cat).filter(Boolean));
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
-  dialog(`<h2>${icon('wand-sparkles')} Auto-fill Side ${esc(side)}</h2>
-    <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on any aisle of this store yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
+  dialog(`<h2>${icon('wand-sparkles')} Auto-fill ${esc(label || 'Side ' + side)}</h2>
+    <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't ${esc(where)} yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
     <b style="font-size:14px">Which products?</b>
-    <div class="af-cats">${cats.map(([k, ic, l]) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${k}" ${n && onAisle.has(k) ? 'checked' : ''} ${n ? '' : 'disabled'}>${icon(ic)} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
+    <div class="af-cats">${cats.map(([k, ic, l]) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${k}" ${n && (defCats ? defCats.includes(k) : onAisle.has(k)) ? 'checked' : ''} ${n ? '' : 'disabled'}>${icon(ic)} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
     <b style="font-size:14px">Layout</b>
     <div class="af-mode">
       <label><input type="radio" name="afs" value="retail" checked> <b>Retail rules</b> <span class="mut">· brand blocks down the shelves, tall items low, at least 2 facings, fills empty sections</span></label>
@@ -150,7 +150,7 @@ export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone }
     <b style="font-size:14px">Shelves</b>
     <div class="af-mode">
       <label><input type="radio" name="afm" value="keep" ${empty ? '' : 'checked'}> Keep what's there, fill the empty space</label>
-      <label><input type="radio" name="afm" value="clear" ${empty ? 'checked' : ''}> Start this side over</label>
+      <label><input type="radio" name="afm" value="clear" ${empty ? 'checked' : ''}> Start ${label ? esc(label) : 'this side'} over</label>
     </div>
     <div class="foot"><span class="mut" style="font-size:13px" data-afsum></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>${icon('wand-sparkles')} Auto-fill</button></span></div>`, (d, close) => {
     const sum = () => {
