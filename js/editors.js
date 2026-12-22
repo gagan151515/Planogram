@@ -77,12 +77,19 @@ export function aisleScreen(node, route) {
   let trayCtl = null;
   base.hist = history(() => holder.sides, v => { holder.sides = v; ed.render(); if (trayCtl) trayCtl.refresh(); }, () => { base.markDirty(); if (trayCtl) trayCtl.refresh(); });
   const ed = shelfEditor({
-    root: node, getSecs: secs, eye: EYE, hist: base.hist,
+    root: node, getSecs: secs, eye: EYE, hist: base.hist, squeeze: () => !!holder.squeeze,
     shelfLabel: (si, i) => `Drop on Section ${si + 1} · Shelf ${i + 1}${EYE.includes(i) ? ' · eye level' : ''}`,
     onChange: () => {
       $('.secfills', node).innerHTML = secs().map((s, i) => { const f = secsFill([s]); return `<span>Section ${i + 1} <b class="fillnum" style="color:${f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)'}">${f}%</b></span>`; }).join('');
+      const over = secs().reduce((t, sec) => t + sec.shelves.filter(sh => shelfFill(sh, sec.w) > 100).length, 0);
+      if (over || holder.squeeze) $('.secfills', node).insertAdjacentHTML('afterbegin', `<label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${holder.squeeze ? ' checked' : ''}> Squeeze to fit</label>`);
       if (trayCtl) trayCtl.refresh();
     },
+  });
+  $('.secfills', node).addEventListener('change', e => {
+    if (!e.target.matches('[data-squeeze]')) return;
+    if (e.target.checked) holder.squeeze = true; else delete holder.squeeze;
+    base.markDirty(); ed.render();
   });
   // Size each section so products show at true proportions and fill the shelf height, like a real shelf.
   // Sections wider than the screen scroll sideways.

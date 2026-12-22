@@ -115,7 +115,7 @@ export function historyScreen(node) {
       });
     } else {
       const st = data;
-      const side = (secs, label) => `<div class="hist-side"><div class="mut sm">${label}</div><div class="hist-secs">${secs.map((s, si) => `<div class="hist-sec" style="flex:${s.w}">${bayHTML(s, si, { gauge: false })}</div>`).join('')}</div></div>`;
+      const side = (secs, label) => `<div class="hist-side"><div class="mut sm">${label}</div><div class="hist-secs">${secs.map((s, si) => `<div class="hist-sec" style="flex:${s.w}">${bayHTML(s, si, { gauge: false, nox: true })}</div>`).join('')}</div></div>`;
       pane.innerHTML = `<div class="hist-h"><div><h2>${esc(st.name)}</h2><div class="mut">${fmtDay(r.meta.day)} · ${st.aisles.length} aisles · view only · empty aisles hidden</div></div></div>
         <div class="hist-store">${st.aisles.filter(a => [...a.sides.A, ...a.sides.B].some(s => s.shelves.some(sh => sh.blocks.length))).map(a => `<div class="hist-aisle"><b>Aisle ${a.num}${a.name ? ' · ' + esc(a.name) : ''}</b>${side(a.sides.A, 'Side A')}${side(a.sides.B, 'Side B')}</div>`).join('')}
         ${st.cooler ? `<div class="hist-aisle"><b>Cooler</b>${side(st.cooler.doors, 'Doors')}</div>` : ''}
