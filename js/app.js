@@ -72,9 +72,29 @@ function render() {
 }
 
 // Transitions: zoom from a home card into a map, zoom from a map into an aisle, and back.
+// Demo: "draw" page transition. A thick barn-red brush stroke loops across the screen and covers it,
+// the page changes underneath, then the stroke pulls away from its start and shows the new page.
+const DRAW = 'M-260 160 C 260 -160 980 40 1060 300 C 1150 590 760 760 520 640 C 250 500 420 180 760 230 C 1120 280 1280 640 1000 860 C 820 1000 300 980 -200 1060';
+async function drawTransition(prev, next) {
+  const ov = document.createElement('div');
+  ov.className = 'draw-tr';
+  ov.innerHTML = `<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"><path d="${DRAW}" pathLength="1"/></svg>`;
+  document.body.appendChild(ov);
+  const path = ov.querySelector('path');
+  next.node.style.visibility = 'hidden';
+  prev.node.style.pointerEvents = 'none';
+  await path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 560, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }).finished;
+  prev.node.remove();
+  next.node.style.visibility = '';
+  await wait(60);
+  await path.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -1 }], { duration: 620, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }).finished;
+  ov.remove();
+  next.api.entered && next.api.entered();
+}
 async function transition(prev, next, ctx) {
   const done = () => { if (prev) prev.node.remove(); };
   if (!prev || reduced()) { done(); next.api.entered && next.api.entered(); return; }
+  return drawTransition(prev, next);
   prev.node.style.pointerEvents = 'none';
   const T = 520; // fast zooms: snappy but still smooth
   if (ctx.kind === 'store-in' && ctx.fromRect) {
