@@ -482,3 +482,26 @@ h1{font-size:50px;color:var(--acc)}
 .tray-placed{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;color:var(--mut);padding:0 6px;cursor:pointer}
 .tray-placed .tag{font-size:11px}
 .tray .ti.placed{opacity:.45}
+
+/* Future ideas */
+.ideas{position:absolute;left:24px;right:24px;top:84px;bottom:22px;padding:26px 30px;overflow:auto;max-width:980px;margin:0 auto}
+.ideas h2{font-size:28px;font-weight:600}
+.id-add{display:flex;gap:10px;margin:18px 0 22px}
+.id-add [data-t]{flex:1}
+.id-add [data-d]{width:auto}
+.id-g{margin-bottom:22px}
+.id-gh{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--mut);margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+.id-g.due .id-gh{color:var(--acc)}
+.id-row{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:12px;background:var(--paper);margin-bottom:6px}
+.id-g.due .id-row{background:var(--acc-soft)}
+.id-row.done .id-tx b{text-decoration:line-through;color:var(--mut)}
+.id-ck input{width:18px;height:18px;margin-top:2px;accent-color:var(--acc)}
+.id-tx{flex:1;min-width:0}
+.id-tx b{display:block;font-size:15.5px;font-weight:600;outline:none}
+.id-tx .mut{font-size:13.5px;margin-top:2px;outline:none}
+.id-tx [data-ed]:focus{background:#fff;border-radius:4px;box-shadow:0 0 0 2px var(--acc-soft)}
+.id-tx .mut:empty::before{content:attr(data-ph);opacity:.5}
+.id-rm{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-size:13px}
+.id-rm svg{width:15px;height:15px}
+.id-rm input{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;background:#fff}
+.top .actions .badge{margin-left:6px}

@@ -5,13 +5,14 @@ import { floorMap } from './floormap.js';
 import { esc, $, $$, toast } from './util.js';
 import { topbar, endcapMini, bindNav } from './ui.js';
 import { nav } from './app.js';
+import { dueCount } from './ideas.js';
 
 export function homeScreen(node) {
   const S = state();
   const ec = S.endcap;
   const lastSend = ec.sends[ec.sends.length - 1];
   node.classList.add('home');
-  node.innerHTML = topbar([['Planogram']], `<span class="pill">${icon('package')} Products · ${PIDS.length}</span>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
+  node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><span class="pill">${icon('package')} Products · ${PIDS.length}</span>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
   <div class="home-head"><h1>Pick a store</h1><div class="sub mut">${S.stores.length} stores · or open the endcap you send to all of them</div></div>
   <div class="stores">${S.stores.map((st, i) => {
     const f = storeFill(st), dots = f >= 60 ? 3 : f >= 20 ? 2 : f > 0 ? 1 : 0;
