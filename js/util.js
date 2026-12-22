@@ -1,3 +1,4 @@
+import { popIn } from './fx.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -71,6 +72,7 @@ export function makeGhost(src, color, label) {
 export function dialog(html, onMount) {
   const ov = el(`<div class="ov"><div class="dlg card">${html}</div></div>`);
   document.body.appendChild(ov);
+  popIn(ov);
   const close = () => { ov.remove(); removeEventListener('keydown', key); };
   const key = e => { if (e.key === 'Escape') close(); };
   addEventListener('keydown', key);

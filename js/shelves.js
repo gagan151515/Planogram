@@ -2,6 +2,7 @@ import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
 import { P, PIDS, CATS, shelfFill, fillColor, shelfUsed } from './data.js';
 import { esc, $, $$, drag, makeGhost, el, toast } from './util.js';
+import { flipBlocks, cascade } from './fx.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
@@ -36,7 +37,7 @@ function blockHTML(b, sec, sh, key, o) {
   const col = `<span class="col" style="width:${one}%">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
-  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
+  return `<div class="blk${sel}${anim}" data-key="${key}" data-pid="${esc(b.id)}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
 }
 
 // Interactive editor over a list of sections.
@@ -46,11 +47,13 @@ export function shelfEditor(cfg) {
   const ed = {
     render(stagger) {
       const secs = cfg.getSecs();
+      const flip = stagger ? null : flipBlocks(cfg.root);
       $$('.bay-slot', cfg.root).forEach(slot => {
         const si = +slot.dataset.sec;
         slot.innerHTML = secs[si] ? bayHTML(secs[si], si, { eye: cfg.eye, selected, dropKey, squeeze: !!(cfg.squeeze && cfg.squeeze()) }) : '';
       });
-      if (stagger) $$('.blk', cfg.root).forEach((b, i) => { b.classList.add('drop-in'); b.style.animationDelay = Math.min(i * 6, 220) + 'ms'; });
+      if (stagger === 'cascade' && cascade(cfg.root)) {} else if (stagger) $$('.blk', cfg.root).forEach((b, i) => { b.classList.add('drop-in'); b.style.animationDelay = Math.min(i * 6, 220) + 'ms'; });
+      if (flip) flip();
       dropKey = null;
       bindBlocks();
       selBar();

@@ -1,3 +1,4 @@
+import { screenIn } from './fx.js';
 // Router and screen transitions.
 import { boot, persist } from './data.js';
 import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush } from './storage.js';
@@ -65,6 +66,7 @@ function render() {
   const node = document.createElement('div');
   node.className = 'screen';
   const api = SCREENS[route.name](node, route, ctx) || {};
+  if (!api.redirect) screenIn(node, route.name);
   if (!api.ok && api.redirect) { location.replace('#/'); return; }
   app.appendChild(node);
   current = { node, api, route };
