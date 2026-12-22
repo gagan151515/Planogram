@@ -171,23 +171,33 @@ export function shelfEditor(cfg) {
 }
 
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
-export function tray(node, onDrag) {
-  let q = '', cat = 'all';
-  node.innerHTML = `<div class="bar1"><input class="search" type="search" placeholder="Search ${PIDS.length} products" aria-label="Search products">${CATS.map(([k, e, l]) => `<button class="chip${k === 'all' ? ' on' : ''}" data-cat="${k}">${icon(e)} ${esc(l)}</button>`).join('')}</div><div class="items"></div>`;
+// opts.placed: () => Set of product ids already on this aisle. Those are hidden from the tray
+// (they come back once removed), unless "Show placed" is ticked.
+export function tray(node, onDrag, opts = {}) {
+  let q = '', cat = 'all', showPlaced = false;
+  node.innerHTML = `<div class="bar1"><input class="search" type="search" placeholder="Search ${PIDS.length} products" aria-label="Search products">${opts.placed ? `<label class="tray-placed" title="Products already on this aisle are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}${CATS.map(([k, e, l]) => `<button class="chip${k === 'all' ? ' on' : ''}" data-cat="${k}">${icon(e)} ${esc(l)}</button>`).join('')}</div><div class="items"></div>`;
   const items = $('.items', node);
   const draw = () => {
     const ql = q.trim().toLowerCase();
-    const ids = PIDS.filter(id => (cat === 'all' || P[id].cat === cat) && (!ql || (P[id].name + ' ' + P[id].brand).toLowerCase().includes(ql)));
-    items.innerHTML = ids.length ? ids.map(id => `<div class="ti" data-id="${id}" title="${esc(P[id].name)}">${P[id].src ? `<img src="${P[id].src}" alt="" loading="lazy" decoding="async">` : `<div style="width:92px;height:92px;border-radius:8px;background:${esc(P[id].color)}"></div>`}<div class="n">${esc(P[id].name)}</div></div>`).join('') : `<div class="mut" style="padding:20px">No products match “${esc(q)}”.</div>`;
+    const placed = opts.placed ? opts.placed() : null;
+    if (placed) { const n = $('[data-placedn]', node); if (n) n.textContent = PIDS.filter(id => placed.has(id)).length; }
+    const ids = PIDS.filter(id => (cat === 'all' || P[id].cat === cat) && (!ql || (P[id].name + ' ' + P[id].brand).toLowerCase().includes(ql)) && (!placed || showPlaced || !placed.has(id)));
+    const none = placed && !showPlaced && !ql && PIDS.filter(id => cat === 'all' || P[id].cat === cat).length;
+    items.innerHTML = ids.length ? ids.map(id => `<div class="ti" data-id="${id}" title="${esc(P[id].name)}">${P[id].src ? `<img src="${P[id].src}" alt="" loading="lazy" decoding="async">` : `<div style="width:92px;height:92px;border-radius:8px;background:${esc(P[id].color)}"></div>`}<div class="n">${esc(P[id].name)}</div></div>`).join('') : (none ? `<div class="mut" style="padding:20px">Everything here is already on this aisle. Tick “Show placed” to see them.</div>` : `<div class="mut" style="padding:20px">No products match “${esc(q)}”.</div>`);
+    if (placed && showPlaced) $$('.ti', items).forEach(t => t.classList.toggle('placed', placed.has(t.dataset.id)));
     $$('.ti', items).forEach(t => {
       let d;
       drag(t, { onStart() { d = onDrag(t.dataset.id); }, onMove(e) { d.move(e); }, onEnd() { d.end(); } });
     });
   };
   $('.search', node).addEventListener('input', e => { q = e.target.value; draw(); });
+  const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); draw(); });
   $$('.chip', node).forEach(c => c.addEventListener('click', () => { cat = c.dataset.cat; $$('.chip', node).forEach(x => x.classList.toggle('on', x === c)); draw(); }));
   // fill the tray just after the screen change starts, so the click responds at once
   requestAnimationFrame(() => setTimeout(draw, 0));
+  // redraw after a change on the shelves, but not while a product is being dragged out of the tray
+  let t = 0;
+  return { refresh() { clearTimeout(t); t = setTimeout(() => { if (!document.querySelector('body > .ghost')) draw(); else this.refresh(); }, 120); } };
 }
 
 export { fillColor };

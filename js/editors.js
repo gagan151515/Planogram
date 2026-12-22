@@ -74,12 +74,14 @@ export function aisleScreen(node, route) {
   </div>
   <div class="card tray"></div>`;
   bindNav(node, nav);
-  base.hist = history(() => holder.sides, v => { holder.sides = v; ed.render(); }, () => base.markDirty());
+  let trayCtl = null;
+  base.hist = history(() => holder.sides, v => { holder.sides = v; ed.render(); if (trayCtl) trayCtl.refresh(); }, () => { base.markDirty(); if (trayCtl) trayCtl.refresh(); });
   const ed = shelfEditor({
     root: node, getSecs: secs, eye: EYE, hist: base.hist,
     shelfLabel: (si, i) => `Drop on Section ${si + 1} · Shelf ${i + 1}${EYE.includes(i) ? ' · eye level' : ''}`,
     onChange: () => {
       $('.secfills', node).innerHTML = secs().map((s, i) => { const f = secsFill([s]); return `<span>Section ${i + 1} <b class="fillnum" style="color:${f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)'}">${f}%</b></span>`; }).join('');
+      if (trayCtl) trayCtl.refresh();
     },
   });
   // Size each section so products show at true proportions and fill the shelf height, like a real shelf.
@@ -206,7 +208,9 @@ export function aisleScreen(node, route) {
   const leave0 = base.leave;
   base.leave = () => { removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
-  tray($('.tray', node), id => ed.dragProduct(id, null));
+  // Products already on this aisle (either side) are hidden from the tray, and come back once removed.
+  const placedIds = () => { const set = new Set(); Object.values(holder.sides).forEach(ss => ss.forEach(sec => sec.shelves.forEach(sh => (sh.blocks || []).forEach(b => set.add(b.id))))); return set; };
+  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), isMd ? {} : { placed: placedIds });
   keys(base, ed);
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
