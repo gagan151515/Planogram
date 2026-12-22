@@ -81,6 +81,8 @@ export function aisleScreen(node, route) {
     shelfLabel: (si, i) => `Drop on Section ${si + 1} · Shelf ${i + 1}${EYE.includes(i) ? ' · eye level' : ''}`,
     onChange: () => {
       $('.secfills', node).innerHTML = secs().map((s, i) => { const f = secsFill([s]); return `<span>Section ${i + 1} <b class="fillnum" style="color:${f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)'}">${f}%</b></span>`; }).join('');
+      const over = secs().reduce((t, sec) => t + sec.shelves.filter(sh => shelfFill(sh, sec.w) > 100).length, 0);
+      $('.secfills', node).insertAdjacentHTML('afterbegin', over ? `<span class="fitwarn" title="Products hang past the end of the shelf. Remove some facings or move products.">${over} shel${over > 1 ? 'ves are' : 'f is'} too full</span>` : '');
       if (trayCtl) trayCtl.refresh();
     },
   });

@@ -1,7 +1,12 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
-import { P, PIDS, CATS, shelfFill, fillColor } from './data.js';
-import { esc, $, $$, drag, makeGhost, el } from './util.js';
+import { P, PIDS, CATS, shelfFill, fillColor, shelfUsed } from './data.js';
+import { esc, $, $$, drag, makeGhost, el, toast } from './util.js';
+
+// Products may not go past the end of a shelf (same rule as the endcap).
+const wOf = id => (P[id] ? P[id].w : 10);
+const roomLeft = (sec, sh) => sec.w - shelfUsed(sh) + .01;
+const full = () => toast('No room: this would go past the end of the shelf', 'ac');
 
 // One section ("bay"). Sizes are percentages so the bay scales with its box.
 export function bayHTML(sec, si, o = {}) {
@@ -60,6 +65,8 @@ export function shelfEditor(cfg) {
       const [si, i, bi] = selected.split(':').map(Number);
       const b = cfg.getSecs()[si].shelves[i].blocks[bi];
       if (!b || b.f + d < 1) return false;
+      const sec = cfg.getSecs()[si];
+      if (d > 0 && wOf(b.id) * d > roomLeft(sec, sec.shelves[i])) { full(); return true; }
       cfg.hist.push(); b.f += d; ed.render(); return true;
     },
     stack(d) {
@@ -103,8 +110,15 @@ export function shelfEditor(cfg) {
           clearMarks(); g.remove();
           if (!target) return false;
           const secs = cfg.getSecs();
-          cfg.hist.push();
           let { si, i, idx } = target;
+          // no room on that shelf: don't drop (a move within the same shelf is always fine)
+          {
+            const tsec = secs[si], tsh = tsec.shelves[i];
+            let need = wOf(id);
+            if (fromKey) { const [fsi, fi, fbi] = fromKey.split(':').map(Number); const mb = secs[fsi].shelves[fi].blocks[fbi]; need = (fsi === si && fi === i) ? 0 : wOf(mb.id) * mb.f; }
+            if (need > roomLeft(tsec, tsh)) { full(); return false; }
+          }
+          cfg.hist.push();
           let f = 1, st = 1;
           if (fromKey) {
             const [fsi, fi, fbi] = fromKey.split(':').map(Number);
@@ -162,18 +176,19 @@ export function shelfEditor(cfg) {
           onStart() {
             const [si, i, bi] = key.split(':').map(Number);
             sec = cfg.getSecs()[si]; sh = sec.shelves[i]; b = sh.blocks[bi];
-            w0 = node.getBoundingClientRect().width; unit = w0 / b.f;
+            w0 = node.getBoundingClientRect().width; unit = w0 / b.f; b.f0 = b.f;
             ed.clearBar(); cfg.hist.push();
             tip = el(`<div class="ftip pill ac"></div>`); document.body.appendChild(tip);
           },
           onMove(e, dx) {
-            const f = Math.max(1, Math.round((w0 + (h.dataset.h === 'r' ? dx : -dx)) / unit));
+            const maxF = Math.max(b.f0, Math.floor((sec.w - (shelfUsed(sh) - wOf(b.id) * b.f)) / wOf(b.id) + .001));
+            const f = Math.max(1, Math.min(maxF, Math.round((w0 + (h.dataset.h === 'r' ? dx : -dx)) / unit)));
             if (f !== b.f) { b.f = f; const nn = el(blockHTML(b, sec, sh, key, { selected: key })); node.style.width = nn.style.width; node.innerHTML = nn.innerHTML; }
             tip.innerHTML = `${icon('move-horizontal')} ${b.f} facing${b.f > 1 ? 's' : ''}`;
             const r = node.getBoundingClientRect();
             tip.style.left = (r.right + 14) + 'px'; tip.style.top = (r.top + r.height / 2 - 18) + 'px';
           },
-          onEnd() { tip.remove(); ed.render(); },
+          onEnd() { tip.remove(); delete b.f0; ed.render(); },
         });
       });
       drag(node, {
