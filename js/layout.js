@@ -8,7 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
-import { KINDS, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText } from './plan.js';
+import { KINDS, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -49,7 +49,7 @@ export function layoutScreen(node, route) {
     const svg = $('svg', art), { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
     const pr = problems(plan);
     const mark = (r, cls) => `<rect class="${cls}" x="${X(r.x) - 3}" y="${Y(r.y) - 3}" width="${r.w * k + 6}" height="${r.h * k + 6}" rx="5"/>`;
-    let s = `<text x="${X(plan.w / 2)}" y="${Y(0) - 9}" text-anchor="middle" class="lay-wall">Back wall · ${L(plan.w)}</text><text transform="translate(${X(0) - 10},${Y(plan.d / 2)}) rotate(-90)" text-anchor="middle" class="lay-wall">${L(plan.d)}</text>`;
+    let s = `<text x="${X(plan.w / 2)}" y="${Y(0) - 9}" text-anchor="middle" class="lay-wall">${L(plan.w)} wide</text><text transform="translate(${X(0) - 10},${Y(plan.d / 2)}) rotate(-90)" text-anchor="middle" class="lay-wall">${L(plan.d)}</text>`;
     plan.items.forEach(it => { if (it.id !== sel && (pr.overlap.has(it.id) || pr.outside.has(it.id))) s += mark(bounds(it), 'lay-bad'); });
     const it = item();
     if (it) {
@@ -191,11 +191,11 @@ export function layoutScreen(node, route) {
     const units = `<div class="seg-tg" role="group" aria-label="Units"><button data-unit="ft">ft / in</button><button data-unit="cm">cm</button></div>`;
     if (!it) {
       side.innerHTML = `<div class="lay-h"><div class="ttl">Store size</div>${units}</div>
-        <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'front to back')}</div>
+        <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'top to bottom')}</div>
         <div class="lay-warn"></div>
         <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change it, drag it to move it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${L(runLen(i))}</span></button>`).join('')}</div>
-        <div class="mut lay-state"></div>`;
+        <label class="pill flat lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><div class="mut lay-state"></div>`;
     } else {
       const S = isShelving(it), k = KINDS[it.kind], aisle = it.kind === 'aisle';
       side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
@@ -206,9 +206,9 @@ export function layoutScreen(node, route) {
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
         ${field('len', 'Length')}${field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
         ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}</div>
-        ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('capA', it.v ? 'Endcap at the back end' : 'Endcap at the left end')}${check('capB', it.v ? 'Endcap at the front end' : 'Endcap at the right end')}</div>` : ''}
+        ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('capA', it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('capB', it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
         <div class="lay-sub">Where it stands</div>
-        <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From back wall')}</div>
+        <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>
         <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. The red labels show the clear floor around it.</div>`;
     }
     $$('[data-unit]', side).forEach(b => { b.classList.toggle('on', b.dataset.unit === unit); b.addEventListener('click', () => { unit = b.dataset.unit; try { localStorage.setItem(UKEY, unit); } catch (e) { /* private mode */ } draw(); panel(); }); });
@@ -216,6 +216,14 @@ export function layoutScreen(node, route) {
     $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
     on('[data-turn]', turn); on('[data-dup]', duplicate); on('[data-del]', remove);
+    const file = $('[data-open]', side);
+    if (file) file.addEventListener('change', async () => {
+      let next;
+      try { next = readPlan(await file.files[0].text(), st); }
+      catch (e) { toast('That file is not a store layout', 'ac'); file.value = ''; return; }
+      base.hist.push(); plan = next; sel = null; drawNotes(); draw(); panel();
+      toast('Layout opened. Undo brings the old one back.');
+    });
     $$('[data-f]', side).forEach(i => {
       i.addEventListener('focus', () => i.select());
       i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { values(); i.blur(); } });

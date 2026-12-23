@@ -1,7 +1,8 @@
 // Store layout ("plan"): the real floor plan of one store, in cm. No DOM here, so it can be tested.
 // st.planDraft = the layout being worked on. st.plan = the final one, shown on the store map.
 // plan.notes = text typed on the layout, [{ id, x, y, text }]. Only the editor shows them.
-// A plan is { w, d, items }. Each item has its top-left corner (x, y), measured from the left and back walls.
+// A plan is { w, d, items }. Each item has its top-left corner (x, y), measured from the left and top walls
+// (top = top of the plan, which can be the front or the back of the store).
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
 //   Everything else: `len` × `dep`. v = it runs front to back on the plan (vertical).
 // Links to the saved planograms, so products stay where they are:
@@ -55,7 +56,7 @@ export function solveRun(it, f, v, other) {
   return { n, secW: it.secW };
 }
 export const body = it => ({ x: it.x, y: it.y, w: it.v ? it.dep : runLen(it), h: it.v ? runLen(it) : it.dep });
-// Endcaps sit on the ends of an aisle: capA = back (or left) end, capB = front (or right) end.
+// Endcaps sit on the ends of an aisle: capA = top (or left) end, capB = bottom (or right) end.
 export function caps(it) {
   if (it.kind !== 'aisle') return [];
   const b = body(it), out = [];
@@ -216,6 +217,35 @@ export function applyPlan(st, plan) {
   delete st.planDraft;
 }
 
+// Read a layout file. Keeps only known fields with sensible values, and links aisles, doors and bays
+// to this store's planograms by number. Throws if it is not a layout.
+export function readPlan(text, st) {
+  const src = JSON.parse(text), num = (v, lo, hi, dflt) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt;
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  if (!src || !Array.isArray(src.items) || !Number.isFinite(src.w) || !Number.isFinite(src.d)) throw new Error('not a layout file');
+  const plan = { w: num(src.w, 300, 15000), d: num(src.d, 300, 15000), items: [], notes: [] };
+  const seen = { aisle: 0, cooler: 0, multideck: 0 }, have = { aisle: st.aisles.length, cooler: st.cooler.doors.length, multideck: st.multideck.sides.A.length };
+  src.items.slice(0, 400).forEach(o => {
+    if (!o || !Object.hasOwn(KINDS, o.kind)) return;
+    const it = newItem(plan, o.kind);
+    it.name = str(o.name, 40); it.v = !!o.v;
+    it.x = num(o.x, 0, 15000, 0); it.y = num(o.y, 0, 15000, 0); it.dep = num(o.dep, 10, 1500, it.dep);
+    if (isShelving(it)) {
+      it.n = Math.round(num(o.n, 1, 60, it.n)); it.secW = num(o.secW, 20, 610, it.secW);
+      it.shelves = Math.round(num(o.shelves, 1, 12, it.shelves)); it.shelfH = num(o.shelfH, 8, 250, it.shelfH);
+      const from = seen[it.kind] + 1;
+      if (from <= have[it.kind]) { it.from = from; if (it.kind !== 'aisle') it.had = Math.min(it.n, have[it.kind] - from + 1); }
+      seen[it.kind] += it.kind === 'aisle' ? 1 : it.n;
+      if (it.kind === 'aisle') { it.sides = o.sides === 1 ? 1 : 2; it.capA = !!o.capA; it.capB = !!o.capB; }
+    } else it.len = num(o.len, 30, 9000, it.len);
+    plan.items.push(it);
+  });
+  (Array.isArray(src.notes) ? src.notes : []).slice(0, 200).forEach((n, i) => {
+    if (n && str(n.text, 1000).trim()) plan.notes.push({ id: 'n' + (i + 1), x: num(n.x, 0, plan.w, 0), y: num(n.y, 0, plan.d, 0), text: str(n.text, 1000).trim() });
+  });
+  return plan;
+}
+
 // The fixture a note is on or closest to, to say where it is.
 export function nearest(plan, n) {
   let best = null;
@@ -231,10 +261,10 @@ export function planText(name, plan, unit) {
   const L = (v, s) => fmtLen(v, unit, s);
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep`, ...plan.items.map(it => {
     const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}`;
-    const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it.capA && (it.v ? 'back' : 'left'), it.capB && (it.v ? 'front' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
-    return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'front to back' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from back wall`;
+    const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it.capA && (it.v ? 'top' : 'left'), it.capB && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
+    return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall`;
   }), ...(plan.notes || []).map((n, i) => {
     const c = nearest(plan, n);
-    return `Note ${i + 1}${c ? ` (${c.d < 1 ? 'on' : 'near'} ${titleOf(plan, c.it)})` : ''}, ${L(n.x)} from left wall, ${L(n.y)} from back wall: ${n.text.replace(/\s*\n\s*/g, ' / ')}`;
+    return `Note ${i + 1}${c ? ` (${c.d < 1 ? 'on' : 'near'} ${titleOf(plan, c.it)})` : ''}, ${L(n.x)} from left wall, ${L(n.y)} from top wall: ${n.text.replace(/\s*\n\s*/g, ' / ')}`;
   })].join('\n');
 }

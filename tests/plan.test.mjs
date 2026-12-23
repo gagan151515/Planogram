@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan } from '../js/plan.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
 const store = () => ({
@@ -100,5 +100,16 @@ test('notes are kept when final and are in the copied text with where they are',
   p.notes = [{ id: 'n1', x: b.x + 10, y: b.y + 10, text: 'Aisle is 23 ft\nnot 30' }];
   applyPlan(st, p);
   assert.equal(st.plan.notes.length, 1);
-  assert.match(planText('X', st.plan, 'ft'), /Note 1 \(on Aisle 2\), .* from back wall: Aisle is 23 ft \/ not 30$/);
+  assert.match(planText('X', st.plan, 'ft'), /Note 1 \(on Aisle 2\), .* from top wall: Aisle is 23 ft \/ not 30$/);
+});
+
+test('a layout file is cleaned, linked by number, and junk is refused', () => {
+  const st = store(), p = defaultPlan(st); p.notes = [{ id: 'zz', x: 5, y: 5, text: 'hi' }];
+  const back = readPlan(JSON.stringify(p), st);
+  assert.deepEqual(buildStore(st, back).aisles, st.aisles);
+  assert.deepEqual(buildStore(st, back).doors, st.cooler.doors);
+  assert.equal(back.notes[0].text, 'hi');
+  const odd = readPlan(JSON.stringify({ w: 1000, d: 1000, items: [{ kind: 'constructor' }, null, { kind: 'aisle', n: 1e9, x: 'a', evil: 1 }] }), st);
+  assert.deepEqual([odd.items.length, odd.items[0].n, odd.items[0].x, 'evil' in odd.items[0]], [1, 60, 0, false]);
+  for (const bad of ['[]', 'null', '{}', 'nope']) assert.throws(() => readPlan(bad, st));
 });
