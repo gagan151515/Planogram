@@ -20,7 +20,7 @@ export function endSvg(r, e) {
   return s;
 }
 
-// o: { sm, fills, sideFills, ends, edit, pad }. ends = { key: { key, promo, fill } }, see js/ends.js
+// o: { sm, fills, sideFills, ends, edit, pad, real }. real = this store's fixtures have their own look. ends = { key: { key, promo, fill } }, see js/ends.js
 export function planSvg(plan, W, H, name, o = {}) {
   const f = fitPlan(plan, W, H, o.pad ?? (o.sm ? 5 : 26)), { k, ox, oy } = f;
   const R = (r, attr) => `<rect x="${ox + r.x * k}" y="${oy + r.y * k}" width="${r.w * k}" height="${r.h * k}" ${attr}/>`;
@@ -28,7 +28,7 @@ export function planSvg(plan, W, H, name, o = {}) {
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan of ${esc(name)}">`;
   s += R({ x: 0, y: 0, w: plan.w, h: plan.d }, `rx="${o.sm ? 3 : 6}" fill="#faf8f3" stroke="#bfb5a5" stroke-width="${o.sm ? 1 : 3}" data-floor`);
   plan.items.forEach(it => {
-    const b = body(it), x = ox + b.x * k, y = oy + b.y * k, w = b.w * k, h = b.h * k, [fill, line] = LOOK[it.kind === 'aisle' && lookOf(it) === 'freezer' ? 'cooler' : it.kind] || ['#efebe3', '#c4b9a9'];
+    const b = body(it), x = ox + b.x * k, y = oy + b.y * k, w = b.w * k, h = b.h * k, [fill, line] = LOOK[o.real && it.kind === 'aisle' && lookOf(it) === 'freezer' ? 'cooler' : it.kind] || ['#efebe3', '#c4b9a9'];
     const no = it.kind === 'aisle' ? aisleNo(plan, it) : 0;
     const goes = it.kind === 'cooler' || it.kind === 'multideck' ? it.kind : '';
     s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(o => o.kind === goes).indexOf(it) + 1}"` : ''}>`;

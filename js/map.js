@@ -3,6 +3,7 @@ import { findStore, aisleFill, secsFill, fillColor, persist } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
 import { fixturesOf } from './fixtures.js';
+import { realFixtures } from './plan.js';
 import { esc, $, $$, toast } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
@@ -13,19 +14,19 @@ export function mapScreen(node, route, ctx = {}) {
   const fills = st.aisles.map(aisleFill);
   const sideFills = st.aisles.map(a => [secsFill(a.sides.A), secsFill(a.sides.B)]);
   const sideFill = (a, s) => secsFill(a.sides[s]);
-  const fixtures = fixturesOf(st);
+  const fixtures = fixturesOf(st), real = realFixtures(st);
   const ends = endsOf(st), endInfo = Object.fromEntries(ends.map(e => [e.key, { key: e.key, title: e.title, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
-  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
+  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${st.cooler.doors.length ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
   <div class="card map-card">${floorMap(1000, 760, st, { fills, sideFills, ends: endInfo })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
     <div class="mut" style="margin:20px 0 4px;font-size:13px">Aisles</div>
     <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
-      ${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : 'section'; return `<button class="arow" data-go="${f.kind}" data-no="${f.no}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(f.title)}</span><span class="mut" style="font-size:13px">${n} ${u}${n > 1 ? 's' : ''} · ${secsFill(f.secs())}%</span></button>`; }).join('')}
+      ${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : real ? 'section' : 'bay'; return `<button class="arow" data-go="${f.kind}" data-no="${f.no}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(f.title)}</span><span class="mut" style="font-size:13px">${n} ${u}${n > 1 ? 's' : ''} · ${secsFill(f.secs())}%</span></button>`; }).join('')}
     </div>
     ${ends.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Endcaps</div>
-    <div class="mut" style="font-size:12px;margin-bottom:6px">Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.</div>
+    <div class="mut" style="font-size:12px;margin-bottom:6px">${real ? 'Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.' : 'Press <b>Promo</b> on the ones that hold the promo endcap. Click any other to plan it.'}</div>
     <div class="alist">${ends.map(e => { const i = endInfo[e.key]; return `<div class="erow"><button class="arow" data-end="${e.key}"><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${i.promo ? '' : i.fill + '%'}</span></button><button class="promo-tg${i.promo ? ' on' : ''}" data-promo="${e.key}" aria-pressed="${i.promo}" title="${i.promo ? 'Promo endcap. Press to plan it yourself' : 'Make this a promo endcap'}">${icon('tag')} Promo</button></div>`; }).join('')}</div>` : ''}
     <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or top side, B the right or bottom side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
   </div>
@@ -40,7 +41,7 @@ export function mapScreen(node, route, ctx = {}) {
   };
   const wide = n => { const b = $(`[data-aisle="${n}"] .aisle-body`, card).getBoundingClientRect(); return b.width > b.height; }; // runs side to side
   const go = (kind, no) => {
-    const f = fixtures.find(x => x.kind === kind && x.no === no), spot = $(`[data-go="${kind}"]${no ? `[data-no="${no}"]` : ''} rect`, card);
+    const f = fixtures.find(x => x.kind === kind && (!x.no || x.no === no)), spot = $(`[data-go="${kind}"]${no ? `[data-no="${no}"]` : ''} rect`, card);
     if (f) nav(`#/store/${st.id}/${f.path}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {});
   };
 

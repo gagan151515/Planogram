@@ -27,6 +27,10 @@ export const LOOKS = {
   multideck: { fridge: 'Open fridge', counter: 'Service counter' },
   cooler: { glass: 'Glass doors' },
 };
+// Stores whose coolers, fridges and freezers open one by one and look like the real ones. The other stores keep one
+// cooler wall and one multideck until they are visited and measured: add their id here then.
+const REAL = ['s3']; // LFM Pitt Meadows
+export const realFixtures = st => REAL.includes(st.id);
 export function lookOf(it) {
   if (it.look && Object.hasOwn(LOOKS[it.kind] || {}, it.look)) return it.look;
   if (it.kind === 'aisle') return /freezer|frozen/i.test(it.name || '') ? 'freezer' : 'shelves';
@@ -181,8 +185,8 @@ export function defaultPlan(st) {
 
 // Resize a list of sections to what the plan says. Only what changed is touched, so products stay put.
 // Shelves are added and taken off at the bottom, but on a glass-top freezer at the top: its lowest shelf is the freezer.
-function fit(list, it, extra = {}) {
-  const sp = specOf(list), up = lookOf(it) === 'freezer';
+function fit(list, it, extra = {}, up = false) {
+  const sp = specOf(list);
   const out = list.slice(0, it.n).map(s => {
     s = JSON.parse(JSON.stringify(s));
     if (!near(it.secW, sp.secW)) s.w = it.secW;
@@ -200,7 +204,8 @@ export function buildStore(st, src) {
   const aisles = aislesOf(plan).map((it, i) => {
     const old = it.from ? st.aisles[it.from - 1] : null, sides = old ? old.sides : { A: [], B: [] };
     it.from = i + 1;
-    return { ...(old || {}), num: i + 1, name: it.name || '', sides: { ...sides, A: fit(sides.A, it), B: it.sides === 1 ? [] : fit(sides.B, it) } };
+    const ice = realFixtures(st) && lookOf(it) === 'freezer';
+    return { ...(old || {}), num: i + 1, name: it.name || '', sides: { ...sides, A: fit(sides.A, it, {}, ice), B: it.sides === 1 ? [] : fit(sides.B, it, {}, ice) } };
   });
   const run = (kind, list, out, extra) => plan.items.filter(it => it.kind === kind).forEach(it => {
     const old = it.from ? list.slice(it.from - 1, it.from - 1 + it.had) : [];

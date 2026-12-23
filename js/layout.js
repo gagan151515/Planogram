@@ -8,7 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
-import { KINDS, LOOKS, lookOf, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -44,7 +44,7 @@ export function layoutScreen(node, route) {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
     fitNow = fitPlan(plan, W, H, PAD);
-    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, pad: PAD });
+    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, real: realFixtures(st), pad: PAD });
     placeNotes();
     const svg = $('svg', art), { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
     const pr = problems(plan);
@@ -207,7 +207,7 @@ export function layoutScreen(node, route) {
         ${field('len', 'Length')}${field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
         ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}</div>
         ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('capA', it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('capB', it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
-        ${Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        ${realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
         <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>
         <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. The red labels show the clear floor around it.</div>`;

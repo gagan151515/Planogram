@@ -4,10 +4,11 @@
 // checkouts and entrance at the front) is the mockup's until real store layouts arrive.
 import { fillHex } from './data.js';
 import { planSvg, endSvg } from './planmap.js';
+import { realFixtures } from './plan.js';
 const ACC = '#8a2a2a';
 
 export function floorMap(W, H, store, o = {}) {
-  if (store.plan) return planSvg(store.plan, W, H, store.name, o);
+  if (store.plan) return planSvg(store.plan, W, H, store.name, { ...o, real: realFixtures(store) });
   const n = store.aisles.length;
   const fills = o.fills || [];
   const p = W * .06;
