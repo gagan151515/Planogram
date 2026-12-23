@@ -30,8 +30,8 @@ function parse() {
   if (parts[0] === 'store' && parts[1]) {
     if (parts[2] === 'aisle') return { name: 'aisle', store: parts[1], aisle: +parts[3] || 1, side: parts[4] === 'B' ? 'B' : 'A' };
     if (parts[2] === 'end') return { name: 'end', store: parts[1], end: parts[3] || '' };
-    if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1] };
-    if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1] };
+    if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1], no: +parts[3] || 0 };
+    if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1], no: +parts[3] || 0 };
     if (parts[2] === 'layout') {
       // #/store/s3/layout/open/<layout>: a layout sent as a link. Shorten the address, so a reload does not open it again.
       const open = parts[3] === 'open' ? parts[4] : null;
