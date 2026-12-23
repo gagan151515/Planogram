@@ -8,7 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
-import { KINDS, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan } from './plan.js';
+import { KINDS, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -315,9 +315,17 @@ export function layoutScreen(node, route) {
     catch (e) { toast('That file is not a store layout', 'ac'); }
     file.value = '';
   });
+  // The link holds the whole layout, or the name of a locked one on this site and its key: name.key
+  async function linkText(code) {
+    const [name, key] = code.split('.');
+    if (!key) return unpackPlan(code);
+    const r = await fetch(`layouts/${encodeURIComponent(name)}.txt`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('no such layout');
+    return unlockPlan(await r.text(), key);
+  }
   async function openLink(code) {
     let next;
-    try { next = readPlan(await unpackPlan(code), st); }
+    try { next = readPlan(await linkText(code), st); }
     catch (e) { toast('That link does not hold a store layout', 'ac'); return; }
     if (!node.isConnected) return;
     const use = () => { open(next); base.save(true); toast('The new draft is in. Move things around, then press Save draft.'); };
