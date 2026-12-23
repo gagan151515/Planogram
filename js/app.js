@@ -31,7 +31,12 @@ function parse() {
     if (parts[2] === 'aisle') return { name: 'aisle', store: parts[1], aisle: +parts[3] || 1, side: parts[4] === 'B' ? 'B' : 'A' };
     if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1] };
     if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1] };
-    if (parts[2] === 'layout') return { name: 'layout', store: parts[1] };
+    if (parts[2] === 'layout') {
+      // #/store/s3/layout/open/<layout>: a layout sent as a link. Shorten the address, so a reload does not open it again.
+      const open = parts[3] === 'open' ? parts[4] : null;
+      if (parts[3]) history.replaceState(null, '', `#/store/${encodeURIComponent(parts[1])}/layout`);
+      return { name: 'layout', store: parts[1], open };
+    }
     return { name: 'map', store: parts[1] };
   }
   if (parts[0] === 'endcap') return { name: 'endcap' };
@@ -57,10 +62,10 @@ addEventListener('app-back', e => {
 });
 
 function render() {
+  const route = parse();
   track();
   const ctx = pendingCtx || {};
   pendingCtx = null;
-  const route = parse();
   // leaving without the guard (browser back): let the screen auto-save
   if (current && current.api.leave) current.api.leave();
   const prev = current;

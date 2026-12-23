@@ -8,7 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
-import { KINDS, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan } from './plan.js';
+import { KINDS, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -29,7 +29,7 @@ export function layoutScreen(node, route) {
   base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; drawNotes(); draw(); panel(); }, () => base.markDirty());
 
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
-    `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
+    `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
     <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button></div>
     <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div></div>
@@ -195,7 +195,7 @@ export function layoutScreen(node, route) {
         <div class="lay-warn"></div>
         <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change it, drag it to move it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${L(runLen(i))}</span></button>`).join('')}</div>
-        <label class="pill flat lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><div class="mut lay-state"></div>`;
+        <div class="mut lay-state"></div>`;
     } else {
       const S = isShelving(it), k = KINDS[it.kind], aisle = it.kind === 'aisle';
       side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
@@ -216,14 +216,6 @@ export function layoutScreen(node, route) {
     $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
     on('[data-turn]', turn); on('[data-dup]', duplicate); on('[data-del]', remove);
-    const file = $('[data-open]', side);
-    if (file) file.addEventListener('change', async () => {
-      let next;
-      try { next = readPlan(await file.files[0].text(), st); }
-      catch (e) { toast('That file is not a store layout', 'ac'); file.value = ''; return; }
-      base.hist.push(); plan = next; sel = null; drawNotes(); draw(); panel();
-      toast('Layout opened. Undo brings the old one back.');
-    });
     $$('[data-f]', side).forEach(i => {
       i.addEventListener('focus', () => i.select());
       i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { values(); i.blur(); } });
@@ -315,6 +307,28 @@ export function layoutScreen(node, route) {
   });
   $('[data-save]', node).addEventListener('click', () => base.save());
 
+  // ---------- open a layout: from a file, or from a link ----------
+  function open(next) { base.hist.push(); plan = next; sel = null; drawNotes(); draw(); panel(); }
+  const file = $('[data-open]', node);
+  file.addEventListener('change', async () => {
+    try { open(readPlan(await file.files[0].text(), st)); toast('Layout opened. Undo brings the old one back.'); }
+    catch (e) { toast('That file is not a store layout', 'ac'); }
+    file.value = '';
+  });
+  async function openLink(code) {
+    let next;
+    try { next = readPlan(await unpackPlan(code), st); }
+    catch (e) { toast('That link does not hold a store layout', 'ac'); return; }
+    if (!node.isConnected) return;
+    const use = () => { open(next); base.save(true); toast('The new draft is in. Move things around, then press Save draft.'); };
+    if (!st.planDraft && !st.plan) { use(); return; }
+    dialog(`<h2>Replace the layout you have now?</h2><div class="mut" style="margin:6px 0 10px">${esc(st.name)} already has ${st.planDraft ? 'a saved draft' : 'a final layout'}. ${st.planDraft ? 'The layout from the link would take its place.' : 'The layout from the link would open as a new draft. The store map stays as it is.'}</div>
+      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Keep mine</button><button class="pill ac" data-ok>${icon('check')} Use the new one</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-ok]', d).addEventListener('click', () => { close(); use(); });
+    });
+  }
+
   $('[data-final]', node).addEventListener('click', () => {
     const c = changes(st, plan, id => (P[id] ? P[id].w : 10)), pr = problems(plan), bad = new Set([...pr.overlap, ...pr.outside]).size;
     const row = (l, [a, b]) => `<div class="kv"><span class="mut">${l}</span><b>${a === b ? b : `${a} → ${b}`}</b></div>`;
@@ -362,5 +376,6 @@ export function layoutScreen(node, route) {
   const leave0 = base.leave;
   base.leave = () => { if (writing) writing.finish(); ro.disconnect(); leave0(); };
   drawNotes(); panel();
+  if (route.open) setTimeout(() => openLink(route.open));
   return base;
 }

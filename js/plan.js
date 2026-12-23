@@ -217,6 +217,16 @@ export function applyPlan(st, plan) {
   delete st.planDraft;
 }
 
+// A layout as text for a link: JSON, deflated, base64 with - and _ (no slash, so it fits in the address).
+export async function packPlan(plan) {
+  const buf = await new Response(new Blob([JSON.stringify(plan)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+  return btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+export async function unpackPlan(code) {
+  const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+
 // Read a layout file. Keeps only known fields with sensible values, and links aisles, doors and bays
 // to this store's planograms by number. Throws if it is not a layout.
 export function readPlan(text, st) {
