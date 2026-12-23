@@ -3,7 +3,7 @@
 import { findStore, P } from './data.js';
 import { saveArchive } from './storage.js';
 import { icon } from './icons.js';
-import { esc, $, $$, toast, history, clone, dialog, drag } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, el } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
@@ -26,17 +26,17 @@ export function layoutScreen(node, route) {
   const base = editorBase(node, null, `${st.name} layout`, () => plan, v => { plan = v; });
   const saveBase = base.save;
   base.save = quiet => { st.planDraft = clone(plan); saveBase(true); if (!quiet) toast('Draft saved ✓'); status(); };
-  base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; draw(); panel(); }, () => base.markDirty());
+  base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; drawNotes(); draw(); panel(); }, () => base.markDirty());
 
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
-    `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
+    `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
-    <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}</div>
-    <div class="lay-map"></div>
+    <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button></div>
+    <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div></div>
   </div>
   <div class="card side-panel lay-panel"></div>`;
   bindNav(node, nav);
-  const box = $('.lay-map', node), side = $('.lay-panel', node);
+  const box = $('.lay-map', node), art = $('.lay-draw', node), side = $('.lay-panel', node);
   let fitNow = null;
 
   // ---------- drawing ----------
@@ -44,8 +44,9 @@ export function layoutScreen(node, route) {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
     fitNow = fitPlan(plan, W, H, PAD);
-    box.innerHTML = planSvg(plan, W, H, st.name, { edit: true, pad: PAD });
-    const svg = $('svg', box), { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
+    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, pad: PAD });
+    placeNotes();
+    const svg = $('svg', art), { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
     const pr = problems(plan);
     const mark = (r, cls) => `<rect class="${cls}" x="${X(r.x) - 3}" y="${Y(r.y) - 3}" width="${r.w * k + 6}" height="${r.h * k + 6}" rx="5"/>`;
     let s = `<text x="${X(plan.w / 2)}" y="${Y(0) - 9}" text-anchor="middle" class="lay-wall">Back wall · ${L(plan.w)}</text><text transform="translate(${X(0) - 10},${Y(plan.d / 2)}) rotate(-90)" text-anchor="middle" class="lay-wall">${L(plan.d)}</text>`;
@@ -69,6 +70,77 @@ export function layoutScreen(node, route) {
       warn.textContent = out.length ? out.join(' · ') + ' (dashed in red)' : '';
     }
   }
+
+  // ---------- notes: click anywhere, type anything ----------
+  const layer = $('.lay-notes', node);
+  let placing = false, writing = null; // writing = { finish } while a note is being typed
+  const setPlacing = on => { placing = on; box.classList.toggle('placing', on); $('[data-note]', node).classList.toggle('on', on); };
+  function placeNotes() {
+    $$('.lay-n', layer).forEach(n => {
+      const x = fitNow.ox + n.pos.x * fitNow.k, y = fitNow.oy + n.pos.y * fitNow.k;
+      n.style.left = Math.max(0, Math.min(box.clientWidth - n.offsetWidth, x)) + 'px';
+      n.style.top = Math.max(0, Math.min(box.clientHeight - n.offsetHeight, y)) + 'px';
+    });
+  }
+  function drawNotes() {
+    layer.innerHTML = '';
+    (plan.notes || []).forEach(n => layer.append(noteNode(n)));
+    if (fitNow) placeNotes();
+  }
+  function noteNode(n) {
+    const d = el(`<div class="lay-n" title="Drag to move, click to edit"><div class="t">${esc(n.text)}</div><button data-nx title="Remove note" aria-label="Remove note">${icon('x')}</button></div>`);
+    d.pos = n;
+    $('[data-nx]', d).addEventListener('click', () => { base.hist.push(); plan.notes = plan.notes.filter(o => o.id !== n.id); drawNotes(); toast('Note removed. Undo brings it back.'); });
+    let p0;
+    drag(d, {
+      filter: e => !e.target.closest('[data-nx],textarea'),
+      onStart() { if (writing) writing.finish(); base.hist.push(); p0 = { x: n.x, y: n.y }; },
+      onMove(e, dx, dy) { n.x = Math.max(0, Math.min(plan.w, p0.x + dx / fitNow.k)); n.y = Math.max(0, Math.min(plan.d, p0.y + dy / fitNow.k)); placeNotes(); },
+      onClick() { write(n, d); },
+    });
+    return d;
+  }
+  function write(n, d, fresh) {
+    if (writing) writing.finish();
+    d.classList.add('edit');
+    $('.t', d).replaceWith(el('<textarea rows="1" maxlength="1000" placeholder="Type a measurement or comment"></textarea>'));
+    const ta = $('textarea', d);
+    ta.value = n.text;
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; placeNotes(); };
+    const finish = keep => {
+      if (!writing) return;
+      writing = null;
+      const text = keep === false ? n.text : ta.value.trim();
+      if (text !== n.text) {
+        base.hist.push();
+        if (!text) plan.notes = plan.notes.filter(o => o.id !== n.id);
+        else { n.text = text; if (fresh) plan.notes = [...(plan.notes || []), n]; }
+      }
+      drawNotes();
+    };
+    writing = { finish };
+    ta.addEventListener('input', grow);
+    ta.addEventListener('blur', () => finish());
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.stopPropagation(); finish(false); }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') finish();
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); finish(); base.save(); }
+    });
+    grow(); ta.focus();
+  }
+  function noteAt(e) {
+    const r = box.getBoundingClientRect(), clampTo = (v, m) => Math.max(0, Math.min(m, v));
+    const n = { id: 'n' + (Math.max(0, ...(plan.notes || []).map(o => +o.id.slice(1) || 0)) + 1), x: clampTo((e.clientX - r.left - fitNow.ox) / fitNow.k, plan.w), y: clampTo((e.clientY - r.top - fitNow.oy) / fitNow.k, plan.d), text: '' };
+    const d = noteNode(n);
+    layer.append(d); placeNotes(); write(n, d, true);
+  }
+  $('[data-note]', node).addEventListener('click', () => { setPlacing(!placing); if (placing) toast('Click anywhere on the layout to write there'); });
+  box.addEventListener('pointerdown', e => {
+    if (!placing || e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    setPlacing(false); noteAt(e);
+  }, true);
+  box.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],[data-grip],.lay-n')) noteAt(e); });
 
   // Pull an edge onto a nearby wall or fixture edge, else to whole inches (or cm).
   function snap(it) {
@@ -121,9 +193,9 @@ export function layoutScreen(node, route) {
       side.innerHTML = `<div class="lay-h"><div class="ttl">Store size</div>${units}</div>
         <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'front to back')}</div>
         <div class="lay-warn"></div>
-        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change it, drag it to move it.</div>
+        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change it, drag it to move it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${L(runLen(i))}</span></button>`).join('')}</div>
-        <button class="pill flat" data-copy style="margin-top:16px">${icon('copy')} Copy all measurements</button><div class="mut lay-state"></div>`;
+        <div class="mut lay-state"></div>`;
     } else {
       const S = isShelving(it), k = KINDS[it.kind], aisle = it.kind === 'aisle';
       side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
@@ -144,11 +216,6 @@ export function layoutScreen(node, route) {
     $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
     on('[data-turn]', turn); on('[data-dup]', duplicate); on('[data-del]', remove);
-    on('[data-copy]', async () => {
-      const t = planText(st.name, plan, unit);
-      try { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); }
-      catch (e) { dialog(`<h2>All measurements</h2><textarea class="field" readonly style="margin-top:12px;min-height:300px">${esc(t)}</textarea>`, d => $('textarea', d).select()); }
-    });
     $$('[data-f]', side).forEach(i => {
       i.addEventListener('focus', () => i.select());
       i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { values(); i.blur(); } });
@@ -233,6 +300,11 @@ export function layoutScreen(node, route) {
     placeFree(plan, it); put(it);
   }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
+  $('[data-copy]', node).addEventListener('click', async () => {
+    const t = planText(st.name, plan, unit);
+    try { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); }
+    catch (e) { dialog(`<h2>All measurements and notes</h2><textarea class="field" readonly style="margin-top:12px;min-height:300px">${esc(t)}</textarea>`, d => $('textarea', d).select()); }
+  });
   $('[data-save]', node).addEventListener('click', () => base.save());
 
   $('[data-final]', node).addEventListener('click', () => {
@@ -267,6 +339,7 @@ export function layoutScreen(node, route) {
     if (ctrl && key.toLowerCase() === 'z') { e.preventDefault(); base.hist.undo(); }
     else if (ctrl && key.toLowerCase() === 's') { e.preventDefault(); base.save(); }
     else if (it && (key === 'Delete' || key === 'Backspace')) { e.preventDefault(); remove(); }
+    else if (placing && key === 'Escape') setPlacing(false);
     else if (it && key === 'Escape') { sel = null; draw(); panel(); }
     else if (it && /^Arrow/.test(key)) {
       e.preventDefault();
@@ -279,7 +352,7 @@ export function layoutScreen(node, route) {
   addEventListener('keydown', base.key);
   const ro = new ResizeObserver(draw); ro.observe(box);
   const leave0 = base.leave;
-  base.leave = () => { ro.disconnect(); leave0(); };
-  panel();
+  base.leave = () => { if (writing) writing.finish(); ro.disconnect(); leave0(); };
+  drawNotes(); panel();
   return base;
 }

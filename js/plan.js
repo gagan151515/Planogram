@@ -1,5 +1,6 @@
 // Store layout ("plan"): the real floor plan of one store, in cm. No DOM here, so it can be tested.
 // st.planDraft = the layout being worked on. st.plan = the final one, shown on the store map.
+// plan.notes = text typed on the layout, [{ id, x, y, text }]. Only the editor shows them.
 // A plan is { w, d, items }. Each item has its top-left corner (x, y), measured from the left and back walls.
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
 //   Everything else: `len` × `dep`. v = it runs front to back on the plan (vertical).
@@ -215,12 +216,25 @@ export function applyPlan(st, plan) {
   delete st.planDraft;
 }
 
-// Every measurement as plain text, to paste in a message.
+// The fixture a note is on or closest to, to say where it is.
+export function nearest(plan, n) {
+  let best = null;
+  plan.items.forEach(it => {
+    const b = bounds(it), d = Math.hypot(Math.max(b.x - n.x, 0, n.x - b.x - b.w), Math.max(b.y - n.y, 0, n.y - b.y - b.h));
+    if (!best || d < best.d) best = { it, d };
+  });
+  return best;
+}
+
+// Every measurement and note as plain text, to paste in a message.
 export function planText(name, plan, unit) {
   const L = (v, s) => fmtLen(v, unit, s);
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep`, ...plan.items.map(it => {
     const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}`;
     const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it.capA && (it.v ? 'back' : 'left'), it.capB && (it.v ? 'front' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
     return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'front to back' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from back wall`;
+  }), ...(plan.notes || []).map((n, i) => {
+    const c = nearest(plan, n);
+    return `Note ${i + 1}${c ? ` (${c.d < 1 ? 'on' : 'near'} ${titleOf(plan, c.it)})` : ''}, ${L(n.x)} from left wall, ${L(n.y)} from back wall: ${n.text.replace(/\s*\n\s*/g, ' / ')}`;
   })].join('\n');
 }
