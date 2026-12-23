@@ -8,7 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
-import { KINDS, LOOKS, lookOf, realFixtures, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -31,7 +31,7 @@ export function layoutScreen(node, route) {
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
     `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
-    <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button></div>
+    <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button></div>
     <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div></div>
   </div>
   <div class="card side-panel lay-panel"></div>`;
@@ -184,6 +184,7 @@ export function layoutScreen(node, route) {
 
   // ---------- side panel ----------
   const field = (f, label, hint = '') => `<label class="lay-f"><span>${label}${hint ? `<small class="mut">${hint}</small>` : ''}</span><input class="field" data-f="${f}" autocomplete="off"></label>`;
+  const pick = (f, label, list, on) => `<label class="lay-f"><span>${label}</span><select class="field" data-pick="${f}">${Object.entries(list).map(([v, l]) => `<option value="${v}"${v === on ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const check = (f, label) => `<label class="lay-c"><input type="checkbox" data-c="${f}"> ${label}</label>`;
 
   function panel() {
@@ -205,7 +206,8 @@ export function layoutScreen(node, route) {
         ${it.kind === 'entrance' || it.kind === 'checkout' ? '' : field('name', 'Name', S ? 'optional' : '')}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
         ${field('len', 'Length')}${field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
-        ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}</div>
+        ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
+        ${it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
         ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('capA', it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('capB', it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
         ${realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
@@ -228,6 +230,7 @@ export function layoutScreen(node, route) {
       if (c.dataset.c === 'two') { x.sides = c.checked ? 2 : 1; } else x[c.dataset.c] = c.checked;
       clampItem(plan, x); draw(); panel();
     }));
+    $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { base.hist.push(); item()[s.dataset.pick] = s.value; draw(); }));
     const lk = $('[data-look]', side);
     if (lk) lk.addEventListener('change', () => { base.hist.push(); item().look = lk.value; draw(); });
     values(); status(); draw();
@@ -284,6 +287,7 @@ export function layoutScreen(node, route) {
   function turn() {
     const it = item(), b = body(it);
     base.hist.push(); it.v = !it.v;
+    if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
     const c = body(it); it.x = b.x + b.w / 2 - c.w / 2; it.y = b.y + b.h / 2 - c.h / 2;
     clampItem(plan, it); draw(); panel();
   }
