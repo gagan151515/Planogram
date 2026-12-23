@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan } from '../js/plan.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
 const store = () => ({
@@ -120,4 +120,11 @@ test('a layout survives the trip through a link', async () => {
   assert.match(code, /^[\w-]+$/);
   assert.deepEqual(JSON.parse(await unpackPlan(code)), p);
   await assert.rejects(unpackPlan('nonsense!'));
+});
+
+test('a locked layout opens only with its key', async () => {
+  const p = defaultPlan(store()), key = 'AAAAAAAAAAAAAAAAAAAAAA';
+  const text = await lockPlan(p, key);
+  assert.deepEqual(JSON.parse(await unlockPlan(text, key)), p);
+  await assert.rejects(unlockPlan(text, 'BAAAAAAAAAAAAAAAAAAAAA'));
 });
