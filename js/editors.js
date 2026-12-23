@@ -10,7 +10,7 @@ import { nav } from './app.js';
 const EYE = [1, 2]; // 2nd and 3rd shelf from the top. GUESS until real shelf heights arrive.
 
 // Shared: dirty tracking, save, undo, keyboard and the guard used when leaving.
-function editorBase(node, target, label, getObj, setObj) {
+export function editorBase(node, target, label, getObj, setObj) {
   const snapshot = clone(getObj());
   let dirty = false;
   const base = {
@@ -66,10 +66,11 @@ export function aisleScreen(node, route) {
   const whatAll = isCool ? 'the cooler wall' : isMd ? 'the multideck' : `Side ${side}`;
   const VKEY = isCool ? 'planogram.coolerView' : 'planogram.aisleView';
   const secs = isCool ? () => st.cooler.doors : () => holder.sides[side];
+  if (!secs().length) return { redirect: true }; // this layout has no such shelves (a one-sided aisle, or no cooler)
   const getAll = isCool ? () => st.cooler.doors : () => holder.sides;
   const setAll = isCool ? v => { st.cooler.doors = v; } : v => { holder.sides = v; };
   const base = editorBase(node, holder, label, getAll, setAll);
-  const sideTabs = isMd || isCool ? '' : ['A', 'B'].map(s => `<button class="pill${s === side ? ' ac' : ' dim'}" data-side="${s}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('');
+  const sideTabs = isMd || isCool || !a.sides.B.length ? '' : ['A', 'B'].map(s => `<button class="pill${s === side ? ' ac' : ' dim'}" data-side="${s}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('');
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], [title]],
     `${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">

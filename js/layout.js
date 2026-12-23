@@ -1,0 +1,285 @@
+// Layout editor: set up a store's real floor plan by dragging fixtures or typing measurements.
+// Works on a draft (st.planDraft). "Make final" puts it on the store map and resizes the planograms to match.
+import { findStore, P } from './data.js';
+import { saveArchive } from './storage.js';
+import { icon } from './icons.js';
+import { esc, $, $$, toast, history, clone, dialog, drag } from './util.js';
+import { topbar, bindNav } from './ui.js';
+import { editorBase } from './editors.js';
+import { nav } from './app.js';
+import { planSvg, fitPlan } from './planmap.js';
+import { KINDS, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText } from './plan.js';
+
+const UKEY = 'planogram.unit';
+const PAD = 26;
+const ADD = [['aisle', 'Aisle'], ['wall', 'Wall shelf'], ['cooler', 'Cooler'], ['multideck', 'Multideck'], ['endcap', 'Endcap'], ['checkout', 'Checkout'], ['entrance', 'Entrance'], ['box', 'Other']];
+
+export function layoutScreen(node, route) {
+  const st = findStore(route.store);
+  if (!st) return { redirect: true };
+  let plan = clone(st.planDraft || st.plan || defaultPlan(st));
+  let sel = null, unit = 'ft', recent = { id: null, f: [] }; // recent: the run sizes typed last for this fixture
+  try { unit = localStorage.getItem(UKEY) || 'ft'; } catch (e) { /* private mode */ }
+  const item = () => plan.items.find(i => i.id === sel);
+  const L = (cm, small) => fmtLen(cm, unit, small);
+
+  const base = editorBase(node, null, `${st.name} layout`, () => plan, v => { plan = v; });
+  const saveBase = base.save;
+  base.save = quiet => { st.planDraft = clone(plan); saveBase(true); if (!quiet) toast('Draft saved ✓'); status(); };
+  base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; draw(); panel(); }, () => base.markDirty());
+
+  node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
+    `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
+  <div class="card map-card lay-card">
+    <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}</div>
+    <div class="lay-map"></div>
+  </div>
+  <div class="card side-panel lay-panel"></div>`;
+  bindNav(node, nav);
+  const box = $('.lay-map', node), side = $('.lay-panel', node);
+  let fitNow = null;
+
+  // ---------- drawing ----------
+  function draw() {
+    const W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H) return;
+    fitNow = fitPlan(plan, W, H, PAD);
+    box.innerHTML = planSvg(plan, W, H, st.name, { edit: true, pad: PAD });
+    const svg = $('svg', box), { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
+    const pr = problems(plan);
+    const mark = (r, cls) => `<rect class="${cls}" x="${X(r.x) - 3}" y="${Y(r.y) - 3}" width="${r.w * k + 6}" height="${r.h * k + 6}" rx="5"/>`;
+    let s = `<text x="${X(plan.w / 2)}" y="${Y(0) - 9}" text-anchor="middle" class="lay-wall">Back wall · ${L(plan.w)}</text><text transform="translate(${X(0) - 10},${Y(plan.d / 2)}) rotate(-90)" text-anchor="middle" class="lay-wall">${L(plan.d)}</text>`;
+    plan.items.forEach(it => { if (it.id !== sel && (pr.overlap.has(it.id) || pr.outside.has(it.id))) s += mark(bounds(it), 'lay-bad'); });
+    const it = item();
+    if (it) {
+      const b = bounds(it), bad = pr.overlap.has(it.id) || pr.outside.has(it.id);
+      s += mark(b, 'lay-sel' + (bad ? ' bad' : ''));
+      gaps(plan, it).forEach(g => {
+        const t = L(unit === 'cm' ? Math.round(g.len) : Math.round(g.len / 2.54) * 2.54), w = t.length * 6.4 + 10, cx = (X(g.x1) + X(g.x2)) / 2, cy = (Y(g.y1) + Y(g.y2)) / 2;
+        s += `<line class="lay-gap" x1="${X(g.x1)}" x2="${X(g.x2)}" y1="${Y(g.y1)}" y2="${Y(g.y2)}"/><rect x="${cx - w / 2}" y="${cy - 9}" width="${w}" height="18" rx="9" fill="#8a2a2a" pointer-events="none"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" fill="#fff" pointer-events="none">${t}</text>`;
+      });
+      const hx = it.v ? X(b.x + b.w / 2) : X(b.x + b.w) + 3, hy = it.v ? Y(b.y + b.h) + 3 : Y(b.y + b.h / 2);
+      s += `<rect class="lay-grip" data-grip x="${hx - (it.v ? 14 : 6)}" y="${hy - (it.v ? 6 : 14)}" width="${it.v ? 28 : 12}" height="${it.v ? 12 : 28}" rx="6" style="cursor:${it.v ? 'ns' : 'ew'}-resize"><title>Drag to make it longer or shorter</title></rect>`;
+    }
+    svg.insertAdjacentHTML('beforeend', s);
+    $$('[data-hit]', side).forEach(r => r.classList.toggle('hl', r.dataset.hit === sel));
+    const warn = $('.lay-warn', side);
+    if (warn) {
+      const out = [pr.overlap.size && `${pr.overlap.size} fixtures overlap`, pr.outside.size && `${pr.outside.size} outside the walls`].filter(Boolean);
+      warn.textContent = out.length ? out.join(' · ') + ' (dashed in red)' : '';
+    }
+  }
+
+  // Pull an edge onto a nearby wall or fixture edge, else to whole inches (or cm).
+  function snap(it) {
+    const reach = 7 / fitNow.k, b = bounds(it), others = plan.items.filter(o => o !== it).map(bounds);
+    const one = (pos, len, edges, key) => {
+      let best = null;
+      edges.forEach(e => [pos, pos + len].forEach(p => { const d = e - p; if (Math.abs(d) < reach && (best == null || Math.abs(d) < Math.abs(best))) best = d; }));
+      const grid = unit === 'cm' ? 1 : 2.54;
+      it[key] += best == null ? Math.round(pos / grid) * grid - pos : best;
+    };
+    one(b.x, b.w, [0, plan.w, ...others.flatMap(o => [o.x, o.x + o.w])], 'x');
+    one(b.y, b.h, [0, plan.d, ...others.flatMap(o => [o.y, o.y + o.h])], 'y');
+  }
+
+  // Dragging: listeners sit on the box, because the drawing inside is replaced on every move.
+  let act = null;
+  drag(box, {
+    threshold: 3,
+    filter: e => {
+      const g = e.target.closest('[data-item]');
+      act = e.target.closest('[data-grip]') ? 'size' : g ? 'move' : null;
+      if (act === 'move' && sel !== g.dataset.item) { sel = g.dataset.item; draw(); panel(); }
+      if (!act && sel) { sel = null; draw(); panel(); }
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // commit a value being typed
+      return !!act;
+    },
+    onStart() { base.hist.push(); const it = item(); act = { how: act, x: it.x, y: it.y, len: runLen(it) }; },
+    onMove(e, dx, dy) {
+      const it = item(), k = fitNow.k;
+      if (!it) return;
+      if (act.how === 'move') { it.x = act.x + dx / k; it.y = act.y + dy / k; snap(it); clampItem(plan, it); }
+      else {
+        const cap = it.capB && it.kind === 'aisle' ? CAP : 0, room = (it.v ? plan.d - it.y : plan.w - it.x) - cap;
+        const want = Math.min(room, act.len + (it.v ? dy : dx) / k);
+        if (isShelving(it)) it.n = Math.max(1, Math.min(60, Math.floor(room / it.secW + .01) || 1, Math.round(want / it.secW)));
+        else { const grid = unit === 'cm' ? 5 : 7.62; it.len = Math.max(30, Math.min(room, Math.round(want / grid) * grid)); }
+      }
+      draw(); values();
+    },
+  });
+
+  // ---------- side panel ----------
+  const field = (f, label, hint = '') => `<label class="lay-f"><span>${label}${hint ? `<small class="mut">${hint}</small>` : ''}</span><input class="field" data-f="${f}" autocomplete="off"></label>`;
+  const check = (f, label) => `<label class="lay-c"><input type="checkbox" data-c="${f}"> ${label}</label>`;
+
+  function panel() {
+    const it = item();
+    const units = `<div class="seg-tg" role="group" aria-label="Units"><button data-unit="ft">ft / in</button><button data-unit="cm">cm</button></div>`;
+    if (!it) {
+      side.innerHTML = `<div class="lay-h"><div class="ttl">Store size</div>${units}</div>
+        <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'front to back')}</div>
+        <div class="lay-warn"></div>
+        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change it, drag it to move it.</div>
+        <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${L(runLen(i))}</span></button>`).join('')}</div>
+        <button class="pill flat" data-copy style="margin-top:16px">${icon('copy')} Copy all measurements</button><div class="mut lay-state"></div>`;
+    } else {
+      const S = isShelving(it), k = KINDS[it.kind], aisle = it.kind === 'aisle';
+      side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
+        <div class="ttl lay-ttl"></div>
+        <div class="row lay-acts"><button class="pill flat sm" data-turn>${icon('refresh-cw')} Turn</button><button class="pill flat sm" data-dup>${icon('copy')} Duplicate</button><button class="pill flat sm" data-del>${icon('trash-2')} Remove</button></div>
+        <div class="lay-warn"></div>
+        ${it.kind === 'entrance' || it.kind === 'checkout' ? '' : field('name', 'Name', S ? 'optional' : '')}
+        <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
+        ${field('len', 'Length')}${field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
+        ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}</div>
+        ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('capA', it.v ? 'Endcap at the back end' : 'Endcap at the left end')}${check('capB', it.v ? 'Endcap at the front end' : 'Endcap at the right end')}</div>` : ''}
+        <div class="lay-sub">Where it stands</div>
+        <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From back wall')}</div>
+        <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. The red labels show the clear floor around it.</div>`;
+    }
+    $$('[data-unit]', side).forEach(b => { b.classList.toggle('on', b.dataset.unit === unit); b.addEventListener('click', () => { unit = b.dataset.unit; try { localStorage.setItem(UKEY, unit); } catch (e) { /* private mode */ } draw(); panel(); }); });
+    const on = (q, fn) => { const b = $(q, side); if (b) b.addEventListener('click', fn); };
+    $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); }));
+    on('[data-back2]', () => { sel = null; draw(); panel(); });
+    on('[data-turn]', turn); on('[data-dup]', duplicate); on('[data-del]', remove);
+    on('[data-copy]', async () => {
+      const t = planText(st.name, plan, unit);
+      try { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); }
+      catch (e) { dialog(`<h2>All measurements</h2><textarea class="field" readonly style="margin-top:12px;min-height:300px">${esc(t)}</textarea>`, d => $('textarea', d).select()); }
+    });
+    $$('[data-f]', side).forEach(i => {
+      i.addEventListener('focus', () => i.select());
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { values(); i.blur(); } });
+      i.addEventListener('change', () => typed(i.dataset.f, i.value));
+    });
+    $$('[data-c]', side).forEach(c => c.addEventListener('change', () => {
+      base.hist.push();
+      const x = item();
+      if (c.dataset.c === 'two') { x.sides = c.checked ? 2 : 1; } else x[c.dataset.c] = c.checked;
+      clampItem(plan, x); draw(); panel();
+    }));
+    values(); status(); draw();
+  }
+
+  // Put the current numbers in the boxes without rebuilding them, so Tab moves on to the next box.
+  function values() {
+    const it = item(), b = it && bounds(it);
+    const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
+    $$('[data-f]', side).forEach(i => { i.value = v[i.dataset.f] ?? ''; });
+    if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); $('.lay-ttl', side).textContent = titleOf(plan, it); }
+  }
+  function status() {
+    const s = $('.lay-state', side);
+    if (s) s.textContent = st.planDraft ? 'This is a draft. The store map changes when you press Make final.' : st.plan ? 'This layout is final and on the store map.' : 'Starting from the sample layout.';
+  }
+
+  // Limits catch slips such as 48 typed for inches while the box expects feet.
+  const LIM = { W: [300, 15000], D: [300, 15000], len: [30, 9000], dep: [10, 1500], secW: [20, 610], shelfH: [8, 250], x: [0, 15000], y: [0, 15000] };
+  const COUNT = { n: 60, shelves: 12, no: 99 };
+  function typed(f, text) {
+    const it = item();
+    if (f === 'name') { base.hist.push(); it.name = text.trim().slice(0, 40); draw(); values(); return; }
+    let v;
+    if (COUNT[f]) {
+      v = /^\s*\d+\s*$/.test(text) ? +text : 0;
+      if (v < 1 || v > COUNT[f]) { toast(`Type a whole number from 1 to ${COUNT[f]}`, 'ac'); values(); return; }
+    } else {
+      const small = f === 'shelfH', [lo, hi] = f === 'dep' && isShelving(it) ? [10, 305] : LIM[f];
+      v = parseLen(text, unit, small);
+      if (v == null) { toast('Type a size like 12 ft 6 in, 150 in or 380 cm', 'ac'); values(); return; }
+      if (v < lo || v > hi) { toast(`That is ${L(v, small)}. It has to be between ${L(lo, small)} and ${L(hi, small)}.`, 'ac'); values(); return; }
+    }
+    const run = isShelving(it || {}) && ['len', 'n', 'secW'].includes(f);
+    let size = null;
+    if (run) {
+      if (recent.id !== it.id) recent = { id: it.id, f: [] };
+      size = solveRun(it, f, v, recent.f.find(x => x !== f));
+      if (size.n > COUNT.n || size.secW < LIM.secW[0] || size.secW > LIM.secW[1]) { toast(`That gives ${size.n} ${KINDS[it.kind].unit.toLowerCase()}${size.n > 1 ? 's' : ''} of ${L(size.secW)}. Check the length and the number of ${KINDS[it.kind].unit.toLowerCase()}s.`, 'ac'); values(); return; }
+      recent.f = [f, ...recent.f.filter(x => x !== f)].slice(0, 2);
+    }
+    base.hist.push();
+    if (f === 'W') plan.w = v;
+    else if (f === 'D') plan.d = v;
+    else if (f === 'no') renumber(plan, it, v);
+    else if (f === 'x' || f === 'y') it[f] += v - bounds(it)[f];
+    else if (run) Object.assign(it, size);
+    else it[f] = v;
+    if (it) { const b = bounds(it); if (b.w <= plan.w && b.h <= plan.d) clampItem(plan, it); }
+    draw(); values();
+  }
+
+  // ---------- actions ----------
+  function turn() {
+    const it = item(), b = body(it);
+    base.hist.push(); it.v = !it.v;
+    const c = body(it); it.x = b.x + b.w / 2 - c.w / 2; it.y = b.y + b.h / 2 - c.h / 2;
+    clampItem(plan, it); draw(); panel();
+  }
+  function put(it) { plan.items.push(it); sel = it.id; draw(); panel(); }
+  function duplicate() {
+    const it = item(); base.hist.push();
+    const c = { ...clone(it), id: newId(plan), ...(isShelving(it) ? { from: null } : {}) };
+    delete c.had; if (isShelving(c)) c.name = '';
+    placeFree(plan, c); put(c);
+    toast(isShelving(c) ? `${titleOf(plan, c)} added with empty shelves` : 'Copied');
+  }
+  function remove() { base.hist.push(); plan.items = plan.items.filter(i => i.id !== sel); sel = null; draw(); panel(); toast('Removed. Undo brings it back.'); }
+  $$('[data-add]', node).forEach(b => b.addEventListener('click', () => {
+    base.hist.push();
+    const wall = b.dataset.add === 'wall', it = newItem(plan, wall ? 'aisle' : b.dataset.add);
+    if (wall) Object.assign(it, { sides: 1, capA: false, capB: false, dep: 60.96, name: 'Wall shelf' });
+    placeFree(plan, it); put(it);
+  }));
+  $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
+  $('[data-save]', node).addEventListener('click', () => base.save());
+
+  $('[data-final]', node).addEventListener('click', () => {
+    const c = changes(st, plan, id => (P[id] ? P[id].w : 10)), pr = problems(plan), bad = new Set([...pr.overlap, ...pr.outside]).size;
+    const row = (l, [a, b]) => `<div class="kv"><span class="mut">${l}</span><b>${a === b ? b : `${a} → ${b}`}</b></div>`;
+    const warn = [
+      c.removed && `${c.removed} product${c.removed > 1 ? 's' : ''} will come off, because the shelves they are on are gone in this layout.`,
+      c.over && `${c.over} shel${c.over > 1 ? 'ves' : 'f'} will be too full at the new width.`,
+      bad && `${bad} fixture${bad > 1 ? 's' : ''} overlap or stand outside the walls.`,
+    ].filter(Boolean);
+    dialog(`<h2>Make this the final layout?</h2><div class="mut" style="margin:6px 0 10px">It goes on the ${esc(st.name)} map, and its planograms take these sizes. You can still edit the layout later.</div>
+      ${row('Aisles', c.aisles)}${row('Cooler doors', c.doors)}${row('Multideck bays', c.bays)}
+      ${warn.length ? `<div class="lay-final-warn">${warn.map(w => `<div>${w}</div>`).join('')}</div>` : ''}
+      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Keep editing</button><button class="pill ac" data-ok>${icon('check')} Make final</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-ok]', d).addEventListener('click', async e => {
+        const btn = e.currentTarget; btn.disabled = true;
+        // keep a copy of the store as it is now, in case products come off by mistake
+        try { await saveArchive(`archive:layout:${st.id}:${Date.now()}`, { kind: 'layout', store: st.id, name: st.name }, clone(st)); }
+        catch (err) { btn.disabled = false; toast('Could not save a copy of the current layout, so nothing was changed: ' + err.message, 'ac'); return; }
+        applyPlan(st, plan);
+        saveBase(true);
+        close(); toast(`${st.name} layout is final ✓`);
+        nav(`#/store/${st.id}`, { force: true });
+      });
+    });
+  });
+
+  base.key = e => {
+    if (document.querySelector('.ov') || (e.target.closest && e.target.closest('input:not([type=checkbox]),textarea'))) return;
+    const ctrl = e.metaKey || e.ctrlKey, it = item(), key = e.key;
+    if (ctrl && key.toLowerCase() === 'z') { e.preventDefault(); base.hist.undo(); }
+    else if (ctrl && key.toLowerCase() === 's') { e.preventDefault(); base.save(); }
+    else if (it && (key === 'Delete' || key === 'Backspace')) { e.preventDefault(); remove(); }
+    else if (it && key === 'Escape') { sel = null; draw(); panel(); }
+    else if (it && /^Arrow/.test(key)) {
+      e.preventDefault();
+      const by = unit === 'cm' ? (e.shiftKey ? 25 : 1) : (e.shiftKey ? 30.48 : 2.54);
+      if (!e.repeat) base.hist.push();
+      it[/Left|Right/.test(key) ? 'x' : 'y'] += /Left|Up/.test(key) ? -by : by;
+      clampItem(plan, it); draw(); values();
+    }
+  };
+  addEventListener('keydown', base.key);
+  const ro = new ResizeObserver(draw); ro.observe(box);
+  const leave0 = base.leave;
+  base.leave = () => { ro.disconnect(); leave0(); };
+  panel();
+  return base;
+}
