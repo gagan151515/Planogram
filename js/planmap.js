@@ -1,7 +1,7 @@
 // Draws a store layout (js/plan.js) as SVG: on the store map, the home cards and in the layout editor.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { KINDS, isShelving, body, caps, titleOf, aisleNo } from './plan.js';
+import { KINDS, isShelving, body, caps, titleOf, aisleNo, endcapsOf } from './plan.js';
 
 const LOOK = { cooler: ['#e6eceb', '#b9c9c8'], multideck: ['#e6eceb', '#b9c9c8'], aisle: ['#fff', '#c4b9a9'], entrance: ['#8a2a2a', '#8a2a2a'] };
 
@@ -11,7 +11,16 @@ export function fitPlan(plan, W, H, pad) {
   return { k, ox: (W - plan.w * k) / 2, oy: (H - plan.d * k) / 2 };
 }
 
-// o: { sm, fills, sideFills, edit, pad }
+// An endcap on the map. e = { key, promo, fill }: promo is red with a star, regular shows how full it is.
+export function endSvg(r, e) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, R = Math.min(7, Math.min(r.w, r.h) * .36), wide = r.w > r.h;
+  let s = `<rect class="ecspot" data-end="${e.key}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="2" fill="${e.promo ? '#8a2a2a' : '#efebe3'}" stroke="${e.promo ? '#8a2a2a' : '#c4b9a9'}" stroke-width="1.2" style="cursor:pointer"/>`;
+  if (e.promo) s += `<polygon points="${Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, q = i % 2 ? R * .45 : R; return `${(cx + q * Math.sin(a)).toFixed(1)},${(cy - q * Math.cos(a)).toFixed(1)}`; }).join(' ')}" fill="#fff" pointer-events="none"/>`;
+  else if (e.fill) { const L = (wide ? r.w : r.h) - 6, len = Math.max(3, L * Math.min(100, e.fill) / 100); s += wide ? `<rect x="${r.x + 3}" y="${cy - 2}" width="${len}" height="4" rx="2" fill="${fillHex(e.fill)}" pointer-events="none"/>` : `<rect x="${cx - 2}" y="${r.y + r.h - 3 - len}" width="4" height="${len}" rx="2" fill="${fillHex(e.fill)}" pointer-events="none"/>`; }
+  return s;
+}
+
+// o: { sm, fills, sideFills, ends, edit, pad }. ends = { key: { key, promo, fill } }, see js/ends.js
 export function planSvg(plan, W, H, name, o = {}) {
   const f = fitPlan(plan, W, H, o.pad ?? (o.sm ? 5 : 26)), { k, ox, oy } = f;
   const R = (r, attr) => `<rect x="${ox + r.x * k}" y="${oy + r.y * k}" width="${r.w * k}" height="${r.h * k}" ${attr}/>`;
@@ -21,9 +30,12 @@ export function planSvg(plan, W, H, name, o = {}) {
   plan.items.forEach(it => {
     const b = body(it), x = ox + b.x * k, y = oy + b.y * k, w = b.w * k, h = b.h * k, [fill, line] = LOOK[it.kind] || ['#efebe3', '#c4b9a9'];
     const no = it.kind === 'aisle' ? aisleNo(plan, it) : 0;
-    const goes = it.kind === 'cooler' || it.kind === 'multideck' ? it.kind : it.kind === 'endcap' ? 'endcap' : '';
+    const goes = it.kind === 'cooler' || it.kind === 'multideck' ? it.kind : '';
     s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}"` : ''}>`;
-    caps(it).forEach(c => { s += R(c, `rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width="${sw}"${live ? ' class="ecspot" data-go="endcap" style="cursor:pointer"' : ''}`); });
+    const spot = (r, key) => live && o.ends && o.ends[key] ? endSvg({ x: ox + r.x * k, y: oy + r.y * k, w: r.w * k, h: r.h * k }, o.ends[key]) : '';
+    caps(it).forEach(c => { s += spot(c, no + c.end) || R(c, `rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width="${sw}"`); });
+    const own = it.kind === 'endcap' ? spot(b, 'E' + (endcapsOf(plan).indexOf(it) + 1)) : '';
+    if (own) { s += own + '</g>'; return; }
     s += R(b, `rx="${o.sm ? 1 : 3}" fill="${fill}" stroke="${line}" stroke-width="${sw}"${no ? ' class="aisle-body"' : ' class="fx"'}`);
     if (isShelving(it) && !o.sm) {
       for (let i = 1; i < it.n; i++) { const t = i / it.n; s += it.v ? `<line x1="${x}" x2="${x + w}" y1="${y + h * t}" y2="${y + h * t}" stroke="${line}" stroke-dasharray="3 3" pointer-events="none"/>` : `<line y1="${y}" y2="${y + h}" x1="${x + w * t}" x2="${x + w * t}" stroke="${line}" stroke-dasharray="3 3" pointer-events="none"/>`; }

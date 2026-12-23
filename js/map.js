@@ -1,18 +1,20 @@
 import { icon } from './icons.js';
 import { findStore, aisleFill, secsFill, fillColor, persist } from './data.js';
 import { floorMap } from './floormap.js';
+import { endsOf } from './ends.js';
 import { esc, $, $$, toast } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
-export function mapScreen(node, route) {
+export function mapScreen(node, route, ctx = {}) {
   const st = findStore(route.store);
   if (!st) return { redirect: true };
   const fills = st.aisles.map(aisleFill);
   const sideFills = st.aisles.map(a => [secsFill(a.sides.A), secsFill(a.sides.B)]);
   const sideFill = (a, s) => secsFill(a.sides[s]);
-  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${st.cooler.doors.length ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-go="endcap">${icon('tag')} Endcap</button>`) + `
-  <div class="card map-card">${floorMap(1000, 760, st, { fills, sideFills })}</div>
+  const ends = endsOf(st), endInfo = Object.fromEntries(ends.map(e => [e.key, { key: e.key, title: e.title, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
+  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${st.cooler.doors.length ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-go="endcap">${icon('tag')} Promo endcap</button>`) + `
+  <div class="card map-card">${floorMap(1000, 760, st, { fills, sideFills, ends: endInfo })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
@@ -21,6 +23,9 @@ export function mapScreen(node, route) {
       ${st.cooler.doors.length ? `<button class="arow" data-go="cooler"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>` : ''}
       ${st.multideck.sides.A.length ? `<button class="arow" data-go="multideck"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Multideck</span><span class="mut" style="font-size:13px">${st.multideck.sides.A.length} bays · ${secsFill(st.multideck.sides.A)}%</span></button>` : ''}
     </div>
+    ${ends.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Endcaps</div>
+    <div class="mut" style="font-size:12px;margin-bottom:6px">Press <b>Promo</b> on the ones that hold the promo endcap. Click any other to plan it.</div>
+    <div class="alist">${ends.map(e => { const i = endInfo[e.key]; return `<div class="erow"><button class="arow" data-end="${e.key}"><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${i.promo ? '' : i.fill + '%'}</span></button><button class="promo-tg${i.promo ? ' on' : ''}" data-promo="${e.key}" aria-pressed="${i.promo}" title="${i.promo ? 'Promo endcap. Press to plan it yourself' : 'Make this a promo endcap'}">${icon('tag')} Promo</button></div>`; }).join('')}</div>` : ''}
     <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or top side, B the right or bottom side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
   </div>
   <div class="card tip"></div>`;
@@ -56,6 +61,28 @@ export function mapScreen(node, route) {
     h.addEventListener('mouseleave', () => { tip.classList.remove('on'); highlight(null); });
     h.addEventListener('click', () => openSide(n, side, h));
   });
+  $$('[data-end]', node).forEach(z => {
+    const i = endInfo[z.dataset.end], onMap = !!z.closest('svg'), spot = $(`.ecspot[data-end="${i.key}"]`, card);
+    z.addEventListener('click', () => nav(`#/store/${st.id}/end/${i.key}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
+    z.addEventListener('mouseenter', () => {
+      spot && spot.classList.add('hl');
+      if (!onMap || performance.now() - born < 900) return;
+      tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open endcap ${icon('arrow-right')}</div>`;
+      const r = z.getBoundingClientRect(), nr = node.getBoundingClientRect();
+      let x = r.right + 14 - nr.left;
+      if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
+      tip.style.left = x + 'px'; tip.style.top = Math.max(90, r.top + r.height / 2 - 60 - nr.top) + 'px';
+      tip.classList.add('on');
+    });
+    z.addEventListener('mouseleave', () => { tip.classList.remove('on'); spot && spot.classList.remove('hl'); });
+  });
+  $$('[data-promo]', node).forEach(b => b.addEventListener('click', () => {
+    const e = ends.find(x => x.key === b.dataset.promo), rec = e.make(), top = $('.side-panel', node).scrollTop;
+    if (rec.promo) delete rec.promo; else rec.promo = true;
+    persist();
+    toast(rec.promo ? `${e.title} is a promo endcap ✓` : `${e.title} is a regular endcap ✓`);
+    nav(location.hash, { kind: 'stay', scroll: top });
+  }));
   $$('[data-go]', node).forEach(z => z.addEventListener('click', e => { e.stopPropagation(); go(z.dataset.go, z.closest('svg') ? z : null); }));
   $$('.arow[data-aisle]', node).forEach(r => {
     const n = +r.dataset.aisle;
@@ -88,5 +115,5 @@ export function mapScreen(node, route) {
     e.preventDefault(); e.stopImmediatePropagation();
     nav('#/', { kind: 'store-out', toRect: home => { const t = home.querySelector(`[data-store="${st.id}"] .thumb`); return t && t.getBoundingClientRect(); } });
   }, true));
-  return {};
+  return { entered() { if (ctx.scroll) $('.side-panel', node).scrollTop = ctx.scroll; } };
 }

@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { $, el, animate, reduced, EASE } from './util.js';
 import { homeScreen } from './home.js';
 import { mapScreen } from './map.js';
-import { aisleScreen, coolerScreen } from './editors.js';
+import { aisleScreen, coolerScreen, endScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
 import { ideasScreen } from './ideas.js';
@@ -29,6 +29,7 @@ function parse() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'store' && parts[1]) {
     if (parts[2] === 'aisle') return { name: 'aisle', store: parts[1], aisle: +parts[3] || 1, side: parts[4] === 'B' ? 'B' : 'A' };
+    if (parts[2] === 'end') return { name: 'end', store: parts[1], end: parts[3] || '' };
     if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1] };
     if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1] };
     if (parts[2] === 'layout') {
@@ -45,7 +46,7 @@ function parse() {
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen };
 
 // The pages visited in this tab, so Back returns to the page you came from.
 const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();
@@ -81,7 +82,7 @@ function render() {
 // Transitions: zoom from a home card into a map, zoom from a map into an aisle, and back.
 async function transition(prev, next, ctx) {
   const done = () => { if (prev) prev.node.remove(); };
-  if (!prev || reduced()) { done(); next.api.entered && next.api.entered(); return; }
+  if (!prev || reduced() || ctx.kind === 'stay') { done(); next.api.entered && next.api.entered(); return; }
   prev.node.style.pointerEvents = 'none';
   const T = 520; // fast zooms: snappy but still smooth
   if (ctx.kind === 'store-in' && ctx.fromRect) {

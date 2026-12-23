@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan } from '../js/plan.js';
+import { endsOf, findEnd, setShelves } from '../js/ends.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
 const store = () => ({
@@ -127,4 +128,36 @@ test('a locked layout opens only with its key', async () => {
   const text = await lockPlan(p, key);
   assert.deepEqual(JSON.parse(await unlockPlan(text, key)), p);
   await assert.rejects(unlockPlan(text, 'BAAAAAAAAAAAAAAAAAAAAA'));
+});
+
+test('every endcap starts regular, and only the picked one is promo', () => {
+  const st = store(), all = endsOf(st);
+  assert.deepEqual(all.map(e => e.key), ['1A', '1B', '2A', '2B', '3A', '3B']);
+  assert.ok(all.every(e => !e.rec));
+  findEnd(st, '2B').make().promo = true;
+  assert.deepEqual(endsOf(st).filter(e => e.rec && e.rec.promo).map(e => e.key), ['2B']);
+});
+
+test('endcap planograms stay with their aisle and stand through a new layout', () => {
+  const st = store(), put = (key, id) => { findEnd(st, key).make().sides.A[0].shelves[0].blocks.push({ id, f: 1 }); };
+  const p = defaultPlan(st), own = newItem(p, 'endcap'); placeFree(p, own); p.items.push(own);
+  applyPlan(st, p);
+  put('1A', 'x'); put('E1', 'y');
+  const q = JSON.parse(JSON.stringify(st.plan));
+  renumber(q, aislesOf(q)[0], 3);
+  assert.equal(changes(st, q, width).removed, 0);
+  const lost = JSON.parse(JSON.stringify(q)); lost.items = lost.items.filter(it => it.kind !== 'endcap');
+  assert.equal(changes(st, lost, width).removed, 1);
+  applyPlan(st, q);
+  assert.equal(findEnd(st, '3A').rec.sides.A[0].shelves[0].blocks[0].id, 'x');
+  assert.equal(findEnd(st, 'E1').rec.sides.A[0].shelves[0].blocks[0].id, 'y');
+  assert.equal(findEnd(st, '1A').rec, null);
+});
+
+test('an endcap can get more or fewer shelves, but never drops products', () => {
+  const rec = findEnd(store(), '1A').make(), shelves = () => rec.sides.A[0].shelves;
+  assert.equal(setShelves(rec, 8), true); assert.equal(shelves().length, 8);
+  shelves()[6].blocks.push({ id: 'x', f: 1 });
+  assert.equal(setShelves(rec, 5), false); assert.equal(shelves().length, 8);
+  assert.equal(setShelves(rec, 7), true); assert.equal(shelves().length, 7);
 });

@@ -601,3 +601,17 @@ h1{font-size:50px;color:var(--acc)}
 .lay-n:hover [data-nx],.lay-n [data-nx]:focus-visible{opacity:1}
 .lay-open{cursor:pointer;position:relative}.lay-open input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
 .lay-open:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+
+/* endcaps: regular or promo */
+.erow{display:flex;align-items:center;gap:4px}.erow .arow{flex:1;min-width:0;padding:7px 10px}
+.promo-tg{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:5px 10px;border-radius:99px;background:var(--soft);color:var(--mut);flex:none}
+.promo-tg .ic{width:12px;height:12px}.promo-tg:hover{background:var(--acc-soft);color:var(--acc)}.promo-tg.on{background:var(--acc);color:#fff}
+.actions .seg-tg{background:#fff;box-shadow:var(--sh,0 4px 14px rgba(42,31,28,.08))}
+.ecspot.hl,.ecspot:hover{stroke:#8a2a2a;stroke-width:2.4}
+.seg-tg .ic{width:13px;height:13px;vertical-align:-2px}
+.secs.one{justify-content:safe center}.secs.one .sec .h{display:none}
+.end-sh select{font:inherit;color:var(--ink);border:0;border-radius:99px;background:var(--soft);padding:5px 10px;margin-left:4px}
+.promo-card{position:absolute;inset:84px 24px 24px;display:flex;align-items:center;justify-content:center;gap:56px;padding:32px;overflow:auto}
+.promo-prev{display:flex;gap:18px;flex:none}.promo-prev>div{width:230px}
+.promo-prev .sign{background:var(--acc);color:#fff;text-align:center;border-radius:8px 8px 0 0;padding:9px 6px;font-size:14px;min-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.promo-txt{max-width:360px}.promo-txt h2{font-family:Gloock,Georgia,serif;font-weight:400;font-size:34px;margin:4px 0 0}.promo-txt p{line-height:1.5;margin:14px 0 18px}
