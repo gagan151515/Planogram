@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath } from '../js/plan.js';
 import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves } from '../js/ends.js';
 import { totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from '../js/heights.js';
@@ -256,6 +256,19 @@ test('own shelf heights come in with a layout once, and stay when it is made fin
   applyPlan(st, again);
   assert.deepEqual(hs('A').slice(0, 2), [[20, 30, 45], [34, 34, 34, 34, 34]]); assert.equal(hs('A').length, 3);
   assert.deepEqual(est('A'), ['photo', undefined, 'none']); // what was measured stays measured
+});
+
+test('corner shelves are read for the store that has them, and point at their corner', () => {
+  const st = { ...store(), id: 's5' }, p = defaultPlan(st), it = { ...newItem(p, 'corner'), len: 150, dep: 90, at: 'br', front: 'curved', shelves: 7 };
+  p.items.push(it);
+  const back = readPlan(JSON.stringify(p), st).items.at(-1);
+  assert.deepEqual([back.kind, back.len, back.dep, back.at, back.front, back.shelves], ['corner', 150, 90, 'br', 'curved', 7]);
+  it.at = '"><script>'; it.front = 'toString';
+  const bad = readPlan(JSON.stringify(p), st).items.at(-1);
+  assert.deepEqual([bad.at, bad.front], ['tl', 'straight']);
+  assert.ok(!readPlan(JSON.stringify(p), store()).items.some(i => i.kind === 'corner')); // the other stores skip them
+  assert.equal(cornerPath({ at: 'tl', front: 'straight' }, 0, 0, 40, 20), 'M0,0 L40,0 L0,20 Z');
+  assert.equal(cornerPath({ at: 'br', front: 'curved' }, 0, 0, 40, 20), 'M40,20 L0,20 L0,10 Q30,10 30,0 L40,0 Z');
 });
 
 test('eye level follows the real heights', () => {
