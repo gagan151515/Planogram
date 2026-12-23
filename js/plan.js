@@ -6,6 +6,7 @@
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
 //   Everything else: `len` × `dep`. v = it runs front to back on the plan (vertical).
 // Links to the saved planograms, so products stay where they are:
+//   aisle.heights = { A, B }: shelf heights per section read off photos, used once when the layout is made final.
 //   aisle.from = aisle number now (null = new). cooler/multideck: from = first door now, had = how many.
 
 const FT = 30.48;
@@ -31,6 +32,9 @@ export const LOOKS = {
 // cooler wall and one multideck until they are visited and measured: add their id here then.
 const REAL = ['s3']; // LFM Pitt Meadows
 export const realFixtures = st => REAL.includes(st.id);
+// Stores where every section of an aisle has its own shelf heights (js/heights.js).
+const OWN_HEIGHTS = ['s5']; // LFM Maple Ridge (Lougheed)
+export const ownHeights = st => OWN_HEIGHTS.includes(st.id);
 export function lookOf(it) {
   if (it.look && Object.hasOwn(LOOKS[it.kind] || {}, it.look)) return it.look;
   if (it.kind === 'aisle') return /freezer|frozen/i.test(it.name || '') ? 'freezer' : 'shelves';
@@ -185,8 +189,9 @@ export function defaultPlan(st) {
 
 // Resize a list of sections to what the plan says. Only what changed is touched, so products stay put.
 // Shelves are added and taken off at the bottom, but on a glass-top freezer at the top: its lowest shelf is the freezer.
-function fit(list, it, extra = {}, up = false) {
-  const sp = specOf(list);
+// `was` = the sizes to compare with, when the shelves of the first section don't speak for the others.
+function fit(list, it, extra = {}, up = false, was = null) {
+  const sp = was || specOf(list);
   const out = list.slice(0, it.n).map(s => {
     s = JSON.parse(JSON.stringify(s));
     if (!near(it.secW, sp.secW)) s.w = it.secW;
@@ -197,15 +202,30 @@ function fit(list, it, extra = {}, up = false) {
   while (out.length < it.n) out.push({ ...extra, w: it.secW, shelves: Array.from({ length: it.shelves }, () => ({ h: it.shelfH, blocks: [] })) });
   return out;
 }
+// Shelves nobody has measured: every one the first time a layout is made final, then the ones of new sections.
+const unknown = (secs, from) => { secs.slice(from).forEach(s => s.shelves.forEach(sh => { sh.est = 'none'; })); return secs; };
+// Put the shelf heights that came with a layout on the sections. A section that holds products keeps its own.
+function useHeights(secs, heights) {
+  (heights || []).forEach((hs, i) => {
+    if (hs && secs[i] && !secs[i].shelves.some(sh => sh.blocks.length)) secs[i].shelves = hs.map(h => ({ h, blocks: [], est: 'photo' }));
+  });
+  return secs;
+}
 // Work out the planograms a layout needs. Changes nothing: returns { plan, aisles, doors, bays, ends }.
 // Planograms on the ends of an aisle (aisle.ends) go along with the aisle; js/ends.js has the details.
 export function buildStore(st, src) {
   const plan = JSON.parse(JSON.stringify(src)), doors = [], bays = [];
   const aisles = aislesOf(plan).map((it, i) => {
     const old = it.from ? st.aisles[it.from - 1] : null, sides = old ? old.sides : { A: [], B: [] };
-    it.from = i + 1;
+    // sections with their own heights only change when this aisle's numbers were changed in the layout
+    const own = ownHeights(st), was = own && old && st.plan ? aislesOf(st.plan)[it.from - 1] : null, hs = own && it.heights || {};
+    const side = q => {
+      const secs = fit(sides[q], it, {}, ice, was);
+      return own ? useHeights(unknown(secs, st.plan ? sides[q].length : 0), hs[q]) : secs;
+    };
+    it.from = i + 1; delete it.heights;
     const ice = realFixtures(st) && lookOf(it) === 'freezer';
-    return { ...(old || {}), num: i + 1, name: it.name || '', sides: { ...sides, A: fit(sides.A, it, {}, ice), B: it.sides === 1 ? [] : fit(sides.B, it, {}, ice) } };
+    return { ...(old || {}), num: i + 1, name: it.name || '', sides: { ...sides, A: side('A'), B: it.sides === 1 ? [] : side('B') } };
   });
   const run = (kind, list, out, extra) => plan.items.filter(it => it.kind === kind).forEach(it => {
     const old = it.from ? list.slice(it.from - 1, it.from - 1 + it.had) : [];
@@ -284,6 +304,10 @@ export function readPlan(text, st) {
       if (from <= have[it.kind]) { it.from = from; if (it.kind !== 'aisle') it.had = Math.min(it.n, have[it.kind] - from + 1); }
       seen[it.kind] += it.kind === 'aisle' ? 1 : it.n;
       if (it.kind === 'aisle') { it.sides = o.sides === 1 ? 1 : 2; it.capA = !!o.capA; it.capB = !!o.capB; }
+      if (it.kind === 'aisle' && o.heights && ownHeights(st)) {
+        const side = l => (Array.isArray(l) ? l : []).slice(0, it.n).map(hs => Array.isArray(hs) && hs.length && hs.length <= 12 && hs.every(h => h >= 8 && h <= 250) ? hs.map(Number) : null);
+        it.heights = { A: side(o.heights.A), B: side(o.heights.B) };
+      }
     } else it.len = num(o.len, 30, 9000, it.len);
     plan.items.push(it);
   });

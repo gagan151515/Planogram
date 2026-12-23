@@ -650,3 +650,21 @@ h1{font-size:50px;color:var(--acc)}
 .promo-prev{display:flex;gap:18px;flex:none}.promo-prev>div{width:230px}
 .promo-prev .sign{background:var(--acc);color:#fff;text-align:center;border-radius:8px 8px 0 0;padding:9px 6px;font-size:14px;min-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .promo-txt{max-width:360px}.promo-txt h2{font-family:Gloock,Georgia,serif;font-weight:400;font-size:34px;margin:4px 0 0}.promo-txt p{line-height:1.5;margin:14px 0 18px}
+
+/* aisle sections with their own shelf heights */
+.secs.own{align-items:flex-end;justify-content:safe center}
+.secs.own .sec .box .bay{justify-content:flex-end}.ed-card:has(.secs.own) .ed-head .mut{white-space:nowrap}
+.secs.own .sec .h{white-space:nowrap}.secs.own.whole .secr{display:none}
+.secs.own.zoomed{align-items:flex-end}
+.ht-acts{display:none}.secs.hts .ht-acts{display:inline-flex;gap:0}.secs.hts .secpct{display:none}.secs.hts .ht-acts .secclr{padding-left:5px;padding-right:5px}
+.secs.hts [data-clrsec],.secs.hts .secr>.mut{display:none}
+.secs.hts .blk{pointer-events:none;opacity:.55}.secs.hts .shf .gauge{display:none}
+.secs.hts .shf{overflow:visible}
+.ht{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line,#ded6cd);border-radius:99px;padding:2px 4px;box-shadow:0 2px 6px rgba(42,31,28,.14)}
+.ht input{width:62px;border:0;background:none;font:600 13px Geist,sans-serif;color:var(--ink);text-align:center;padding:3px 2px;border-radius:99px}
+.ht input:focus{outline:2px solid var(--acc)}
+.ht button{display:inline-flex;padding:3px;color:var(--mut);border-radius:99px}.ht button:hover{background:var(--acc-soft);color:var(--acc)}.ht button .ic{width:12px;height:12px}
+.ht.est{background:#fff3cf;border-color:#e6c766}
+.ht-grip{position:absolute;left:0;right:0;bottom:-6px;height:22px;z-index:6;cursor:ns-resize;touch-action:none}
+.ht-grip::before{content:"";position:absolute;left:50%;top:9px;width:44px;height:6px;margin-left:-22px;border-radius:9px;background:#fff;border:1.5px solid var(--acc)}
+.ht-grip:hover::before,.ht-grip.on::before{background:var(--acc)}

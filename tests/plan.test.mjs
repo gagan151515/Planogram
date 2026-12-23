@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf } from '../js/plan.js';
 import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves } from '../js/ends.js';
+import { totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from '../js/heights.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
 const store = () => ({
@@ -210,4 +211,54 @@ test('only the stores in realFixtures get their own coolers and freezers', () =>
   const a = st.aisles[2].sides.A[0]; a.shelves[0].blocks.push({ id: 'x', f: 1 });
   const p = JSON.parse(JSON.stringify(st.plan)); aislesOf(p)[2].shelves = 4;
   assert.equal(buildStore(st, p).aisles[2].sides.A[0].shelves[0].blocks.at(-1).id, 'x');
+});
+
+test('a moved shelf takes its space from the one below, and stops at the products', () => {
+  const tall = () => 25, s = { w: 121.92, shelves: [{ h: 30, blocks: [], est: true }, { h: 40, blocks: [{ id: 'a', f: 1 }] }, { h: 50, blocks: [] }] };
+  assert.equal(moveShelf(s, 0, 5.08, tall), true);
+  assert.ok(Math.abs(s.shelves[0].h - 35.56) < .7 && Math.abs(totalH(s) - 120) < .001 && !s.shelves[0].est);
+  moveShelf(s, 0, 999, tall);
+  assert.ok(Math.abs(s.shelves[1].h - 25) < .001);
+  assert.equal(moveShelf(s, 2, 5, tall), false); // the lowest shelf stays put
+  assert.equal(setHeight(s, 1, 20, tall), 25); assert.equal(setHeight(s, 1, 33, tall), 0); assert.equal(s.shelves[1].h, 33);
+});
+
+test('shelves are added and taken out without losing space or products', () => {
+  const s = sec(121.92, 3, 40, [null, 'a']), one = () => 10;
+  assert.equal(addShelf(s, one), true); assert.equal(s.shelves.length, 4); assert.equal(totalH(s), 120);
+  const at = s.shelves.findIndex(sh => sh.blocks.length);
+  assert.equal(dropShelf(s, at), false); assert.equal(dropShelf(s, 3), false);
+  assert.equal(dropShelf(s, 0), true); assert.equal(totalH(s), 120); assert.equal(s.shelves.length, 3);
+});
+
+test('heights copy to the other sections, except where products would not fit', () => {
+  const a = sec(121.92, 2, 20), b = sec(121.92, 4, 40), c = sec(121.92, 4, 40, [null, null, null, 'x']), d = sec(121.92, 2, 40, ['y']);
+  assert.equal(copyHeights(a, [a, b, c, d], () => 30), 2);
+  assert.deepEqual([b, c, d].map(s => s.shelves.map(sh => sh.h)), [[20, 20], [40, 40, 40, 40], [40, 40]]);
+});
+
+test('own shelf heights come in with a layout once, and stay when it is made final again', () => {
+  const st = { ...store(), id: 's5' }, p = defaultPlan(st), it = aislesOf(p)[1];
+  st.aisles[1].sides.A = [sec(304.8, 5, 34), sec(304.8, 5, 34)];
+  it.heights = { A: [[20, 30, 45], null], B: [[25, 25], [9, 9]] };
+  const p2 = readPlan(JSON.stringify(p), st);
+  assert.deepEqual(aislesOf(p2)[1].heights, it.heights);
+  assert.equal(aislesOf(readPlan(JSON.stringify(p), store()))[1].heights, undefined); // the other stores ignore them
+  applyPlan(st, p2);
+  const hs = q => st.aisles[1].sides[q].map(s => s.shelves.map(sh => sh.h));
+  assert.deepEqual(hs('A'), [[20, 30, 45], [34, 34, 34, 34, 34]]);
+  assert.deepEqual(hs('B'), [[25, 25], [34, 34, 34, 34, 34]]); // the second one holds a product
+  assert.equal(aislesOf(st.plan)[1].heights, undefined);
+  const est = q => st.aisles[1].sides[q].map(s => s.shelves[0].est);
+  assert.deepEqual([est('A'), est('B')], [['photo', 'none'], ['photo', 'none']]);
+  delete st.aisles[1].sides.A[1].shelves[0].est; // measured
+  const again = JSON.parse(JSON.stringify(st.plan)); aislesOf(again)[1].n = 3;
+  applyPlan(st, again);
+  assert.deepEqual(hs('A').slice(0, 2), [[20, 30, 45], [34, 34, 34, 34, 34]]); assert.equal(hs('A').length, 3);
+  assert.deepEqual(est('A'), ['photo', undefined, 'none']); // what was measured stays measured
+});
+
+test('eye level follows the real heights', () => {
+  assert.deepEqual(eyeOf(sec(121.92, 5, 34)), [2, 1]);
+  assert.deepEqual(eyeOf({ w: 121.92, shelves: [{ h: 40, blocks: [] }, { h: 20, blocks: [] }, { h: 90, blocks: [] }] }), [1, 0]);
 });

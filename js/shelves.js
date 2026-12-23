@@ -17,7 +17,7 @@ export function bayHTML(sec, si, o = {}) {
     // squeeze to fit: draw a too-full shelf a little smaller so it fits (screen only, sizes don't change)
     const used = shelfUsed(sh), k = o.squeeze && used > sec.w ? sec.w / used : 1;
     const blocks = sh.blocks.map((b, bi) => blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k })).join('');
-    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="flex:1;min-height:0"><div class="row">${blocks}</div>${o.gauge !== false ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
+    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : 'flex:1;min-height:0'}"><div class="row">${blocks}</div>${o.gauge !== false ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
   }).join('') + '</div>';
 }
 
@@ -40,6 +40,7 @@ function blockHTML(b, sec, sh, key, o) {
 }
 
 // Interactive editor over a list of sections.
+// cfg.own: draw every shelf at its own height (--k = px per cm, set by the screen)
 // cfg: { root, getSecs(), eye, hist, onChange(), shelfLabel(si, i) }
 export function shelfEditor(cfg) {
   let selected = null, dropKey = null;
@@ -48,7 +49,7 @@ export function shelfEditor(cfg) {
       const secs = cfg.getSecs();
       $$('.bay-slot', cfg.root).forEach(slot => {
         const si = +slot.dataset.sec;
-        slot.innerHTML = secs[si] ? bayHTML(secs[si], si, { eye: cfg.eye, selected, dropKey, squeeze: !!(cfg.squeeze && cfg.squeeze()) }) : '';
+        slot.innerHTML = secs[si] ? bayHTML(secs[si], si, { eye: typeof cfg.eye === 'function' ? cfg.eye(secs[si]) : cfg.eye, selected, dropKey, squeeze: !!(cfg.squeeze && cfg.squeeze()), own: cfg.own }) : '';
       });
       if (stagger) $$('.blk', cfg.root).forEach((b, i) => { b.classList.add('drop-in'); b.style.animationDelay = Math.min(i * 6, 220) + 'ms'; });
       dropKey = null;
