@@ -21,6 +21,18 @@ export const KINDS = {
   entrance: { label: 'Entrance', len: 8 * FT, dep: 1 * FT, v: false },
   box: { label: 'Other', len: 6 * FT, dep: 4 * FT, v: false, name: 'Produce table' },
 };
+// How a fixture looks when it is opened. `look` is picked in the layout editor; without it, the name decides.
+export const LOOKS = {
+  aisle: { shelves: 'Shelves', freezer: 'Glass-top freezer' },
+  multideck: { fridge: 'Open fridge', counter: 'Service counter' },
+  cooler: { glass: 'Glass doors' },
+};
+export function lookOf(it) {
+  if (it.look && Object.hasOwn(LOOKS[it.kind] || {}, it.look)) return it.look;
+  if (it.kind === 'aisle') return /freezer|frozen/i.test(it.name || '') ? 'freezer' : 'shelves';
+  if (it.kind === 'multideck') return /counter/i.test(it.name || '') ? 'counter' : 'fridge';
+  return 'glass';
+}
 export const isShelving = it => it.n != null;
 const near = (a, b) => Math.abs(a - b) < .05;
 
@@ -168,12 +180,13 @@ export function defaultPlan(st) {
 }
 
 // Resize a list of sections to what the plan says. Only what changed is touched, so products stay put.
+// Shelves are added and taken off at the bottom, but on a glass-top freezer at the top: its lowest shelf is the freezer.
 function fit(list, it, extra = {}) {
-  const sp = specOf(list);
+  const sp = specOf(list), up = lookOf(it) === 'freezer';
   const out = list.slice(0, it.n).map(s => {
     s = JSON.parse(JSON.stringify(s));
     if (!near(it.secW, sp.secW)) s.w = it.secW;
-    if (it.shelves !== sp.shelves) { s.shelves.length = Math.min(s.shelves.length, it.shelves); while (s.shelves.length < it.shelves) s.shelves.push({ h: it.shelfH, blocks: [] }); }
+    if (it.shelves !== sp.shelves) { s.shelves = up ? s.shelves.slice(-it.shelves) : s.shelves.slice(0, it.shelves); while (s.shelves.length < it.shelves) s.shelves[up ? 'unshift' : 'push']({ h: it.shelfH, blocks: [] }); }
     if (!near(it.shelfH, sp.shelfH)) s.shelves.forEach(sh => { sh.h = it.shelfH; });
     return s;
   });
@@ -257,6 +270,7 @@ export function readPlan(text, st) {
     if (!o || !Object.hasOwn(KINDS, o.kind)) return;
     const it = newItem(plan, o.kind);
     it.name = str(o.name, 40); it.v = !!o.v;
+    if (Object.hasOwn(LOOKS[it.kind] || {}, o.look)) it.look = o.look;
     it.x = num(o.x, 0, 15000, 0); it.y = num(o.y, 0, 15000, 0); it.dep = num(o.dep, 10, 1500, it.dep);
     if (isShelving(it)) {
       it.n = Math.round(num(o.n, 1, 60, it.n)); it.secW = num(o.secW, 20, 610, it.secW);

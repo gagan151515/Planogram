@@ -1,7 +1,7 @@
 // Draws a store layout (js/plan.js) as SVG: on the store map, the home cards and in the layout editor.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { KINDS, isShelving, body, caps, titleOf, aisleNo, endcapsOf } from './plan.js';
+import { KINDS, isShelving, body, caps, titleOf, aisleNo, endcapsOf, lookOf } from './plan.js';
 
 const LOOK = { cooler: ['#e6eceb', '#b9c9c8'], multideck: ['#e6eceb', '#b9c9c8'], aisle: ['#fff', '#c4b9a9'], entrance: ['#8a2a2a', '#8a2a2a'] };
 
@@ -28,15 +28,15 @@ export function planSvg(plan, W, H, name, o = {}) {
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan of ${esc(name)}">`;
   s += R({ x: 0, y: 0, w: plan.w, h: plan.d }, `rx="${o.sm ? 3 : 6}" fill="#faf8f3" stroke="#bfb5a5" stroke-width="${o.sm ? 1 : 3}" data-floor`);
   plan.items.forEach(it => {
-    const b = body(it), x = ox + b.x * k, y = oy + b.y * k, w = b.w * k, h = b.h * k, [fill, line] = LOOK[it.kind] || ['#efebe3', '#c4b9a9'];
+    const b = body(it), x = ox + b.x * k, y = oy + b.y * k, w = b.w * k, h = b.h * k, [fill, line] = LOOK[it.kind === 'aisle' && lookOf(it) === 'freezer' ? 'cooler' : it.kind] || ['#efebe3', '#c4b9a9'];
     const no = it.kind === 'aisle' ? aisleNo(plan, it) : 0;
     const goes = it.kind === 'cooler' || it.kind === 'multideck' ? it.kind : '';
-    s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}"` : ''}>`;
+    s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(o => o.kind === goes).indexOf(it) + 1}"` : ''}>`;
     const spot = (r, key) => live && o.ends && o.ends[key] ? endSvg({ x: ox + r.x * k, y: oy + r.y * k, w: r.w * k, h: r.h * k }, o.ends[key]) : '';
     caps(it).forEach(c => { s += spot(c, no + c.end) || R(c, `rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width="${sw}"`); });
     const own = it.kind === 'endcap' ? spot(b, 'E' + (endcapsOf(plan).indexOf(it) + 1)) : '';
     if (own) { s += own + '</g>'; return; }
-    s += R(b, `rx="${o.sm ? 1 : 3}" fill="${fill}" stroke="${line}" stroke-width="${sw}"${no ? ' class="aisle-body"' : ' class="fx"'}`);
+    s += R(b, `rx="${o.sm ? 1 : 3}" fill="${fill}" stroke="${line}" stroke-width="${sw}"${no ? ` class="aisle-body" data-fill="${fill}" data-line="${line}"` : ' class="fx"'}`);
     if (isShelving(it) && !o.sm) {
       for (let i = 1; i < it.n; i++) { const t = i / it.n; s += it.v ? `<line x1="${x}" x2="${x + w}" y1="${y + h * t}" y2="${y + h * t}" stroke="${line}" stroke-dasharray="3 3" pointer-events="none"/>` : `<line y1="${y}" y2="${y + h}" x1="${x + w * t}" x2="${x + w * t}" stroke="${line}" stroke-dasharray="3 3" pointer-events="none"/>`; }
     }

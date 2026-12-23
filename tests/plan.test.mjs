@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf } from '../js/plan.js';
+import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves } from '../js/ends.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
@@ -160,4 +161,44 @@ test('an endcap can get more or fewer shelves, but never drops products', () => 
   shelves()[6].blocks.push({ id: 'x', f: 1 });
   assert.equal(setShelves(rec, 5), false); assert.equal(shelves().length, 8);
   assert.equal(setShelves(rec, 7), true); assert.equal(shelves().length, 7);
+});
+
+const pitt = () => { // two coolers, a fridge, a deli counter and a frozen island
+  const st = store(), p = defaultPlan(st);
+  p.items = p.items.filter(it => it.kind !== 'cooler' && it.kind !== 'multideck');
+  [['cooler', 'Frozen Foods', 3], ['cooler', '', 5], ['multideck', 'Dairy', 9], ['multideck', 'Deli counter', 3]].forEach(([kind, name, n]) => { const it = newItem(p, kind); Object.assign(it, { name, n }); p.items.push(it); });
+  Object.assign(aislesOf(p)[2], { name: 'Frozen island', shelves: 2 });
+  applyPlan(st, p);
+  return st;
+};
+
+test('each cooler and fridge opens with exactly the sections it has on the map', () => {
+  const st = pitt(), f = fixturesOf(st);
+  assert.deepEqual(f.map(x => [x.path, x.title, x.look, x.secs().length]), [['cooler/1', 'Frozen Foods', 'glass', 3], ['cooler/2', 'Cooler 2', 'glass', 5], ['multideck/1', 'Dairy', 'fridge', 9], ['multideck/2', 'Deli counter', 'counter', 3]]);
+  assert.equal(f[1].secs()[0], st.cooler.doors[3]);
+  assert.equal(f[3].secs()[2], st.multideck.sides.A[11]);
+  assert.equal(findFixture(st, 'cooler', 9), undefined);
+  assert.deepEqual(fixturesOf(store()).map(x => x.path), ['cooler', 'multideck']);
+});
+
+test('the look follows the name until one is picked, and a layout file keeps the pick', () => {
+  const st = pitt(), it = aislesOf(st.plan)[2];
+  assert.equal(lookOf(it), 'freezer');
+  it.look = 'shelves';
+  assert.equal(lookOf(it), 'shelves');
+  assert.equal(aislesOf(readPlan(JSON.stringify(st.plan), st))[2].look, 'shelves');
+  it.look = 'constructor';
+  assert.equal(lookOf(it), 'freezer');
+  assert.equal(aislesOf(readPlan(JSON.stringify(st.plan), st))[2].look, undefined);
+});
+
+test('shelves above a freezer come and go at the top, and the freezer keeps its products', () => {
+  const st = pitt(), a = st.aisles[2], well = () => a.sides.A[0].shelves.at(-1).blocks;
+  well().push({ id: 'x', f: 1 });
+  assert.equal(setAbove(a, 2), true);
+  assert.deepEqual([a.sides.A[0].shelves.length, a.sides.B[0].shelves.length, well()[0].id], [3, 3, 'x']);
+  a.sides.B[0].shelves[0].blocks.push({ id: 'y', f: 1 });
+  assert.equal(setAbove(a, 1), false); assert.equal(a.sides.A[0].shelves.length, 3);
+  const p = JSON.parse(JSON.stringify(st.plan)); aislesOf(p)[2].shelves = 4;
+  assert.equal(buildStore(st, p).aisles[2].sides.A[0].shelves.at(-1).blocks[0].id, 'x');
 });
