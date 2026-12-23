@@ -1,3 +1,4 @@
+import { endsOf } from './ends.js';
 import { icon } from './icons.js';
 // History: past endcaps and past store planograms. Only opened when someone asks for it.
 // Endcap copies are saved when a new theme is imported, when an endcap is sent, and by hand.
@@ -118,6 +119,7 @@ export function historyScreen(node) {
       const side = (secs, label) => `<div class="hist-side"><div class="mut sm">${label}</div><div class="hist-secs">${secs.map((s, si) => `<div class="hist-sec" style="flex:${s.w}">${bayHTML(s, si, { gauge: false, nox: true })}</div>`).join('')}</div></div>`;
       pane.innerHTML = `<div class="hist-h"><div><h2>${esc(st.name)}</h2><div class="mut">${fmtDay(r.meta.day)} · ${st.aisles.length} aisles · view only · empty aisles hidden</div></div></div>
         <div class="hist-store">${st.aisles.filter(a => [...a.sides.A, ...a.sides.B].some(s => s.shelves.some(sh => sh.blocks.length))).map(a => `<div class="hist-aisle"><b>Aisle ${a.num}${a.name ? ' · ' + esc(a.name) : ''}</b>${side(a.sides.A, 'Side A')}${side(a.sides.B, 'Side B')}</div>`).join('')}
+        ${endsOf(st).filter(e => e.rec && !e.rec.promo && e.rec.sides.A[0].shelves.some(sh => sh.blocks.length)).map(e => `<div class="hist-aisle"><b>${esc(e.title)}</b><div style="max-width:360px">${side(e.rec.sides.A, 'Endcap')}</div></div>`).join('')}
         ${st.cooler ? `<div class="hist-aisle"><b>Cooler</b>${side(st.cooler.doors, 'Doors')}</div>` : ''}
         ${st.multideck ? `<div class="hist-aisle"><b>Multideck</b>${side(st.multideck.sides.A, 'Side A')}</div>` : ''}</div>`;
     }

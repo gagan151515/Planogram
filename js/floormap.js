@@ -3,7 +3,7 @@
 // GUESS: the layout (cooler wall at the back, multideck on the left, aisles in a row,
 // checkouts and entrance at the front) is the mockup's until real store layouts arrive.
 import { fillHex } from './data.js';
-import { planSvg } from './planmap.js';
+import { planSvg, endSvg } from './planmap.js';
 const ACC = '#8a2a2a';
 
 export function floorMap(W, H, store, o = {}) {
@@ -33,7 +33,10 @@ export function floorMap(W, H, store, o = {}) {
     for (let k = 1; k < 3; k++) s += `<line x1="${x}" x2="${x + aw}" y1="${ay + ah / 3 * k}" y2="${ay + ah / 3 * k}" stroke="#d9d2c5" stroke-dasharray="3 3"/>`;
     s += `<line x1="${x + aw / 2}" x2="${x + aw / 2}" y1="${ay}" y2="${ay + ah}" stroke="#e9e3d8"/>`;
     // endcap spots at both ends
-    [ay - aw * .62, ay + ah + aw * .12].forEach(y => s += `<rect class="${o.sm ? '' : 'ecspot'}" data-go="endcap" x="${x}" y="${y}" width="${aw}" height="${aw * .5}" rx="2" fill="#efebe3" stroke="#c4b9a9" ${o.sm ? '' : 'style="cursor:pointer"'}/>`);
+    [ay - aw * .62, ay + ah + aw * .12].forEach((y, q) => {
+      const e = !o.sm && o.ends && o.ends[(i + 1) + 'AB'[q]];
+      s += e ? endSvg({ x, y, w: aw, h: aw * .5 }, e) : `<rect x="${x}" y="${y}" width="${aw}" height="${aw * .5}" rx="2" fill="#efebe3" stroke="#c4b9a9"/>`;
+    });
     const sf = o.sideFills && o.sideFills[i];
     if (sf && !o.sm) {
       // one fill line per side: Side A on the left edge, Side B on the right edge (colour = how full)

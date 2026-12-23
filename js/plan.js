@@ -60,8 +60,8 @@ export const body = it => ({ x: it.x, y: it.y, w: it.v ? it.dep : runLen(it), h:
 export function caps(it) {
   if (it.kind !== 'aisle') return [];
   const b = body(it), out = [];
-  if (it.capA) out.push(it.v ? { x: b.x, y: b.y - CAP, w: b.w, h: CAP } : { x: b.x - CAP, y: b.y, w: CAP, h: b.h });
-  if (it.capB) out.push(it.v ? { x: b.x, y: b.y + b.h, w: b.w, h: CAP } : { x: b.x + b.w, y: b.y, w: CAP, h: b.h });
+  if (it.capA) out.push(it.v ? { end: 'A', x: b.x, y: b.y - CAP, w: b.w, h: CAP } : { end: 'A', x: b.x - CAP, y: b.y, w: CAP, h: b.h });
+  if (it.capB) out.push(it.v ? { end: 'B', x: b.x, y: b.y + b.h, w: b.w, h: CAP } : { end: 'B', x: b.x + b.w, y: b.y, w: CAP, h: b.h });
   return out;
 }
 export function bounds(it) {
@@ -106,6 +106,7 @@ export function gaps(plan, it) {
 }
 
 export const aislesOf = plan => plan.items.filter(it => it.kind === 'aisle');
+export const endcapsOf = plan => plan.items.filter(it => it.kind === 'endcap'); // the ones that stand on their own
 export const aisleNo = (plan, it) => aislesOf(plan).indexOf(it) + 1;
 // First door/bay number of a cooler or multideck (several coolers share one run of doors).
 export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
@@ -179,7 +180,8 @@ function fit(list, it, extra = {}) {
   while (out.length < it.n) out.push({ ...extra, w: it.secW, shelves: Array.from({ length: it.shelves }, () => ({ h: it.shelfH, blocks: [] })) });
   return out;
 }
-// Work out the planograms a layout needs. Changes nothing: returns { plan, aisles, doors, bays }.
+// Work out the planograms a layout needs. Changes nothing: returns { plan, aisles, doors, bays, ends }.
+// Planograms on the ends of an aisle (aisle.ends) go along with the aisle; js/ends.js has the details.
 export function buildStore(st, src) {
   const plan = JSON.parse(JSON.stringify(src)), doors = [], bays = [];
   const aisles = aislesOf(plan).map((it, i) => {
@@ -194,14 +196,16 @@ export function buildStore(st, src) {
   });
   run('cooler', st.cooler.doors, doors, { zone: 'Chilled' });
   run('multideck', st.multideck.sides.A, bays);
-  return { plan, aisles, doors, bays };
+  const before = st.plan ? endcapsOf(st.plan) : [];
+  const ends = endcapsOf(plan).map(it => (st.ends || [])[before.findIndex(o => o.id === it.id)] || null);
+  return { plan, aisles, doors, bays, ends };
 }
-const allSecs = (aisles, doors, bays) => [...aisles.flatMap(a => [...a.sides.A, ...a.sides.B]), ...doors, ...bays];
+const allSecs = (aisles, doors, bays, ends) => [...aisles.flatMap(a => [...a.sides.A, ...a.sides.B, ...Object.values(a.ends || {}).flatMap(e => e.sides.A)]), ...doors, ...bays, ...(ends || []).flatMap(e => e ? e.sides.A : [])];
 const countBlocks = secs => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0);
 const countOver = (secs, widthOf) => secs.reduce((t, s) => t + s.shelves.filter(sh => sh.blocks.reduce((u, b) => u + widthOf(b.id) * b.f, 0) > s.w + .01).length, 0);
 // What making this layout final would do to the planograms.
 export function changes(st, plan, widthOf) {
-  const b = buildStore(st, plan), now = allSecs(st.aisles, st.cooler.doors, st.multideck.sides.A), next = allSecs(b.aisles, b.doors, b.bays);
+  const b = buildStore(st, plan), now = allSecs(st.aisles, st.cooler.doors, st.multideck.sides.A, st.ends), next = allSecs(b.aisles, b.doors, b.bays, b.ends);
   return {
     removed: countBlocks(now) - countBlocks(next),
     over: Math.max(0, countOver(next, widthOf) - countOver(now, widthOf)),
@@ -213,6 +217,7 @@ export function applyPlan(st, plan) {
   st.aisles = b.aisles;
   st.cooler.doors = b.doors;
   st.multideck.sides.A = b.bays;
+  if (b.ends.some(Boolean)) st.ends = b.ends; else delete st.ends;
   st.plan = { ...b.plan, finalAt: new Date().toISOString() };
   delete st.planDraft;
 }
