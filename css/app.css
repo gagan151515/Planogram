@@ -560,3 +560,32 @@ h1{font-size:50px;color:var(--acc)}
 /* keyboard focus is visible everywhere (only when using the keyboard) */
 :where(button,a,select,input,[tabindex]):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .edit-btn:focus-visible{opacity:1!important}
+
+/* layout editor */
+.lay-card{display:flex;flex-direction:column;gap:10px}
+.lay-add{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.lay-add .chip{display:inline-flex;align-items:center;gap:3px}
+.lay-add .chip:hover{background:var(--acc-soft)}
+.lay-map{flex:1;min-height:0;position:relative;touch-action:none;user-select:none}
+.map-card .lay-map svg{position:absolute;inset:0}
+.lay-map [data-item]{cursor:grab}
+.lay-map [data-item]:hover .aisle-body,.lay-map [data-item]:hover .fx{stroke:var(--acc);stroke-width:2}
+.lay-wall{font-size:12px;fill:#6f645c}
+.lay-sel{fill:none;stroke:var(--acc);stroke-width:2;pointer-events:none}
+.lay-bad,.lay-sel.bad{fill:rgba(210,85,46,.08);stroke:var(--red);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.lay-gap{stroke:var(--acc);stroke-width:1.2;pointer-events:none}
+.lay-grip{fill:#fff;stroke:var(--acc);stroke-width:2}
+.lay-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lay-ttl{margin-top:14px;line-height:1.15}
+.lay-acts{display:flex;gap:6px;margin:12px 0 4px}
+.lay-g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
+.lay-f{display:block;margin-top:12px;font-size:13px;font-weight:500}
+.lay-f small{font-weight:400;font-size:12px;margin-left:5px}
+.lay-f .field{margin-top:4px;padding:8px 10px;font-size:15px;font-weight:400}
+.lay-cs{margin-top:14px;display:grid;gap:8px}
+.lay-c{font-size:14px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.lay-c input{accent-color:var(--acc);width:16px;height:16px}
+.lay-sub{margin-top:20px;font-weight:600;font-size:14px}
+.lay-note,.lay-state{font-size:12.5px;line-height:1.45;margin-top:12px}
+.lay-warn{color:var(--red);font-size:13px;margin-top:8px}.lay-warn:empty{display:none}
+.lay-final-warn{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--acc-soft);color:var(--acc-deep);font-size:14px;line-height:1.5}

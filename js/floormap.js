@@ -1,10 +1,13 @@
 // Top-view floor plan, adapted from design-source/pages.html map().
+// Stores with a final layout (js/plan.js) are drawn from it instead.
 // GUESS: the layout (cooler wall at the back, multideck on the left, aisles in a row,
 // checkouts and entrance at the front) is the mockup's until real store layouts arrive.
 import { fillHex } from './data.js';
+import { planSvg } from './planmap.js';
 const ACC = '#8a2a2a';
 
 export function floorMap(W, H, store, o = {}) {
+  if (store.plan) return planSvg(store.plan, W, H, store.name, o);
   const n = store.aisles.length;
   const fills = o.fills || [];
   const p = W * .06;

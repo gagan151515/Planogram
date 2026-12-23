@@ -9,6 +9,7 @@ import { aisleScreen, coolerScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
 import { ideasScreen } from './ideas.js';
+import { layoutScreen } from './layout.js';
 
 const app = $('#app');
 let current = null;      // { node, api, route }
@@ -30,6 +31,7 @@ function parse() {
     if (parts[2] === 'aisle') return { name: 'aisle', store: parts[1], aisle: +parts[3] || 1, side: parts[4] === 'B' ? 'B' : 'A' };
     if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1] };
     if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1] };
+    if (parts[2] === 'layout') return { name: 'layout', store: parts[1] };
     return { name: 'map', store: parts[1] };
   }
   if (parts[0] === 'endcap') return { name: 'endcap' };
@@ -38,7 +40,7 @@ function parse() {
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen };
 
 // The pages visited in this tab, so Back returns to the page you came from.
 const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();

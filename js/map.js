@@ -11,17 +11,17 @@ export function mapScreen(node, route) {
   const fills = st.aisles.map(aisleFill);
   const sideFills = st.aisles.map(a => [secsFill(a.sides.A), secsFill(a.sides.B)]);
   const sideFill = (a, s) => secsFill(a.sides[s]);
-  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button><button class="pill" data-go="endcap">${icon('tag')} Endcap</button>`) + `
+  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${st.cooler.doors.length ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-go="endcap">${icon('tag')} Endcap</button>`) + `
   <div class="card map-card">${floorMap(1000, 760, st, { fills, sideFills })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
-<div class="mut">${st.aisles.length} aisles · 1 cooler wall</div>
+<div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
     <div class="mut" style="margin:20px 0 4px;font-size:13px">Aisles</div>
     <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
-      <button class="arow" data-go="cooler"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>
-      <button class="arow" data-go="multideck"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Multideck</span><span class="mut" style="font-size:13px">${st.multideck.sides.A.length} bays · ${secsFill(st.multideck.sides.A)}%</span></button>
+      ${st.cooler.doors.length ? `<button class="arow" data-go="cooler"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>` : ''}
+      ${st.multideck.sides.A.length ? `<button class="arow" data-go="multideck"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Multideck</span><span class="mut" style="font-size:13px">${st.multideck.sides.A.length} bays · ${secsFill(st.multideck.sides.A)}%</span></button>` : ''}
     </div>
-    <div class="mut" style="font-size:12px;margin-top:18px">Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples until real store plans arrive.</div>
+    <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or back side, B the right or front side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
   </div>
   <div class="card tip"></div>`;
   bindNav(node, nav);
@@ -32,6 +32,7 @@ export function mapScreen(node, route) {
     const r = rectNode ? rectNode.getBoundingClientRect() : null;
     nav(`#/store/${st.id}/aisle/${n}/${side}`, { kind: r ? 'zoom-in' : '', focus: r });
   };
+  const wide = n => { const b = $(`[data-aisle="${n}"] .aisle-body`, card).getBoundingClientRect(); return b.width > b.height; }; // runs side to side
   const go = (where, rectNode) => {
     if (where === 'endcap') return nav('#/endcap');
     const r = rectNode ? rectNode.getBoundingClientRect() : $(`[data-go="${where}"] rect`, card).getBoundingClientRect();
@@ -43,7 +44,7 @@ export function mapScreen(node, route) {
     h.addEventListener('mouseenter', () => {
       if (performance.now() - born < 900) return; // ignore while zooming in
       const f = sideFill(a, side);
-      tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">Aisle ${n} · Side ${side}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">A on the left, B on the right</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
+      tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">Aisle ${n} · Side ${side}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A at the back, B at the front' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
       const r = h.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
       if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;

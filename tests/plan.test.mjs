@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun } from '../js/plan.js';
+
+const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
+const store = () => ({
+  id: 's3', name: 'Test',
+  aisles: [1, 2, 3].map(num => ({ num, name: '', sides: { A: [sec(304.8, 5, 34, ['a' + num]), sec(304.8, 5, 34, [null, null, null, null, 'low' + num])], B: [sec(304.8, 5, 34), sec(304.8, 5, 34, ['b' + num])] } })),
+  cooler: { doors: Array.from({ length: 6 }, (_, i) => ({ zone: 'Dairy', ...sec(76.2, 5, 40.1, ['d' + (i + 1)]) })) },
+  multideck: { sides: { A: [sec(243.84, 5, 27.9, ['m1'])] } },
+});
+const width = () => 10;
+
+test('measurements can be typed the way people write them', () => {
+  const eq = (a, b) => assert.ok(Math.abs(a - b) < .001, `${a} is not ${b}`);
+  eq(parseLen('12 ft'), 365.76); eq(parseLen("12'6\""), 381); eq(parseLen('12 ft 6 in'), 381); eq(parseLen('12’ 6”'), 381);
+  eq(parseLen('48 in'), 121.92); eq(parseLen('380cm'), 380); eq(parseLen('3.8 m'), 380);
+  eq(parseLen('4'), 121.92); eq(parseLen('4', 'cm'), 4); eq(parseLen('13', 'ft', true), 33.02);
+  for (const bad of ['', 'abc', '-4', '4 x 5', '12 ft 6 m']) assert.equal(parseLen(bad), null, bad);
+  assert.equal(fmtLen(381), '12 ft 6 in'); assert.equal(fmtLen(365.76), '12 ft'); assert.equal(fmtLen(33.02, 'ft', true), '13 in'); assert.equal(fmtLen(380, 'cm'), '380 cm');
+  assert.equal(parseLen(fmtLen(381)), 381);
+});
+
+test('the starting layout fits the walls and changes no planogram', () => {
+  const st = store(), p = defaultPlan(st), pr = problems(p);
+  assert.deepEqual([pr.overlap.size, pr.outside.size], [0, 0]);
+  const b = buildStore(st, p);
+  assert.deepEqual([b.aisles, b.doors, b.bays], [st.aisles, st.cooler.doors, st.multideck.sides.A]);
+});
+
+test('removing an aisle keeps the products of the others with their aisle', () => {
+  const st = store(), p = defaultPlan(st);
+  p.items = p.items.filter(i => i !== aislesOf(p)[1]);
+  assert.equal(changes(st, p, width).removed, 3);
+  applyPlan(st, p);
+  assert.deepEqual(st.aisles.map(a => [a.num, a.sides.A[0].shelves[0].blocks[0].id]), [[1, 'a1'], [2, 'a3']]);
+  // the links are renewed, so making it final again changes nothing
+  assert.equal(changes(st, st.plan, width).removed, 0);
+  assert.deepEqual(buildStore(st, st.plan).aisles, st.aisles);
+});
+
+test('renumbering an aisle moves its products with it', () => {
+  const st = store(), p = defaultPlan(st);
+  renumber(p, aislesOf(p)[2], 1);
+  applyPlan(st, p);
+  assert.deepEqual(st.aisles.map(a => a.sides.A[0].shelves[0].blocks[0].id), ['a3', 'a1', 'a2']);
+});
+
+test('new sizes reach the shelves; fewer shelves or one side takes products off and is counted', () => {
+  const st = store(), p = defaultPlan(st), a = aislesOf(p)[0];
+  Object.assign(a, { n: 4, secW: 121.92, shelves: 4, shelfH: 40, sides: 1 });
+  assert.equal(changes(st, p, width).removed, 2); // low1 on the 5th shelf, b1 on side B
+  assert.equal(changes(st, p, () => 200).over, 1);
+  applyPlan(st, p);
+  const A = st.aisles[0].sides.A;
+  assert.deepEqual([A.length, A[0].w, A[3].w, A[0].shelves.length, A[3].shelves[0].h, st.aisles[0].sides.B.length], [4, 121.92, 121.92, 4, 40, 0]);
+  assert.equal(st.aisles[1].sides.A[0].w, 304.8);
+});
+
+test('coolers share one run of doors, and each keeps its own', () => {
+  const st = store(), p = defaultPlan(st);
+  p.items.find(i => i.kind === 'cooler').n = 4;
+  const c2 = newItem(p, 'cooler'); c2.n = 3; p.items.push(c2);
+  applyPlan(st, p);
+  const ids = () => st.cooler.doors.map(d => (d.shelves[0].blocks[0] || {}).id);
+  assert.deepEqual(ids(), ['d1', 'd2', 'd3', 'd4', undefined, undefined, undefined]);
+  st.cooler.doors[4].shelves[0].blocks.push({ id: 'new', f: 1 });
+  st.plan.items.find(i => i.kind === 'cooler').n = 2;
+  applyPlan(st, st.plan);
+  assert.deepEqual(ids(), ['d1', 'd2', 'new', undefined, undefined]);
+});
+
+test('a new fixture lands on clear floor, and moving keeps it (with its endcaps) inside', () => {
+  const st = store(), p = defaultPlan(st); p.w += 600;
+  const it = newItem(p, 'aisle'); placeFree(p, it); p.items.push(it);
+  assert.equal(problems(p).overlap.size, 0);
+  it.x = -500; it.y = 99999; clampItem(p, it);
+  const b = bounds(it);
+  assert.ok(b.x === 0 && Math.abs(b.y + b.h - p.d) < .001);
+});
+
+test('gaps measure the clear floor to the next fixture', () => {
+  const st = store(), p = defaultPlan(st), g = gaps(p, aislesOf(p)[1]);
+  assert.deepEqual(g.slice(0, 2).map(x => Math.round(x.len)), [152, 152]); // 5 ft walkways
+});
+
+test('of length, sections and section width, the two typed last win', () => {
+  const type = (it, ...steps) => { let last; for (const [f, v] of steps) { Object.assign(it, solveRun(it, f, v, last)); last = f; } return [it.n, it.secW]; };
+  const a = () => ({ n: 3, secW: 300 });
+  assert.deepEqual(type(a(), ['len', 720], ['n', 6]), [6, 120]);
+  assert.deepEqual(type(a(), ['len', 720], ['secW', 120]), [6, 120]);
+  assert.deepEqual(type(a(), ['n', 6], ['len', 720]), [6, 120]);
+  assert.deepEqual(type(a(), ['secW', 120], ['n', 6]), [6, 120]);
+  assert.deepEqual(type(a(), ['n', 5]), [5, 300]);
+  assert.deepEqual(type(a(), ['len', 900]), [3, 300]);
+});

@@ -32,6 +32,7 @@ Each store and the endcap is one row in `planogram_docs`, and only rows that cha
 
 - **Home** (`#/`): 6 store cards (rename with ✏️) and the endcap card.
 - **Floor map** (`#/store/s3`): click the left half of an aisle for Side A, the right half for Side B. The cooler wall, multideck and endcap spots are clickable too.
+- **Layout editor** (`#/store/s3/layout`, Edit layout on the floor map): the store's real floor plan. Drag, turn, resize, add or remove aisles, coolers, multidecks, endcaps, checkouts and other fixtures, or type the measurements (`12 ft 6 in`, `150 in`, `380 cm`). Save draft keeps it to work on. Make final puts it on the floor map and gives the planograms the same aisles, sections, doors and shelf sizes; products stay with their aisle. Several coolers share one run of doors, numbered in order.
 - **Aisle editor** (`#/store/s3/aisle/4/B`): drag products from the tray onto shelves. Click a product, then press + or − for facings, Delete to remove, or drag it to move it. Undo and Save.
 - **Cooler** (`#/store/s3/cooler`): glass doors with 5 shelves, 5 doors at a time, with a side panel for the selected door.
 - **Multideck** (`#/store/s3/multideck`): same editor as an aisle, 3 bays.
@@ -46,6 +47,7 @@ Each store and the endcap is one row in `planogram_docs`, and only rows that cha
 - `js/data.js`: product library, categories, seed data, measurements (all guesses are marked `GUESS`).
 - `js/storage.js`: where data is saved. **For now: this browser only (localStorage).** Swap these functions for a shared backend.
 - `js/floormap.js`: the floor map SVG (from `design-source/pages.html`).
+- `js/plan.js`: store layouts (sizes, checks, applying one to the planograms), no DOM. `js/planmap.js` draws them, `js/layout.js` is the editor screen. Before a layout is made final, a copy of the store is saved as an `archive:layout:…` row.
 - `js/shelves.js`: shelf rendering, drag-and-drop and the product tray.
 - `js/editors.js`: aisle, multideck and cooler screens.
 - `js/endcap.js`, `js/sheet.js`: endcap editor, sheet import and send dialog.

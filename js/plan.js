@@ -1,0 +1,226 @@
+// Store layout ("plan"): the real floor plan of one store, in cm. No DOM here, so it can be tested.
+// st.planDraft = the layout being worked on. st.plan = the final one, shown on the store map.
+// A plan is { w, d, items }. Each item has its top-left corner (x, y), measured from the left and back walls.
+//   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
+//   Everything else: `len` × `dep`. v = it runs front to back on the plan (vertical).
+// Links to the saved planograms, so products stay where they are:
+//   aisle.from = aisle number now (null = new). cooler/multideck: from = first door now, had = how many.
+
+const FT = 30.48;
+export const CAP = 2 * FT; // GUESS: how far an endcap sticks out past the end of an aisle
+
+// GUESS: starting sizes for a newly added fixture. Every one can be typed over.
+export const KINDS = {
+  aisle: { label: 'Aisle', unit: 'Section', n: 3, secW: 4 * FT, dep: 4 * FT, shelves: 5, shelfH: 34, v: true, sides: 2, capA: true, capB: true },
+  cooler: { label: 'Cooler', unit: 'Door', n: 5, secW: 2.5 * FT, dep: 3 * FT, shelves: 5, shelfH: 40.1, v: false },
+  multideck: { label: 'Multideck', unit: 'Bay', n: 1, secW: 8 * FT, dep: 3 * FT, shelves: 5, shelfH: 27.9, v: true },
+  endcap: { label: 'Endcap', len: 4 * FT, dep: 2 * FT, v: false },
+  checkout: { label: 'Checkout', len: 6 * FT, dep: 3 * FT, v: true },
+  entrance: { label: 'Entrance', len: 8 * FT, dep: 1 * FT, v: false },
+  box: { label: 'Other', len: 6 * FT, dep: 4 * FT, v: false, name: 'Produce table' },
+};
+export const isShelving = it => it.n != null;
+const near = (a, b) => Math.abs(a - b) < .05;
+
+// ---------- measurements ----------
+// "12 ft", 12'6", 150 in, 380 cm, 3.8 m. A plain number uses the unit on screen (inches for small sizes in ft mode).
+export function parseLen(text, unit = 'ft', small = false) {
+  const t = String(text).trim().toLowerCase().replace(/[’′]/g, "'").replace(/[”″]|''/g, '"').replace(/,/g, '.');
+  const N = '(\\d+(?:\\.\\d+)?|\\.\\d+)';
+  let m;
+  if ((m = t.match(new RegExp(`^${N}$`)))) return +m[1] * (unit === 'cm' ? 1 : small ? 2.54 : FT);
+  if ((m = t.match(new RegExp(`^${N}\\s*(cm|mm|m)$`)))) return +m[1] * { cm: 1, mm: .1, m: 100 }[m[2]];
+  if ((m = t.match(new RegExp(`^${N}\\s*(?:"|in|inch|inches)$`)))) return +m[1] * 2.54;
+  if ((m = t.match(new RegExp(`^${N}\\s*(?:'|ft|feet|foot)\\s*(?:${N}\\s*(?:"|in|inch|inches)?)?$`)))) return +m[1] * FT + (+m[2] || 0) * 2.54;
+  return null;
+}
+export function fmtLen(cm, unit = 'ft', small = false) {
+  if (unit === 'cm') return `${+cm.toFixed(1)} cm`;
+  const inches = Math.round(cm / 2.54 * 4) / 4;
+  if (small) return `${inches} in`;
+  const ft = Math.floor(inches / 12), r = +(inches - ft * 12).toFixed(2);
+  return r ? (ft ? `${ft} ft ${r} in` : `${r} in`) : `${ft} ft`;
+}
+
+// ---------- shapes ----------
+export const runLen = it => isShelving(it) ? it.n * it.secW : it.len;
+// Length, number of sections and section width depend on each other. The two typed last win: `f` is the one
+// just typed, `other` the one typed before it (if any). Returns the new { n, secW }.
+export function solveRun(it, f, v, other) {
+  const two = f === 'secW' ? other || 'n' : other || 'secW', len = f === 'len' ? v : runLen(it), n = f === 'n' ? v : it.n;
+  if (f === 'len' ? two === 'n' : f === 'n' && two === 'len') return { n, secW: len / n };
+  if (f === 'len') { const m = Math.max(1, Math.round(len / it.secW)); return { n: m, secW: len / m }; }
+  if (f === 'secW') return { n: two === 'len' ? Math.max(1, Math.round(len / v)) : n, secW: v };
+  return { n, secW: it.secW };
+}
+export const body = it => ({ x: it.x, y: it.y, w: it.v ? it.dep : runLen(it), h: it.v ? runLen(it) : it.dep });
+// Endcaps sit on the ends of an aisle: capA = back (or left) end, capB = front (or right) end.
+export function caps(it) {
+  if (it.kind !== 'aisle') return [];
+  const b = body(it), out = [];
+  if (it.capA) out.push(it.v ? { x: b.x, y: b.y - CAP, w: b.w, h: CAP } : { x: b.x - CAP, y: b.y, w: CAP, h: b.h });
+  if (it.capB) out.push(it.v ? { x: b.x, y: b.y + b.h, w: b.w, h: CAP } : { x: b.x + b.w, y: b.y, w: CAP, h: b.h });
+  return out;
+}
+export function bounds(it) {
+  const r = [body(it), ...caps(it)];
+  const x = Math.min(...r.map(a => a.x)), y = Math.min(...r.map(a => a.y));
+  return { x, y, w: Math.max(...r.map(a => a.x + a.w)) - x, h: Math.max(...r.map(a => a.y + a.h)) - y };
+}
+// Keep a fixture inside the walls.
+export function clampItem(plan, it) {
+  const b = bounds(it);
+  it.x += Math.max(0, -b.x) || Math.min(0, Math.max(-b.x, plan.w - b.x - b.w));
+  it.y += Math.max(0, -b.y) || Math.min(0, Math.max(-b.y, plan.d - b.y - b.h));
+}
+const hit = (a, b, e = 1) => a.x + a.w > b.x + e && b.x + b.w > a.x + e && a.y + a.h > b.y + e && b.y + b.h > a.y + e;
+// Ids of fixtures that stand on top of each other or do not fit inside the walls.
+export function problems(plan) {
+  const bs = plan.items.map(it => [it.id, bounds(it)]), overlap = new Set(), outside = new Set();
+  bs.forEach(([id, b], i) => {
+    if (b.x < -1 || b.y < -1 || b.x + b.w > plan.w + 1 || b.y + b.h > plan.d + 1) outside.add(id);
+    bs.slice(i + 1).forEach(([id2, b2]) => { if (hit(b, b2)) { overlap.add(id); overlap.add(id2); } });
+  });
+  return { overlap, outside };
+}
+// Clear floor on each side of a fixture, up to the next fixture or the wall.
+export function gaps(plan, it) {
+  const b = bounds(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const others = plan.items.filter(o => o !== it).map(bounds);
+  const inRow = others.filter(o => o.y < b.y + b.h - 1 && o.y + o.h > b.y + 1), inCol = others.filter(o => o.x < b.x + b.w - 1 && o.x + o.w > b.x + 1);
+  const mid = (list, a, len, c) => { // measure at a height both fixtures share
+    return o => o ? (Math.max(o[a], b[a]) + Math.min(o[a] + o[len], b[a] + b[len])) / 2 : c;
+  };
+  const my = mid(inRow, 'y', 'h', cy), mx = mid(inCol, 'x', 'w', cx);
+  const best = (list, end) => list.reduce((p, o) => !p || end(o) > end(p) ? o : p, null);
+  const l = best(inRow.filter(o => o.x + o.w <= b.x + 1), o => o.x + o.w), r = best(inRow.filter(o => o.x >= b.x + b.w - 1), o => -o.x);
+  const t = best(inCol.filter(o => o.y + o.h <= b.y + 1), o => o.y + o.h), u = best(inCol.filter(o => o.y >= b.y + b.h - 1), o => -o.y);
+  return [
+    { x1: l ? l.x + l.w : 0, x2: b.x, y1: my(l), y2: my(l) },
+    { x1: b.x + b.w, x2: r ? r.x : plan.w, y1: my(r), y2: my(r) },
+    { y1: t ? t.y + t.h : 0, y2: b.y, x1: mx(t), x2: mx(t) },
+    { y1: b.y + b.h, y2: u ? u.y : plan.d, x1: mx(u), x2: mx(u) },
+  ].map(g => ({ ...g, len: Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1) })).filter(g => g.len > 2);
+}
+
+export const aislesOf = plan => plan.items.filter(it => it.kind === 'aisle');
+export const aisleNo = (plan, it) => aislesOf(plan).indexOf(it) + 1;
+// First door/bay number of a cooler or multideck (several coolers share one run of doors).
+export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
+export function titleOf(plan, it) {
+  if (it.kind === 'aisle') return `Aisle ${aisleNo(plan, it)}`;
+  if (isShelving(it)) { const a = firstNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
+  return it.name || KINDS[it.kind].label;
+}
+// Give an aisle another number; the rest shift along.
+export function renumber(plan, it, no) {
+  const list = aislesOf(plan).filter(a => a !== it);
+  list.splice(Math.max(0, Math.min(list.length, no - 1)), 0, it);
+  plan.items = plan.items.map(o => o.kind === 'aisle' ? list.shift() : o);
+}
+export const newId = plan => 'f' + (Math.max(0, ...plan.items.map(i => +i.id.slice(1) || 0)) + 1);
+export function newItem(plan, kind) {
+  const { label, unit, ...k } = KINDS[kind];
+  return { id: newId(plan), kind, name: '', x: 0, y: 0, ...k, ...(k.n ? { from: null } : {}) };
+}
+// Put a new fixture on the first clear spot (with a walkway around it if there is one), else in the middle.
+export function placeFree(plan, it) {
+  const others = plan.items.filter(o => o !== it).map(bounds), step = 15.24;
+  for (const m of [120, 60, 0]) {
+    it.x = 0; it.y = 0;
+    const o = bounds(it);
+    for (let y = 0; y + o.h <= plan.d; y += step) for (let x = 0; x + o.w <= plan.w; x += step) {
+      const b = { x: x - m, y: y - m, w: o.w + 2 * m, h: o.h + 2 * m };
+      if (!others.some(p => hit(b, p))) { it.x = x - o.x; it.y = y - o.y; return; }
+    }
+  }
+  const o = bounds(it);
+  it.x = (plan.w - o.w) / 2 - o.x; it.y = (plan.d - o.h) / 2 - o.y;
+}
+
+// ---------- plan <-> planograms ----------
+const specOf = list => list.length ? { n: list.length, secW: list[0].w, shelves: list[0].shelves.length, shelfH: (list[0].shelves[0] || {}).h || 34 } : null;
+
+// The sample layout the map has always shown, at real scale, as a starting point.
+export function defaultPlan(st) {
+  const plan = { w: 0, d: 0, items: [] }, walk = 6 * FT, gap = 5 * FT;
+  const add = (kind, o) => { const it = Object.assign(newItem(plan, kind), o); plan.items.push(it); return it; };
+  let x = KINDS.multideck.dep + walk;
+  const top = KINDS.cooler.dep + walk + CAP;
+  let long = 0;
+  st.aisles.forEach(a => {
+    const sp = specOf(a.sides.A), one = !a.sides.B.length;
+    const it = add('aisle', { ...sp, x, y: top, from: a.num, name: a.name || '', sides: one ? 1 : 2, dep: one ? 2 * FT : 4 * FT });
+    x += it.dep + gap; long = Math.max(long, runLen(it));
+  });
+  plan.w = x - gap + walk;
+  const doors = specOf(st.cooler.doors), bays = specOf(st.multideck.sides.A);
+  if (doors) { plan.w = Math.max(plan.w, doors.n * doors.secW); add('cooler', { ...doors, x: (plan.w - doors.n * doors.secW) / 2, y: 0, from: 1, had: doors.n }); }
+  if (bays) add('multideck', { ...bays, x: 0, y: top, from: 1, had: bays.n });
+  const front = top + long + CAP + walk;
+  for (let i = 0; i < 4; i++) add('checkout', { x: 3 * FT + i * 7 * FT, y: front });
+  plan.d = front + KINDS.checkout.len + walk;
+  add('entrance', { x: plan.w * .7, y: plan.d - KINDS.entrance.dep });
+  return plan;
+}
+
+// Resize a list of sections to what the plan says. Only what changed is touched, so products stay put.
+function fit(list, it, extra = {}) {
+  const sp = specOf(list);
+  const out = list.slice(0, it.n).map(s => {
+    s = JSON.parse(JSON.stringify(s));
+    if (!near(it.secW, sp.secW)) s.w = it.secW;
+    if (it.shelves !== sp.shelves) { s.shelves.length = Math.min(s.shelves.length, it.shelves); while (s.shelves.length < it.shelves) s.shelves.push({ h: it.shelfH, blocks: [] }); }
+    if (!near(it.shelfH, sp.shelfH)) s.shelves.forEach(sh => { sh.h = it.shelfH; });
+    return s;
+  });
+  while (out.length < it.n) out.push({ ...extra, w: it.secW, shelves: Array.from({ length: it.shelves }, () => ({ h: it.shelfH, blocks: [] })) });
+  return out;
+}
+// Work out the planograms a layout needs. Changes nothing: returns { plan, aisles, doors, bays }.
+export function buildStore(st, src) {
+  const plan = JSON.parse(JSON.stringify(src)), doors = [], bays = [];
+  const aisles = aislesOf(plan).map((it, i) => {
+    const old = it.from ? st.aisles[it.from - 1] : null, sides = old ? old.sides : { A: [], B: [] };
+    it.from = i + 1;
+    return { ...(old || {}), num: i + 1, name: it.name || '', sides: { ...sides, A: fit(sides.A, it), B: it.sides === 1 ? [] : fit(sides.B, it) } };
+  });
+  const run = (kind, list, out, extra) => plan.items.filter(it => it.kind === kind).forEach(it => {
+    const old = it.from ? list.slice(it.from - 1, it.from - 1 + it.had) : [];
+    it.from = out.length + 1; it.had = it.n;
+    out.push(...fit(old, it, extra));
+  });
+  run('cooler', st.cooler.doors, doors, { zone: 'Chilled' });
+  run('multideck', st.multideck.sides.A, bays);
+  return { plan, aisles, doors, bays };
+}
+const allSecs = (aisles, doors, bays) => [...aisles.flatMap(a => [...a.sides.A, ...a.sides.B]), ...doors, ...bays];
+const countBlocks = secs => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0);
+const countOver = (secs, widthOf) => secs.reduce((t, s) => t + s.shelves.filter(sh => sh.blocks.reduce((u, b) => u + widthOf(b.id) * b.f, 0) > s.w + .01).length, 0);
+// What making this layout final would do to the planograms.
+export function changes(st, plan, widthOf) {
+  const b = buildStore(st, plan), now = allSecs(st.aisles, st.cooler.doors, st.multideck.sides.A), next = allSecs(b.aisles, b.doors, b.bays);
+  return {
+    removed: countBlocks(now) - countBlocks(next),
+    over: Math.max(0, countOver(next, widthOf) - countOver(now, widthOf)),
+    aisles: [st.aisles.length, b.aisles.length], doors: [st.cooler.doors.length, b.doors.length], bays: [st.multideck.sides.A.length, b.bays.length],
+  };
+}
+export function applyPlan(st, plan) {
+  const b = buildStore(st, plan);
+  st.aisles = b.aisles;
+  st.cooler.doors = b.doors;
+  st.multideck.sides.A = b.bays;
+  st.plan = { ...b.plan, finalAt: new Date().toISOString() };
+  delete st.planDraft;
+}
+
+// Every measurement as plain text, to paste in a message.
+export function planText(name, plan, unit) {
+  const L = (v, s) => fmtLen(v, unit, s);
+  return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep`, ...plan.items.map(it => {
+    const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}`;
+    const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it.capA && (it.v ? 'back' : 'left'), it.capB && (it.v ? 'front' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
+    return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'front to back' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from back wall`;
+  })].join('\n');
+}
