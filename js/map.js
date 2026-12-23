@@ -21,7 +21,7 @@ export function mapScreen(node, route) {
       ${st.cooler.doors.length ? `<button class="arow" data-go="cooler"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Cooler wall</span><span class="mut" style="font-size:13px">${st.cooler.doors.length} doors · ${secsFill(st.cooler.doors)}%</span></button>` : ''}
       ${st.multideck.sides.A.length ? `<button class="arow" data-go="multideck"><span class="num cool">${icon('snowflake')}</span><span class="lbl">Multideck</span><span class="mut" style="font-size:13px">${st.multideck.sides.A.length} bays · ${secsFill(st.multideck.sides.A)}%</span></button>` : ''}
     </div>
-    <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or back side, B the right or front side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
+    <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or top side, B the right or bottom side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
   </div>
   <div class="card tip"></div>`;
   bindNav(node, nav);
@@ -44,7 +44,7 @@ export function mapScreen(node, route) {
     h.addEventListener('mouseenter', () => {
       if (performance.now() - born < 900) return; // ignore while zooming in
       const f = sideFill(a, side);
-      tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">Aisle ${n} · Side ${side}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A at the back, B at the front' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
+      tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">Aisle ${n} · Side ${side}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A on the top side, B on the bottom side' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
       const r = h.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
       if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
