@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText } from '../js/plan.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
 const store = () => ({
@@ -93,4 +93,12 @@ test('of length, sections and section width, the two typed last win', () => {
   assert.deepEqual(type(a(), ['secW', 120], ['n', 6]), [6, 120]);
   assert.deepEqual(type(a(), ['n', 5]), [5, 300]);
   assert.deepEqual(type(a(), ['len', 900]), [3, 300]);
+});
+
+test('notes are kept when final and are in the copied text with where they are', () => {
+  const st = store(), p = defaultPlan(st), b = bounds(aislesOf(p)[1]);
+  p.notes = [{ id: 'n1', x: b.x + 10, y: b.y + 10, text: 'Aisle is 23 ft\nnot 30' }];
+  applyPlan(st, p);
+  assert.equal(st.plan.notes.length, 1);
+  assert.match(planText('X', st.plan, 'ft'), /Note 1 \(on Aisle 2\), .* from back wall: Aisle is 23 ft \/ not 30$/);
 });
