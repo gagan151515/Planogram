@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan } from '../js/plan.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
 const store = () => ({
@@ -112,4 +112,12 @@ test('a layout file is cleaned, linked by number, and junk is refused', () => {
   const odd = readPlan(JSON.stringify({ w: 1000, d: 1000, items: [{ kind: 'constructor' }, null, { kind: 'aisle', n: 1e9, x: 'a', evil: 1 }] }), st);
   assert.deepEqual([odd.items.length, odd.items[0].n, odd.items[0].x, 'evil' in odd.items[0]], [1, 60, 0, false]);
   for (const bad of ['[]', 'null', '{}', 'nope']) assert.throws(() => readPlan(bad, st));
+});
+
+test('a layout survives the trip through a link', async () => {
+  const p = defaultPlan(store()); p.notes = [{ id: 'n1', x: 5, y: 5, text: 'Helmi’s 5 ft' }];
+  const code = await packPlan(p);
+  assert.match(code, /^[\w-]+$/);
+  assert.deepEqual(JSON.parse(await unpackPlan(code)), p);
+  await assert.rejects(unpackPlan('nonsense!'));
 });
