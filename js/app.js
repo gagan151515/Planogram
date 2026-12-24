@@ -34,9 +34,10 @@ function parse() {
     if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1], no: +parts[3] || 0 };
     if (parts[2] === 'layout') {
       // #/store/s3/layout/open/<layout>: a layout sent as a link. Shorten the address, so a reload does not open it again.
-      const open = parts[3] === 'open' ? parts[4] : null;
+      // .../layout/photos/<set>.<key> adds a set of store photos and leaves the layout alone.
+      const open = parts[3] === 'open' ? parts[4] : null, photos = parts[3] === 'photos' ? parts[4] : null;
       if (parts[3]) history.replaceState(null, '', `#/store/${encodeURIComponent(parts[1])}/layout`);
-      return { name: 'layout', store: parts[1], open };
+      return { name: 'layout', store: parts[1], open, photos };
     }
     return { name: 'map', store: parts[1] };
   }

@@ -1,6 +1,6 @@
 // Layout editor: set up a store's real floor plan by dragging fixtures or typing measurements.
 // Works on a draft (st.planDraft). "Make final" puts it on the store map and resizes the planograms to match.
-import { findStore, P } from './data.js';
+import { findStore, persist, P } from './data.js';
 import { saveArchive } from './storage.js';
 import { icon } from './icons.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, el } from './util.js';
@@ -8,6 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
+import { loadPics, picsStrip } from './sitepics.js';
 import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
 
 const UKEY = 'planogram.unit';
@@ -31,8 +32,9 @@ export function layoutScreen(node, route) {
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
     `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
-    <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button></div>
+    <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
     <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div></div>
+    <div class="lay-pics" hidden></div>
   </div>
   <div class="card side-panel lay-panel"></div>`;
   bindNav(node, nav);
@@ -73,6 +75,7 @@ export function layoutScreen(node, route) {
 
   // ---------- notes: click anywhere, type anything ----------
   const layer = $('.lay-notes', node);
+  let pics = null, shown = null; // pics: the photo strip under the map. shown: the text of the note its photo belongs to
   let placing = false, writing = null; // writing = { finish } while a note is being typed
   const setPlacing = on => { placing = on; box.classList.toggle('placing', on); $('[data-note]', node).classList.toggle('on', on); };
   function placeNotes() {
@@ -90,10 +93,17 @@ export function layoutScreen(node, route) {
   function noteNode(n) {
     const d = el(`<div class="lay-n" title="Drag to move, click to edit"><div class="t">${esc(n.text)}</div><button data-nx title="Remove note" aria-label="Remove note">${icon('x')}</button></div>`);
     d.pos = n;
+    const p = pics ? pics.find(n.text) : -1;
+    if (p >= 0) {
+      const b = el(`<button data-pic title="Show the photo" aria-label="Show the photo">${icon('image')}</button>`);
+      b.addEventListener('click', () => { if (writing) writing.finish(); pics.show(p); });
+      d.prepend(b);
+      d.classList.toggle('has-pic', true); d.classList.toggle('hl', n.text === shown);
+    }
     $('[data-nx]', d).addEventListener('click', () => { base.hist.push(); plan.notes = plan.notes.filter(o => o.id !== n.id); drawNotes(); toast('Note removed. Undo brings it back.'); });
     let p0;
     drag(d, {
-      filter: e => !e.target.closest('[data-nx],textarea'),
+      filter: e => !e.target.closest('[data-nx],[data-pic],textarea'),
       onStart() { if (writing) writing.finish(); base.hist.push(); p0 = { x: n.x, y: n.y }; },
       onMove(e, dx, dy) { n.x = Math.max(0, Math.min(plan.w, p0.x + dx / fitNow.k)); n.y = Math.max(0, Math.min(plan.d, p0.y + dy / fitNow.k)); placeNotes(); },
       onClick() { write(n, d); },
@@ -344,6 +354,22 @@ export function layoutScreen(node, route) {
     });
   }
 
+  // ---------- store photos: a strip under the map, open only when asked for ----------
+  const picBtn = $('[data-pics]', node);
+  async function usePics(code, link) {
+    let list;
+    try { list = await loadPics(code); }
+    catch (e) { toast(link ? 'That link does not hold store photos' : 'The store photos could not be loaded', 'ac'); return; }
+    if (!node.isConnected) return;
+    if (link && st.photos !== code) { st.photos = code; persist(); }
+    if (pics) pics.destroy();
+    pics = picsStrip($('.lay-pics', node), code, list, note => { shown = note; picBtn.classList.toggle('on', note != null); $$('.lay-n', layer).forEach(d => d.classList.toggle('hl', note != null && d.pos.text === note)); });
+    picBtn.hidden = false;
+    if (!writing) drawNotes();
+    if (link) pics.show(0);
+  }
+  picBtn.addEventListener('click', () => { if (pics.open) pics.hide(); else pics.show(0); });
+
   $('[data-final]', node).addEventListener('click', () => {
     const c = changes(st, plan, id => (P[id] ? P[id].w : 10)), pr = problems(plan), bad = new Set([...pr.overlap, ...pr.outside]).size;
     const row = (l, [a, b]) => `<div class="kv"><span class="mut">${l}</span><b>${a === b ? b : `${a} → ${b}`}</b></div>`;
@@ -389,8 +415,9 @@ export function layoutScreen(node, route) {
   addEventListener('keydown', base.key);
   const ro = new ResizeObserver(draw); ro.observe(box);
   const leave0 = base.leave;
-  base.leave = () => { if (writing) writing.finish(); ro.disconnect(); leave0(); };
+  base.leave = () => { if (writing) writing.finish(); ro.disconnect(); if (pics) pics.destroy(); leave0(); };
   drawNotes(); panel();
+  if (route.photos || st.photos) usePics(route.photos || st.photos, !!route.photos);
   if (route.open) setTimeout(() => openLink(route.open));
   return base;
 }

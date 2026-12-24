@@ -668,3 +668,19 @@ h1{font-size:50px;color:var(--acc)}
 .ht-grip{position:absolute;left:0;right:0;bottom:-6px;height:22px;z-index:6;cursor:ns-resize;touch-action:none}
 .ht-grip::before{content:"";position:absolute;left:50%;top:9px;width:44px;height:6px;margin-left:-22px;border-radius:9px;background:#fff;border:1.5px solid var(--acc)}
 .ht-grip:hover::before,.ht-grip.on::before{background:var(--acc)}
+/* store photos: a strip under the map in the layout editor */
+.lay-picbtn.on{background:var(--acc);color:#fff}
+.lay-pics{flex:none;height:min(280px,36vh);display:flex;gap:16px;border-top:1px solid var(--line,#e5ded2);padding-top:12px}
+.lay-pics[hidden],.lay-picbtn[hidden]{display:none!important}
+.lay-pic{flex:1;min-width:0;border:0;padding:0;border-radius:12px;overflow:hidden;background:#efebe3;cursor:zoom-in}
+.lay-pic img{display:block;width:100%;height:100%;object-fit:contain}.lay-pic img:not([src]){visibility:hidden}
+.lay-pic-side{width:250px;flex:none;display:flex;flex-direction:column;gap:7px;font-size:14px;line-height:1.4;overflow:auto}
+.lay-pic-side .mut{font-size:13px}
+.lay-pic-tabs{display:flex;flex-wrap:wrap;gap:6px}.lay-pic-tabs .on{background:var(--acc);color:#fff}
+.lay-pic-nav{display:flex;gap:6px;margin-top:auto}
+.lay-pic-dlg{width:min(1500px,94vw)!important;max-width:none!important}
+.lay-pic-big{display:block;width:100%;max-height:78vh;object-fit:contain;margin-top:12px;border-radius:10px}
+.lay-n.has-pic{padding-left:30px}.lay-n.hl{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.lay-n [data-pic]{position:absolute;left:5px;top:4px;width:20px;height:20px;border:0;padding:0;background:none;color:var(--acc);display:grid;place-items:center;cursor:pointer}
+.lay-n [data-pic] .ic{width:15px;height:15px}
+.map-card .lay-pics svg{width:16px;height:16px}

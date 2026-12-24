@@ -1,0 +1,67 @@
+// Store photos next to the layout editor, one set per store, to answer the open questions on the layout.
+// The pictures sit locked (AES-GCM) in layouts/photos/<set>/, and the key is only in the link and in the store's
+// saved record (st.photos = "<set>.<key>"), so they can't be seen from this public site or its repository.
+import { esc, $, $$, dialog, toast } from './util.js';
+import { icon } from './icons.js';
+import { unlockBytes } from './plan.js';
+
+const CODE = /^([a-z0-9-]+)\.([\w-]+)$/i;
+async function fetchLocked(set, file, key) {
+  const r = await fetch(`layouts/photos/${set}/${file}.bin`);
+  if (!r.ok) throw new Error('no such photo');
+  return unlockBytes(new Uint8Array(await r.arrayBuffer()), key);
+}
+
+// Read what is in a set: [{ note, title, ask, pics: [{ file, label }] }]. `note` is the text of the layout note it belongs to.
+export async function loadPics(code) {
+  const m = CODE.exec(code || '');
+  if (!m) throw new Error('not a photo link');
+  const list = JSON.parse(new TextDecoder().decode(await fetchLocked(m[1], 'index', m[2])));
+  if (!Array.isArray(list) || !list.length) throw new Error('no photos');
+  return list;
+}
+
+// The strip under the map. It takes its own room, so nothing on the map is covered. onShow(note text or null) marks the note.
+export function picsStrip(node, code, list, onShow) {
+  const [, set, key] = CODE.exec(code), urls = new Map();
+  let at = -1, pic = 0, gone = false;
+  const url = file => {
+    if (!urls.has(file)) urls.set(file, fetchLocked(set, file, key).then(b => URL.createObjectURL(new Blob([b], { type: 'image/webp' }))));
+    return urls.get(file);
+  };
+  async function image() {
+    const q = list[at], p = q.pics[pic], img = $('img', node);
+    $$('[data-p]', node).forEach(b => { b.classList.toggle('on', +b.dataset.p === pic); b.setAttribute('aria-pressed', +b.dataset.p === pic); });
+    img.removeAttribute('src'); img.alt = `${q.title}: ${p.label}`;
+    try { const u = await url(p.file); if (!gone && at >= 0 && list[at].pics[pic] === p) img.src = u; }
+    catch (e) { urls.delete(p.file); if (!gone) toast('That photo could not be loaded', 'ac'); }
+  }
+  function show(i) {
+    at = (i + list.length) % list.length;
+    const q = list[at];
+    pic = Math.max(0, q.pics.findIndex(p => p.best));
+    node.hidden = false;
+    node.innerHTML = `<button class="lay-pic" data-big title="Open it bigger"><img alt=""></button>
+      <div class="lay-pic-side">
+        <div class="lay-h"><span class="mut">Photo ${at + 1} of ${list.length}</span><button class="pill flat sm" data-close aria-label="Close photos">${icon('x')}</button></div>
+        <b>${esc(q.title)}</b><div class="mut">${esc(q.ask)}</div>
+        <div class="lay-pic-tabs">${q.pics.map((p, j) => `<button class="chip" data-p="${j}">${esc(p.label)}</button>`).join('')}</div>
+        <div class="row lay-pic-nav"><button class="pill flat sm" data-go="-1">${icon('arrow-left')} Back</button><button class="pill flat sm" data-go="1">Next</button></div>
+      </div>`;
+    $$('[data-p]', node).forEach(b => b.addEventListener('click', () => { pic = +b.dataset.p; image(); }));
+    $$('[data-go]', node).forEach(b => b.addEventListener('click', () => show(at + +b.dataset.go)));
+    $('[data-close]', node).addEventListener('click', hide);
+    $('[data-big]', node).addEventListener('click', () => {
+      const src = $('img', node).src;
+      if (src) dialog(`<div class="lay-h"><h2>${esc(q.title)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div><img class="lay-pic-big" src="${src}" alt="${esc(q.title)}">`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); });
+    });
+    image(); onShow(q.note);
+  }
+  function hide() { at = -1; node.hidden = true; node.innerHTML = ''; onShow(null); }
+  return {
+    show, hide,
+    get open() { return at >= 0; },
+    find: text => list.findIndex(q => q.note === text),
+    destroy() { gone = true; urls.forEach(p => p.then(URL.revokeObjectURL, () => {})); },
+  };
+}
