@@ -680,8 +680,6 @@ h1{font-size:50px;color:var(--acc)}
 .flow .shf{overflow:visible}.flow .shf .row{display:contents}
 .flow .blk{z-index:1}.flow .blk.sel{z-index:5}.flow .shf .gauge{z-index:2}.flow .shf .ins{z-index:6}
 .secs.flow .blk .col img,.secs.cool .blk .col img,.secs.run .blk .col img{object-fit:fill} /* a product taller than its shelf (a guessed size) still fills its width */
-/* photos are cropped a little differently: products of the same size are drawn the same size */
-.secs.flow .blk[style*="--ar"] .col img,.secs.cool .blk[style*="--ar"] .col img,.secs.run .blk[style*="--ar"] .col img{aspect-ratio:var(--ar)}
 .look-shelves,.secs.own{--end:var(--upright)}
 .secs.flow.own{gap:0;padding:0 16px 6px}
 .secs.flow.own .sec .box,.secs.look-shelves .sec .box{padding:0;border-radius:0;position:relative}

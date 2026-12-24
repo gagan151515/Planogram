@@ -73,8 +73,7 @@ export function keepTypedSizes(items) {
   });
 }
 
-// Bring the planogram products (P) up to date. `real` = the size is known, so the photo is drawn at exactly that size.
-// `fit: false` in the library = the photo shows the pack from another side, so it keeps its own shape.
+// Bring the planogram products (P) up to date.
 export function applyToProducts(P) {
-  Object.values(P).forEach(p => { const z = sizeFor(p); if (z) { p.w = z.w; p.h = z.h; p.real = !z.est && libOf(p).fit !== false; } });
+  Object.values(P).forEach(p => { const z = sizeFor(p); if (z) { p.w = z.w; p.h = z.h; } });
 }
