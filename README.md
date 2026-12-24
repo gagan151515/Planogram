@@ -56,7 +56,7 @@ Each store and the endcap is one row in `planogram_docs`, and only rows that cha
 - `js/editors.js`: aisle, multideck and cooler screens.
 - `js/endcap.js`, `js/sheet.js`: endcap editor, sheet import and send dialog.
 - `js/products.js`: product data for planograms and endcaps. Both read `data/library.json`, so change a product there once. Sizes typed on the endcap are saved in the shared settings and used on both.
-- `data/`: `library.json` (all products; `aisle: true` = offered on planograms; `est: true` = size is a guess), `planner.json` from the handoff.
+- `data/`: `library.json` (all products; `aisle: true` = offered on planograms; `est: true` = size is a guess; `was` = size and photo before a correction, kept by endcaps that already had the product), `planner.json` from the handoff.
 - `tests/`: `node --test tests/*.test.mjs`.
 
 ## Guesses to replace

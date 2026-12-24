@@ -36,12 +36,24 @@ function sizeFor(it) {
 export function syncItem(it) {
   if (it.kind === 'sign') return false;
   const before = JSON.stringify(it), lib = libOf(it), z = sizeFor(it);
-  if (lib && lib.photo) it.lib = lib.photo;
-  if (z && !(z.est && it.w && it.h && !it.est)) { // a guess never replaces a real size
+  const was = lib && lib.was || {}; // an item already on an endcap keeps the size and photo it was planned with
+  if (lib && lib.photo && !(it.lib && it.lib === was.photo)) it.lib = lib.photo;
+  if (z && !(z.est && it.w === was.w && it.h === was.h) && !(z.est && it.w && it.h && !it.est)) { // a guess never replaces a real size
     it.w = z.w; it.h = z.h;
     if (z.est) it.est = z.est; else delete it.est;
   }
   return JSON.stringify(it) !== before;
+}
+
+// A sent endcap from before a product was corrected (`was` in the library) is shown with the size and photo it was sent with.
+// Items from the Weekly Specials Form carry their own; the ones that only point at a product get them here.
+const CORRECTED = '2026-12-24T19:30:00Z';
+export function asSent(ec, sentAt) {
+  if (sentAt && Date.parse(sentAt) < Date.parse(CORRECTED)) ec.items.forEach(it => {
+    const p = it.id && BY_ID[it.id];
+    if (p && p.was) Object.assign(it, { id: null, plu: it.plu || p.plu, w: p.was.w, h: p.was.h, lib: p.was.photo });
+  });
+  return ec;
 }
 
 // Staff typed a real size on an item: use it for that product everywhere.

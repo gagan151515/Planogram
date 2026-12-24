@@ -10,6 +10,7 @@ import { sendEndcapDialog } from './send.js';
 import { esc, $, $$, toast, clone } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { bayHTML } from './shelves.js';
+import { asSent } from './products.js';
 import { nav } from './app.js';
 
 const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -68,6 +69,7 @@ export function historyScreen(node) {
     try { data = await getArchive(id); } catch (e) { pane.innerHTML = `<div style="color:var(--red)">${esc(e.message)}</div>`; return; }
     if (openId !== id || !data) return;
     if (r.meta.kind === 'endcap') {
+      asSent(data, r.meta.sentAt || r.meta.at);
       const sentOne0 = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
       const again = (r.meta.resent || []).map(x => `<br>Sent again ${fmt(x.at)} to ${esc(x.to.join(', '))}`).join('');
       const sentNote = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '') ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}${r.meta.sentTo ? ' to ' + esc(r.meta.sentTo.join(', ')) : ''}` : `Saved ${fmt(r.meta.at)}, not sent yet`;
