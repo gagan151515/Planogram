@@ -1,7 +1,7 @@
 // Run with: node --test tests/*.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { setLibrary, useSizes, syncItem, saveSize, keepTypedSizes, applyToProducts } from '../js/products.js';
+import { setLibrary, useSizes, syncItem, asSent, saveSize, keepTypedSizes, applyToProducts } from '../js/products.js';
 
 const juice = { id: 'c1', plu: '6280000001', name: 'Juice', brand: 'Bog', w: 9.5, h: 30, est: true, photo: 'img/lib/c1.webp' };
 const jam = { id: 'c2', plu: '6280000002', name: 'Jam', brand: 'Dalfour', w: 7, h: 11, photo: 'img/lib/c2.webp' };
@@ -69,4 +69,16 @@ test('an old size that only differs by being turned is not mistaken for a typed 
   const it = { key: 'a', plu: '6280000002', w: 11.2, h: 6.8 };
   keepTypedSizes([it]); syncItem(it);
   assert.deepEqual([it.w, it.h, Object.keys(sizes)], [7, 11, []]);
+});
+
+test('a corrected product keeps its old size and photo on endcaps that already had it; new items get the new ones', () => {
+  setLibrary([{ id: 'x1', plu: '111', w: 8.7, h: 28, est: true, photo: 'new.webp', was: { w: 12, h: 28, photo: 'old.webp' } }]);
+  useSizes({});
+  const old = { plu: '111', w: 12, h: 28, est: 3, lib: 'old.webp' }, fresh = { plu: '111', w: 10, h: 20, est: 1, lib: '' };
+  assert.equal(syncItem(old), false);
+  syncItem(fresh);
+  assert.deepEqual([fresh.w, fresh.h, fresh.lib], [8.7, 28, 'new.webp']);
+  const sent = () => ({ items: [{ id: 'x1', f: 2 }] });
+  assert.deepEqual(asSent(sent(), '2026-12-20T00:00:00Z').items[0], { id: null, f: 2, plu: '111', w: 12, h: 28, lib: 'old.webp' });
+  assert.equal(asSent(sent(), '2027-01-05T00:00:00Z').items[0].id, 'x1');
 });
