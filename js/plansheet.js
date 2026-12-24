@@ -59,7 +59,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         taken.push(spot);
         names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${t ? `<text y="0" font-size="9" font-weight="700">${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);
       }
-    } else if (it.kind === 'corner') s += label(b, 'CORNER', 8, '', 4, 1.3);
+    } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
     else s += label(b, titleOf(plan, it).toUpperCase(), it.kind === 'entrance' ? 9 : 10, it.kind === 'entrance' ? 'font-weight="700" style="fill:#fff"' : 'font-weight="600"', 4, .72);
     s += '</g>';
   });
