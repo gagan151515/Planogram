@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 // The site only queues the email; your Google script (apps-script/EndcapPush.gs) sends it from your account.
 import { remote, queueMail, mailStatus } from './storage.js';
 import { ecViewHTML, ecViewImage, isSign } from './ecview.js';
-import { state } from './data.js';
+import { state, itemW } from './data.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 
 const fmtDate = d => { if (!d) return ''; const t = new Date(d + 'T12:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -26,10 +26,19 @@ export function sendEndcapDialog(ec, opts = {}) {
     </div><div><div class="mut" style="font-size:13px;margin-bottom:6px">What the stores will see</div><div class="send-pv" data-pv>${ecViewHTML(ec, 250)}</div></div></div>
     <div class="foot"><span class="mut" style="font-size:12px;max-width:300px" data-note>${remote ? esc(opts.note || '') : 'Emails need the shared database. This copy only works in this browser.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${label()}</button></span></div>`, (d, close) => {
     const ok = $('[data-ok]', d), note = $('[data-note]', d);
+    // A shelf wider than the endcap can't be sent: stores would get a picture that doesn't match the real shelf.
+    const KK = Object.fromEntries((ec.items || []).map(i => [i.key, i]));
+    const over = [ec.shelves, ec.shelves2].flatMap((rows, c) => (rows || []).map((row, ri) => { const used = row.map(k => KK[k]).filter(Boolean).reduce((t, it) => t + itemW(it) * (it.f || 1), 0); return used > ec.w + .01 ? `Endcap ${c + 1} · shelf ${ri + 1} (${Math.round(used / ec.w * 100)}%)` : null; }).filter(Boolean));
+    const blocked = () => { if (!over.length) return false; ok.disabled = true; ok.innerHTML = `${icon('x')} Can't send yet`; return true; };
+    if (over.length) {
+      $('.foot', d).insertAdjacentHTML('beforebegin', `<div class="send-block">${icon('triangle-alert')}<div><b>${over.length === 1 ? 'This shelf is' : 'These shelves are'} too full to send:</b> ${over.map(esc).join(', ')}.<br>Take a facing off or move an item to another shelf so it fits, then send.</div></div>`);
+      $$('[data-test]', d).forEach(b => { b.disabled = true; });
+      blocked();
+    }
     $$('.srow', d).forEach(r => r.addEventListener('click', () => {
       const id = r.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id);
       $('.chk', r).classList.toggle('on', pick.has(id)); $('.chk', r).textContent = pick.has(id) ? '✓' : '';
-      ok.innerHTML = `${icon('send')} Send to ${label()}`; ok.disabled = !pick.size;
+      ok.innerHTML = `${icon('send')} Send to ${label()}`; ok.disabled = !pick.size; blocked();
     }));
     $('[data-x]', d).addEventListener('click', close);
     const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (from && to && to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };

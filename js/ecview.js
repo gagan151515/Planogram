@@ -1,5 +1,6 @@
 // A view-only drawing of both endcaps, the same as on the endcap screen: true sizes, facings,
-// stacking and steel shelves. A shelf that is too full is drawn a little smaller so every item shows.
+// stacking and steel shelves. A shelf that is too full is drawn at its real size and marked in red
+// (it is never squeezed to look like it fits).
 // Used by History, the Send preview and the picture that is emailed to the stores.
 import { P, itemW, itemH } from './data.js';
 import { photoOf } from './photos.js';
@@ -37,8 +38,8 @@ export function ecViewHTML(ec, unitW = 360) {
   const unit = (rows, sign, c) => `<div class="ec-unit ecv-unit" style="width:${unitW}px"><div class="ec-sign">${esc(sign || '')}</div><div class="ec-body">${rows.map((row, ri) => {
     const its = row.map(k => K[k]).filter(Boolean);
     const used = its.reduce((t, it) => t + itemW(it) * (it.f || 1), 0);
-    const k = used > ec.w ? ec.w / used : 1;
-    return `<div class="ec-shelf${(ec.eye || []).includes(ri) ? ' eye' : ''}" style="height:${shelfH / ec.w * 100}cqw">${its.map(it => {
+    const k = 1, over = used > ec.w + .01;
+    return `<div class="ec-shelf${(ec.eye || []).includes(ri) ? ' eye' : ''}${over ? ' ecv-over' : ''}" style="height:${shelfH / ec.w * 100}cqw">${over ? `<span class="ecv-tag">Too full · ${Math.round(used / ec.w * 100)}%</span>` : ''}${its.map(it => {
       if (isSign(it)) return `<div class="it sign" style="width:${itemW(it) / ec.w * 100 * k}%">${signHTML(it, ec.w, k)}</div>`;
       const f = it.f || 1, st = it.s || 1, src = srcOf(it);
       const one = src ? `<img src="${src}" alt="">` : `<span class="ph" style="height:${itemH(it) / ec.w * 100 * k}cqw">${esc((it.name || '').slice(0, 28))}</span>`;
