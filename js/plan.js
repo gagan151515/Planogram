@@ -38,11 +38,8 @@ export const realFixtures = st => REAL.includes(st.id);
 const OWN_HEIGHTS = ['s4', 's5']; // LFM Maple Ridge (207 St) and LFM Maple Ridge (Lougheed)
 export const ownHeights = st => OWN_HEIGHTS.includes(st.id);
 // Stores that can add shelves that fill a corner.
-const CORNERS = ['s4', 's5']; // LFM Maple Ridge (207 St) and LFM Maple Ridge (Lougheed)
+const CORNERS = ['s5']; // LFM Maple Ridge (Lougheed)
 export const cornerShelves = st => CORNERS.includes(st.id);
-// Stores where a fixture can have curved corners.
-const CURVES = ['s4']; // LFM Maple Ridge (207 St)
-export const curvedCorners = st => CURVES.includes(st.id);
 export const CORNER_AT = { tl: 'Top left', tr: 'Top right', br: 'Bottom right', bl: 'Bottom left' };
 export const CORNER_FRONT = { straight: 'Straight across', curved: 'Curved in' };
 export function lookOf(it) {
@@ -104,19 +101,6 @@ export function bounds(it) {
   const r = [body(it), ...caps(it)];
   const x = Math.min(...r.map(a => a.x)), y = Math.min(...r.map(a => a.y));
   return { x, y, w: Math.max(...r.map(a => a.x + a.w)) - x, h: Math.max(...r.map(a => a.y + a.h)) - y };
-}
-// Which corners of a rectangle of `it` are curved: [top left, top right, bottom right, bottom left]. Only free outer
-// corners are: one against a wall or another fixture stays square, and so does the end of an aisle under its endcap.
-export function curves(plan, it, r) {
-  if (!it.curved) return [false, false, false, false];
-  const e = 5, own = [body(it), ...caps(it)].filter(o => o.x !== r.x || o.y !== r.y), others = [...own, ...plan.items.filter(o => o !== it).map(bounds)];
-  return [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(([x, y]) =>
-    x > e && y > e && x < plan.w - e && y < plan.d - e && !others.some(o => x > o.x - e && x < o.x + o.w + e && y > o.y - e && y < o.y + o.h + e));
-}
-// A rectangle with the corners in `on` rounded by R.
-export function curvedPath(x, y, w, h, on, R) {
-  const [a, b, c, d] = on.map(q => q ? Math.min(R, w / 2, h / 2) : 0), n = v => +v.toFixed(2), arc = (q, px, py) => q ? ` A${n(q)},${n(q)} 0 0 1 ${n(px)},${n(py)}` : '';
-  return `M${n(x + a)},${n(y)} L${n(x + w - b)},${n(y)}${arc(b, x + w, y + b)} L${n(x + w)},${n(y + h - c)}${arc(c, x + w - c, y + h)} L${n(x + d)},${n(y + h)}${arc(d, x, y + h - d)} L${n(x)},${n(y + a)}${arc(a, x + a, y)} Z`;
 }
 // Keep a fixture inside the walls.
 export function clampItem(plan, it) {
@@ -325,7 +309,6 @@ export function readPlan(text, st) {
     const it = newItem(plan, o.kind);
     it.name = str(o.name, 40); it.v = !!o.v;
     if (Object.hasOwn(LOOKS[it.kind] || {}, o.look)) it.look = o.look;
-    if (o.curved === true && curvedCorners(st)) it.curved = true;
     it.x = num(o.x, 0, 15000, 0); it.y = num(o.y, 0, 15000, 0); it.dep = num(o.dep, 10, 1500, it.dep);
     if (isShelving(it)) {
       it.n = Math.round(num(o.n, 1, 60, it.n)); it.secW = num(o.secW, 20, 610, it.secW);

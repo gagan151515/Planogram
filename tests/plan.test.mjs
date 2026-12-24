@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, caps, curves, curvedPath } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath } from '../js/plan.js';
 import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves } from '../js/ends.js';
 import { totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from '../js/heights.js';
@@ -269,23 +269,6 @@ test('corner shelves are read for the store that has them, and point at their co
   assert.ok(!readPlan(JSON.stringify(p), store()).items.some(i => i.kind === 'corner')); // the other stores skip them
   assert.equal(cornerPath({ at: 'tl', front: 'straight' }, 0, 0, 40, 20), 'M0,0 L40,0 L0,20 Z');
   assert.equal(cornerPath({ at: 'br', front: 'curved' }, 0, 0, 40, 20), 'M40,20 L0,20 L0,10 Q30,10 30,0 L40,0 Z');
-});
-
-test('curved corners: free outer corners only, and only for the store that has them', () => {
-  const plan = { w: 3000, d: 2000, items: [] }, box = (x, y) => ({ kind: 'box', x, y, len: 300, dep: 100, v: false, curved: true });
-  const a = box(0, 500), b = box(1000, 500), c = box(1300, 500), aisle = { kind: 'aisle', x: 1000, y: 1000, n: 2, secW: 122, dep: 122, v: false, capA: true, capB: false, curved: true };
-  plan.items.push(a, b, c, aisle);
-  const on = it => curves(plan, it, { x: it.x, y: it.y, w: it.len, h: it.dep });
-  assert.deepEqual(on(a), [false, true, true, false]);  // its back is against the left wall
-  assert.deepEqual(on(b), [true, false, false, true]);  // c stands right next to it
-  const [cap] = caps(aisle);
-  assert.deepEqual(curves(plan, aisle, cap), [true, false, false, true]);
-  assert.deepEqual(curves(plan, aisle, { x: 1000, y: 1000, w: 244, h: 122 }), [false, true, true, false]);
-  assert.deepEqual(curves(plan, { ...b, curved: false }, { x: 1000, y: 500, w: 300, h: 100 }), [false, false, false, false]);
-  assert.equal(curvedPath(0, 0, 40, 20, [false, true, false, false], 5), 'M0,0 L35,0 A5,5 0 0 1 40,5 L40,20 L0,20 L0,0 Z');
-  const st = { ...store(), id: 's4' }, p = defaultPlan(st); p.items[0].curved = true;
-  assert.equal(readPlan(JSON.stringify(p), st).items[0].curved, true);
-  assert.equal(readPlan(JSON.stringify(p), store()).items[0].curved, undefined);
 });
 
 test('eye level follows the real heights', () => {

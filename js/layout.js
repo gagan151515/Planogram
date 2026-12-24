@@ -8,7 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
-import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, curvedCorners, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -208,7 +208,6 @@ export function layoutScreen(node, route) {
         ${field('len', 'Length')}${field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
         ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
         ${it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
-        ${curvedCorners(st) && it.kind !== 'corner' && it.kind !== 'entrance' ? `<div class="lay-cs">${check('curved', 'Curved corners')}</div>` : ''}
         ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('capA', it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('capB', it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
         ${realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
@@ -242,7 +241,7 @@ export function layoutScreen(node, route) {
     const it = item(), b = it && bounds(it);
     const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
     $$('[data-f]', side).forEach(i => { i.value = v[i.dataset.f] ?? ''; });
-    if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB, curved: it.curved }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); $('.lay-ttl', side).textContent = titleOf(plan, it); }
+    if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); $('.lay-ttl', side).textContent = titleOf(plan, it); }
   }
   function status() {
     const s = $('.lay-state', side);
