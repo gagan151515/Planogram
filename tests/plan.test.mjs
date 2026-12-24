@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, entranceDown, caps, spotOf } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, entranceDown, caps, spotOf } from '../js/plan.js';
 import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
@@ -349,4 +349,30 @@ test('a note points at its own spot, else at the one of its photo, else at the n
   turnPlan(p); turnPlan(p);
   assert.deepEqual(spotOf(p, p.notes[0]), { x: p.w - 5, y: p.d - 6 });
   assert.deepEqual(spotOf(p, n, q), { x: p.w - 5, y: p.d - 6 });
+});
+
+test('four turns bring any fixture back, and each turn keeps its middle', () => {
+  const p = defaultPlan(store()); p.w = p.d = 6000;
+  for (const kind of Object.keys(KINDS)) {
+    const it = newItem(p, kind); it.x = it.y = 2500; p.items.push(it);
+    const was = structuredClone(it), a = bounds(it);
+    turnItem(p, it);
+    const b = bounds(it);
+    assert.ok(Math.abs(a.w - b.h) < .01 && Math.abs(a.h - b.w) < .01, kind);
+    for (let i = 0; i < 3; i++) turnItem(p, it);
+    assert.ok(Math.abs(it.x - was.x) < .01 && Math.abs(it.y - was.y) < .01, kind);
+    assert.deepEqual({ ...it, x: 0, y: 0 }, { ...was, x: 0, y: 0 });
+  }
+});
+
+test('a copy goes right beside its original, on clear floor, turned the same way', () => {
+  const p = defaultPlan(store()); p.w = p.d = 3000; p.items = [];
+  const a = newItem(p, 'checkout'); a.x = a.y = 1000; a.v = true; p.items.push(a);
+  for (let i = 0; i < 6; i++) {
+    const c = { ...structuredClone(a), id: 'c' + i };
+    placeNext(p, c, a); p.items.push(c);
+    if (!i) assert.ok(c.y === a.y && c.x > a.x && c.x - a.x < 400);
+    assert.equal(c.v, true);
+  }
+  assert.equal(problems(p).overlap.size + problems(p).outside.size, 0);
 });

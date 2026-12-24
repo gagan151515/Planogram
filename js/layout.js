@@ -9,7 +9,7 @@ import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
-import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -33,7 +33,8 @@ export function layoutScreen(node, route) {
     `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
     <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
-    <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div></div>
+    <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div>
+      <div class="lay-tools" hidden><button data-t="turn" title="Turn it 90 degrees (R)">${icon('refresh-cw')} Turn 90°</button><button data-t="copy" title="Add another one next to it (Ctrl or Cmd + C, then V)">${icon('copy')} Copy</button><button data-t="del" title="Remove (Delete)" aria-label="Remove">${icon('trash-2')}</button></div></div>
     <div class="lay-pics" hidden></div>
   </div>
   <div class="card side-panel lay-panel"></div>`;
@@ -53,18 +54,20 @@ export function layoutScreen(node, route) {
     const mark = (r, cls) => `<rect class="${cls}" x="${X(r.x) - 3}" y="${Y(r.y) - 3}" width="${r.w * k + 6}" height="${r.h * k + 6}" rx="5"/>`;
     let s = `<text x="${X(plan.w / 2)}" y="${Y(0) - 9}" text-anchor="middle" class="lay-wall">${L(plan.w)} wide</text><text transform="translate(${X(0) - 10},${Y(plan.d / 2)}) rotate(-90)" text-anchor="middle" class="lay-wall">${L(plan.d)}</text>`;
     plan.items.forEach(it => { if (it.id !== sel && (pr.overlap.has(it.id) || pr.outside.has(it.id))) s += mark(bounds(it), 'lay-bad'); });
-    const it = item();
+    const it = item(), busy = []; // what the buttons must not cover
     if (it) {
       const b = bounds(it), bad = pr.overlap.has(it.id) || pr.outside.has(it.id);
       s += mark(b, 'lay-sel' + (bad ? ' bad' : ''));
       gaps(plan, it).forEach(g => {
         const t = L(unit === 'cm' ? Math.round(g.len) : Math.round(g.len / 2.54) * 2.54), w = t.length * 6.4 + 10, cx = (X(g.x1) + X(g.x2)) / 2, cy = (Y(g.y1) + Y(g.y2)) / 2;
+        busy.push([cx - w / 2, cy - 9, w, 18]);
         s += `<line class="lay-gap" x1="${X(g.x1)}" x2="${X(g.x2)}" y1="${Y(g.y1)}" y2="${Y(g.y2)}"/><rect x="${cx - w / 2}" y="${cy - 9}" width="${w}" height="18" rx="9" fill="#8a2a2a" pointer-events="none"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" fill="#fff" pointer-events="none">${t}</text>`;
       });
       const hx = it.v ? X(b.x + b.w / 2) : X(b.x + b.w) + 3, hy = it.v ? Y(b.y + b.h) + 3 : Y(b.y + b.h / 2);
       s += `<rect class="lay-grip" data-grip x="${hx - (it.v ? 14 : 6)}" y="${hy - (it.v ? 6 : 14)}" width="${it.v ? 28 : 12}" height="${it.v ? 12 : 28}" rx="6" style="cursor:${it.v ? 'ns' : 'ew'}-resize"><title>Drag to make it longer or shorter</title></rect>`;
     }
     svg.insertAdjacentHTML('beforeend', s);
+    placeTools(busy);
     $$('[data-hit]', side).forEach(r => r.classList.toggle('hl', r.dataset.hit === sel));
     const warn = $('.lay-warn', side);
     if (warn) {
@@ -72,6 +75,22 @@ export function layoutScreen(node, route) {
       warn.textContent = out.length ? out.join(' · ') + ' (dashed in red)' : '';
     }
   }
+
+  // Turn, Copy and Remove right by the selected fixture, on the first side where they cover neither it nor its red labels.
+  const tools = $('.lay-tools', node);
+  function placeTools(busy) {
+    const it = item();
+    tools.hidden = !it;
+    if (!it) return;
+    const b = bounds(it), { k, ox, oy } = fitNow, w = tools.offsetWidth, h = tools.offsetHeight, G = 14;
+    const x = ox + b.x * k, y = oy + b.y * k, bw = b.w * k, bh = b.h * k, mid = x + bw / 2 - w / 2, up = y - h - G, down = y + bh + G;
+    const fit = ([l, t]) => [Math.max(0, Math.min(box.clientWidth - w, l)), Math.max(0, Math.min(box.clientHeight - h, t))];
+    const spots = [[mid, up], [mid, down], [x + bw + G, up], [x - w - G, up], [x + bw + G, down], [x - w - G, down], [mid, up - 24], [mid, down + 24], [x + bw + G, y + G], [x - w - G, y + G]].map(fit);
+    const covers = ([l, t]) => [[x - 6, y - 6, bw + 12, bh + 12], ...busy].reduce((sum, [a, c, aw, ch]) => sum + Math.max(0, Math.min(l + w, a + aw) - Math.max(l, a)) * Math.max(0, Math.min(t + h, c + ch) - Math.max(t, c)), 0);
+    const [l, t] = spots.reduce((best, p) => covers(p) < covers(best) ? p : best);
+    tools.style.left = l + 'px'; tools.style.top = t + 'px';
+  }
+  $$('[data-t]', tools).forEach(b => b.addEventListener('click', () => ({ turn, copy: () => duplicate(), del: remove })[b.dataset.t]()));
 
   // ---------- notes: click anywhere, type anything ----------
   const layer = $('.lay-notes', node);
@@ -197,7 +216,7 @@ export function layoutScreen(node, route) {
     e.preventDefault(); e.stopPropagation();
     setPlacing(false); noteAt(e);
   }, true);
-  box.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],[data-grip],.lay-n')) noteAt(e); });
+  box.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],[data-grip],.lay-n,.lay-tools')) noteAt(e); });
 
   // Pull an edge onto a nearby wall or fixture edge, else to whole inches (or cm).
   function snap(it) {
@@ -217,6 +236,7 @@ export function layoutScreen(node, route) {
   drag(box, {
     threshold: 3,
     filter: e => {
+      if (e.target.closest('.lay-tools')) return false;
       const g = e.target.closest('[data-item]');
       act = e.target.closest('[data-grip]') ? 'size' : g ? 'move' : null;
       if (act === 'move' && sel !== g.dataset.item) { sel = g.dataset.item; draw(); panel(); }
@@ -251,14 +271,14 @@ export function layoutScreen(node, route) {
       side.innerHTML = `<div class="lay-h"><div class="ttl">Store size</div>${units}</div>
         <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'top to bottom')}</div>
         <div class="lay-warn"></div>
-        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change it, drag it to move it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
+        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${L(runLen(i))}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
     } else {
       const S = isShelving(it), k = KINDS[it.kind], aisle = it.kind === 'aisle';
       side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
         <div class="ttl lay-ttl"></div>
-        <div class="row lay-acts"><button class="pill flat sm" data-turn>${icon('refresh-cw')} Turn</button><button class="pill flat sm" data-dup>${icon('copy')} Duplicate</button><button class="pill flat sm" data-del>${icon('trash-2')} Remove</button></div>
+        <div class="row lay-acts"><button class="pill flat sm" data-turn>${icon('refresh-cw')} Turn 90°</button><button class="pill flat sm" data-dup>${icon('copy')} Copy</button><button class="pill flat sm" data-del>${icon('trash-2')} Remove</button></div>
         <div class="lay-warn"></div>
         ${it.kind === 'entrance' || it.kind === 'checkout' ? '' : field('name', 'Name', S ? 'optional' : '')}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
@@ -269,13 +289,13 @@ export function layoutScreen(node, route) {
         ${realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
         <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>
-        <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. The red labels show the clear floor around it.</div>`;
+        <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. R turns it. The red labels show the clear floor around it.</div>`;
     }
     $$('[data-unit]', side).forEach(b => { b.classList.toggle('on', b.dataset.unit === unit); b.addEventListener('click', () => { unit = b.dataset.unit; try { localStorage.setItem(UKEY, unit); } catch (e) { /* private mode */ } draw(); panel(); }); });
     const on = (q, fn) => { const b = $(q, side); if (b) b.addEventListener('click', fn); };
     $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
-    on('[data-turn]', turn); on('[data-dup]', duplicate); on('[data-del]', remove);
+    on('[data-turn]', turn); on('[data-dup]', () => duplicate()); on('[data-del]', remove);
     $$('[data-f]', side).forEach(i => {
       i.addEventListener('focus', () => i.select());
       i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { values(); i.blur(); } });
@@ -341,20 +361,14 @@ export function layoutScreen(node, route) {
   }
 
   // ---------- actions ----------
-  function turn() {
-    const it = item(), b = body(it);
-    base.hist.push(); it.v = !it.v;
-    if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
-    const c = body(it); it.x = b.x + b.w / 2 - c.w / 2; it.y = b.y + b.h / 2 - c.h / 2;
-    clampItem(plan, it); draw(); panel();
-  }
+  function turn() { base.hist.push(); turnItem(plan, item()); draw(); panel(); }
   function put(it) { plan.items.push(it); sel = it.id; draw(); panel(); }
-  function duplicate() {
-    const it = item(); base.hist.push();
+  function duplicate(it = item()) {
+    base.hist.push();
     const c = { ...clone(it), id: newId(plan), ...(isShelving(it) ? { from: null } : {}) };
     delete c.had; if (isShelving(c)) c.name = '';
-    placeFree(plan, c); put(c);
-    toast(isShelving(c) ? `${titleOf(plan, c)} added with empty shelves` : 'Copied');
+    placeNext(plan, c, it); put(c);
+    toast(isShelving(c) ? `${titleOf(plan, c)} added with empty shelves` : `${titleOf(plan, c)} copied. Drag it where it goes.`);
   }
   function remove() { base.hist.push(); plan.items = plan.items.filter(i => i.id !== sel); sel = null; draw(); panel(); toast('Removed. Undo brings it back.'); }
   $$('[data-add]', node).forEach(b => b.addEventListener('click', () => {
@@ -443,11 +457,15 @@ export function layoutScreen(node, route) {
     });
   });
 
+  let clip = null; // the fixture copied with the keyboard
   base.key = e => {
     if (document.querySelector('.ov') || (e.target.closest && e.target.closest('input:not([type=checkbox]),textarea'))) return;
     const ctrl = e.metaKey || e.ctrlKey, it = item(), key = e.key;
     if (ctrl && key.toLowerCase() === 'z') { e.preventDefault(); base.hist.undo(); }
     else if (ctrl && key.toLowerCase() === 's') { e.preventDefault(); base.save(); }
+    else if (ctrl && it && key.toLowerCase() === 'c' && !String(getSelection())) { e.preventDefault(); clip = it.id; toast(`${titleOf(plan, it)} copied. Paste to add it.`); }
+    else if (ctrl && key.toLowerCase() === 'v' && plan.items.some(i => i.id === clip)) { e.preventDefault(); duplicate(plan.items.find(i => i.id === clip)); }
+    else if (it && !ctrl && !e.altKey && !e.repeat && key.toLowerCase() === 'r') { e.preventDefault(); turn(); }
     else if (it && (key === 'Delete' || key === 'Backspace')) { e.preventDefault(); remove(); }
     else if (placing && key === 'Escape') setPlacing(false);
     else if (it && key === 'Escape') { sel = null; draw(); panel(); }
