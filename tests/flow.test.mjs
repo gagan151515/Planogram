@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runsOf, placeRow, rowUsed, coverOf, overRows, trimRows, flowFill } from '../js/flow.js';
+import { runsOf, placeRow, rowUsed, coverOf, overRows, trimRows, flowFill, cutRows, idsOn } from '../js/flow.js';
 
 const W = { a: 10, b: 20 }, width = id => W[id];
 const sec = (blocks, h = 34) => ({ w: 100, shelves: [{ h, blocks: blocks.map(([id, f]) => ({ id, f })) }] });
@@ -43,4 +43,14 @@ test('trimming takes facings off the biggest products until the shelf fits, and 
   const only = [sec([['b', 15]]), sec([['a', 1]])], keep = only[0].shelves[0].blocks[0];
   trimRows(only, width, b => b !== keep);
   assert.equal(keep.f, 15);
+});
+
+test('what runs past the end comes off, in shelf order, and is not counted as placed', () => {
+  const s = [sec([['a', 12]]), sec([['b', 5], ['a', 1]])];
+  assert.deepEqual(idsOn(s, width), ['a', 'b']);
+  assert.equal(s[1].shelves[0].blocks.length, 2); // only looked
+  assert.deepEqual(cutRows(s, width), { gone: ['a'], facings: 2 });
+  assert.deepEqual(s.map(x => x.shelves[0].blocks.map(b => b.f)), [[12], [4]]);
+  assert.equal(rowUsed(s, [0, 1], 0, width), 200);
+  assert.deepEqual(cutRows(s, width), { gone: [], facings: 0 });
 });

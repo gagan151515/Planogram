@@ -679,6 +679,7 @@ h1{font-size:50px;color:var(--acc)}
 .flow .bay{container-type:normal}
 .flow .shf{overflow:visible}.flow .shf .row{display:contents}
 .flow .blk{z-index:1}.flow .blk.sel{z-index:5}.flow .shf .gauge{z-index:2}.flow .shf .ins{z-index:6}
+.secs.flow .blk .col img,.secs.cool .blk .col img,.secs.run .blk .col img{object-fit:fill} /* a product taller than its shelf (a guessed size) still fills its width */
 .look-shelves,.secs.own{--end:var(--upright)}
 .secs.flow.own{gap:0;padding:0 16px 6px}
 .secs.flow.own .sec .box,.secs.look-shelves .sec .box{padding:0;border-radius:0;position:relative}
@@ -692,7 +693,6 @@ h1{font-size:50px;color:var(--acc)}
 .secs.flow.own .sec .h,.secs.look-shelves .sec .h{justify-content:space-between;padding:0 8px;border-left:2px solid var(--mut);overflow:hidden}
 .secs.flow.own .sec:last-child .h,.secs.look-shelves .sec:last-child .h{border-right:2px solid var(--mut)}
 .secs.look-shelves .sec .h .mut{display:inline}.secs.look-shelves:not(.zoomed) .secr{display:inline-flex}
-.trim{padding:7px 14px;font-size:13px}
 /* store photos: a strip under the map in the layout editor */
 .lay-picbtn.on{background:var(--acc);color:#fff}
 .lay-pics{flex:none;height:min(280px,36vh);display:flex;gap:16px;border-top:1px solid var(--line,#e5ded2);padding-top:12px}

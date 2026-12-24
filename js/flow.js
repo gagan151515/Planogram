@@ -71,3 +71,30 @@ export function trimRows(secs, widthOf, may = () => true) {
   }));
   return off;
 }
+
+// Take off whatever runs past the end: facings that don't fit, then every product after them, in shelf order.
+// Returns the ids of the products that left the shelf completely, and how many facings came off.
+export function cutRows(secs, widthOf) {
+  const gone = [];
+  let facings = 0;
+  runsOf(secs).forEach(run => secs[run[0]].shelves.forEach((sh, i) => {
+    let room = rowCap(secs, run) + .01, full = false;
+    run.forEach(si => {
+      const shelf = secs[si].shelves[i];
+      shelf.blocks = shelf.blocks.filter(b => {
+        const f = full ? 0 : Math.min(b.f, Math.floor(room / widthOf(b.id)));
+        if (f < b.f) { full = true; facings += b.f - f; }
+        room -= f * widthOf(b.id);
+        if (f) b.f = f; else gone.push(b.id);
+        return f > 0;
+      });
+    });
+  }));
+  return { gone, facings };
+}
+// The products that are really on the shelves, without what runs past the end. Changes nothing.
+export function idsOn(secs, widthOf) {
+  const copy = secs.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ h: sh.h, blocks: (sh.blocks || []).map(b => ({ ...b })) })) }));
+  cutRows(copy, widthOf);
+  return copy.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)));
+}

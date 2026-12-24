@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // Aisle (one side), multideck and cooler editors.
 import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P } from './data.js';
-import { coverOf, overRows, trimRows } from './flow.js';
+import { coverOf, overRows, cutRows, idsOn } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
@@ -124,6 +124,12 @@ export function aisleScreen(node, route) {
   const nShelves = () => { const n = secs().map(s => s.shelves.length), lo = Math.min(...n), hi = Math.max(...n); return own && lo < hi ? `${lo}–${hi}` : n[0]; };
   const zoneOf = () => secs().every(s => s.zone === secs()[0].zone) ? secs()[0].zone : ''; // '' = the doors differ
   if (!secs().length) return { redirect: true }; // this layout has no such shelves (a one-sided aisle, or no cooler)
+  // Nothing goes past the end of a shelf: what doesn't fit comes off and is back in the product list.
+  // A shelf that is squeezed on purpose stays as it is, and so does an endcap.
+  const groups = l => flow ? [l] : l.map(s => [s]);
+  const cut = () => { const r = (one ? [] : groups(secs())).map(l => cutRows(l, widthOf)); return { facings: r.reduce((t, x) => t + x.facings, 0), gone: new Set(r.flatMap(x => x.gone)).size }; };
+  const cutNote = r => { if (r.facings) toast(`${r.facings} facing${r.facings > 1 ? 's' : ''} didn't fit and came off${r.gone ? `. ${r.gone} product${r.gone > 1 ? 's are' : ' is'} back in the list below` : ''}`); };
+  const cutFirst = holder.squeeze ? { facings: 0 } : cut();
   const getAll = isCool ? () => st.cooler.doors : () => holder.sides;
   const setAll = isCool ? v => { st.cooler.doors = v; } : v => { holder.sides = v; if (ice) item.shelves = secs()[0].shelves.length; };
   const base = editorBase(node, holder, label, getAll, setAll);
@@ -151,19 +157,11 @@ export function aisleScreen(node, route) {
       $$('[data-pct]', node).forEach(x => { const f = pct[+x.dataset.pct]; x.textContent = f + '%'; x.style.color = fcol(f); });
       const over = flow ? overRows(secs(), widthOf) : secs().reduce((t, sec) => t + sec.shelves.filter(sh => shelfFill(sh, sec.w) > 100).length, 0);
       if (over || holder.squeeze) $('.secfills', node).insertAdjacentHTML('afterbegin', `<label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${holder.squeeze ? ' checked' : ''}> Squeeze to fit</label>`);
-      if (over && flow) $('.secfills', node).insertAdjacentHTML('afterbegin', `<button class="pill ac trim" data-trim title="Take facings off the shelves that hold too much, until everything fits. Every product stays.">${icon('scissors')} Trim facings to fit</button>`);
       if (own) drawHeights();
       if (one) $('[data-shelves]', node).value = secs()[0].shelves.length;
       if (ice) { item.shelves = secs()[0].shelves.length; $('[data-above]', node).value = item.shelves - 1; }
       if (trayCtl) trayCtl.refresh();
     },
-  });
-  $('.secfills', node).addEventListener('click', e => {
-    if (!e.target.closest('[data-trim]')) return;
-    base.hist.push(); delete holder.squeeze;
-    const n = trimRows(secs(), widthOf), left = overRows(secs(), widthOf);
-    ed.clearSel(); ed.render();
-    toast(`Took off ${n} facing${n === 1 ? '' : 's'}. Undo brings them back.${left ? ` ${left} shel${left > 1 ? 'ves' : 'f'} still hold${left > 1 ? '' : 's'} too many products.` : ''}`);
   });
   // bulk clear: one section or the whole side, after a confirm. Undo brings it all back.
   const clearSecs = (list, what) => {
@@ -191,7 +189,7 @@ export function aisleScreen(node, route) {
   });
   $('.secfills', node).addEventListener('change', e => {
     if (!e.target.matches('[data-squeeze]')) return;
-    if (e.target.checked) holder.squeeze = true; else delete holder.squeeze;
+    if (e.target.checked) holder.squeeze = true; else { base.hist.push(); delete holder.squeeze; cutNote(cut()); }
     base.markDirty(); ed.render();
   });
   // Size each section so products show at true proportions and fill the shelf height, like a real shelf.
@@ -277,7 +275,8 @@ export function aisleScreen(node, route) {
   // One change to the shelves, with Undo. fn returns false when nothing changed.
   function edit(fn) {
     const was = clone(holder.sides);
-    if (fn() !== false && JSON.stringify(was) !== JSON.stringify(holder.sides)) { const next = clone(holder.sides); holder.sides = was; base.hist.push(); holder.sides = next; }
+    if (fn() !== false && !holder.squeeze) cutNote(cut());
+    if (JSON.stringify(was) !== JSON.stringify(holder.sides)) { const next = clone(holder.sides); holder.sides = was; base.hist.push(); holder.sides = next; }
     drawAll();
   }
   if (own) {
@@ -404,13 +403,14 @@ export function aisleScreen(node, route) {
   const leave0 = base.leave;
   base.leave = () => { removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
+  setTimeout(() => { if (node.isConnected) cutNote(cutFirst); }, 500);
   // Products already on this aisle (either side) are hidden from the tray, and come back once removed.
   // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
   // An endcap hides only what is on it: its products usually have a home on an aisle too.
-  const placedIds = one ? () => new Set(secs()[0].shelves.flatMap(sh => sh.blocks.map(b => b.id))) : isCool ? () => new Set(st.cooler.doors.flatMap(d => d.shelves.flatMap(sh => (sh.blocks || []).map(b => b.id)))) : () => { const set = new Set(); st.aisles.forEach(al => Object.values(al.sides).forEach(ss => ss.forEach(sec => sec.shelves.forEach(sh => (sh.blocks || []).forEach(b => set.add(b.id)))))); return set; };
+  const placedIds = () => new Set(one ? secs().flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (isCool ? st.cooler.doors.map(d => [d]) : st.aisles.flatMap(al => Object.values(al.sides))).flatMap(l => idsOn(l, widthOf)));
   trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), isMd ? {} : { placed: placedIds });
   keys(base, ed);
-  const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog(one ? { holder, side, label: 'this endcap', where: 'on this endcap', defCats: [], hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : isCool ? { holder: { sides: { A: secs() } }, aisles: [{ sides: { A: st.cooler.doors.filter(d => !secs().includes(d)) } }], side: 'A', label: whatAll, where: 'in the cooler', defCats: ['drinks'], hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }));
+  const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog(one ? { holder, side, label: 'this endcap', where: 'on this endcap', defCats: [], hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : isCool ? { flow, holder: { sides: { A: secs() } }, aisles: [{ sides: { A: st.cooler.doors.filter(d => !secs().includes(d)) } }], side: 'A', label: whatAll, where: 'in the cooler', defCats: ['drinks'], hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
   if (one) {

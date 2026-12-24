@@ -436,7 +436,7 @@ export function layoutScreen(node, route) {
     const row = (l, [a, b]) => `<div class="kv"><span class="mut">${l}</span><b>${a === b ? b : `${a} → ${b}`}</b></div>`;
     const warn = [
       c.removed && `${c.removed} product${c.removed > 1 ? 's' : ''} will come off, because the shelves they are on are gone in this layout.`,
-      c.over && `${c.over} shel${c.over > 1 ? 'ves' : 'f'} will be too full at the new width.`,
+      c.over && `${c.over} shel${c.over > 1 ? 'ves' : 'f'} will be too full at the new width. What doesn't fit comes off when you open it.`,
       bad && `${bad} fixture${bad > 1 ? 's' : ''} overlap or stand outside the walls.`,
     ].filter(Boolean);
     dialog(`<h2>Make this the final layout?</h2><div class="mut" style="margin:6px 0 10px">It goes on the ${esc(st.name)} map, and its planograms take these sizes. You can still edit the layout later.</div>
