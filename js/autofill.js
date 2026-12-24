@@ -5,14 +5,13 @@ import { icon } from './icons.js';
 import { P, PIDS, CATS, shelfUsed } from './data.js';
 import { esc, $, $$, dialog, toast } from './util.js';
 import { stackFits } from './shelves.js';
+import { trimRows, cutRows, idsOn } from './flow.js';
 
 const TARGET = .95;
 
-const placedOn = holder => {
-  const set = new Set();
-  Object.values(holder.sides).forEach(ss => ss.forEach(sec => sec.shelves.forEach(sh => (sh.blocks || []).forEach(b => set.add(b.id)))));
-  return set;
-};
+const wide = id => P[id] ? P[id].w : 10;
+// flow: the sections are one connected shelf. false: doors, each on its own. Not given: an endcap, everything on it counts.
+const placedOn = (holder, flow) => new Set(Object.values(holder.sides).flatMap(ss => flow == null ? ss.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (flow ? [ss] : ss.map(s => [s])).flatMap(l => idsOn(l, wide))));
 
 // Fill `secs` (one side of an aisle) with `ids`. Returns { placed, facings, left }.
 export function fillSecs(secs, ids, { clear = false } = {}) {
@@ -128,11 +127,11 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
-export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats }) {
+export function autoFillDialog({ flow, holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats }) {
   const secs = holder.sides[side];
   // products already on any aisle of this store
   const others = aisles.filter(a => a !== holder);
-  const unionOf = hs => { const set = new Set(); hs.forEach(h => placedOn(h).forEach(id => set.add(id))); return set; };
+  const unionOf = hs => { const set = new Set(); hs.forEach(h => placedOn(h, flow).forEach(id => set.add(id))); return set; };
   const placed = unionOf([holder, ...others]);
   const cats = CATS.filter(([k]) => k !== 'all');
   const free = k => PIDS.filter(id => P[id].cat === k && !placed.has(id));
@@ -168,7 +167,12 @@ export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone, 
       const order = ks.flatMap(k => PIDS.filter(id => P[id].cat === k && !pool.has(id))
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
       hist.push();
+      const old = new Set(clear ? [] : secs.flatMap(sec => sec.shelves.flatMap(sh => sh.blocks)));
       const r = ($('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs)(secs, order, { clear });
+      if (flow) { // products already there may reach into the next section
+        r.facings -= trimRows(secs, wide, b => !old.has(b));
+        const cut = cutRows(secs, wide); r.facings -= cut.facings; r.placed -= cut.gone.length; r.left.push(...cut.gone);
+      }
       close();
       onDone(r);
       toast(`Placed ${r.placed} products, ${r.facings} facings${r.left.length ? `. ${r.left.length} didn't fit` : ''}. Undo to go back.`);
