@@ -12,7 +12,8 @@ async function fetchLocked(set, file, key) {
   return unlockBytes(new Uint8Array(await r.arrayBuffer()), key);
 }
 
-// Read what is in a set: [{ note, title, ask, pics: [{ file, label }] }]. `note` is the text of the layout note it belongs to.
+// Read what is in a set: [{ note, title, ask, pics: [{ file, label }] }]. `note` is the text of the layout note it belongs to,
+// and `at` ([x, y] in cm) tells apart notes with the same text.
 export async function loadPics(code) {
   const m = CODE.exec(code || '');
   if (!m) throw new Error('not a photo link');
@@ -21,7 +22,13 @@ export async function loadPics(code) {
   return list;
 }
 
-// The strip under the map. It takes its own room, so nothing on the map is covered. onShow(note text or null) marks the note.
+// The photo of a layout note, or -1.
+export function findPic(list, n) {
+  const far = q => (q.at ? Math.hypot(q.at[0] - n.x, q.at[1] - n.y) : 0);
+  return list.reduce((best, q, i) => (q.note === n.text && (best < 0 || far(q) < far(list[best])) ? i : best), -1);
+}
+
+// The strip under the map. It takes its own room, so nothing on the map is covered. onShow() runs when another photo shows, to mark its note.
 export function picsStrip(node, code, list, onShow) {
   const [, set, key] = CODE.exec(code), urls = new Map();
   let at = -1, pic = 0, gone = false;
@@ -55,13 +62,14 @@ export function picsStrip(node, code, list, onShow) {
       const src = $('img', node).src;
       if (src) dialog(`<div class="lay-h"><h2>${esc(q.title)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div><img class="lay-pic-big" src="${src}" alt="${esc(q.title)}">`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); });
     });
-    image(); onShow(q.note);
+    image(); onShow();
   }
-  function hide() { at = -1; node.hidden = true; node.innerHTML = ''; onShow(null); }
+  function hide() { at = -1; node.hidden = true; node.innerHTML = ''; onShow(); }
   return {
     show, hide,
     get open() { return at >= 0; },
-    find: text => list.findIndex(q => q.note === text),
+    find: n => findPic(list, n),
+    isFor: n => at >= 0 && findPic(list, n) === at,
     destroy() { gone = true; urls.forEach(p => p.then(URL.revokeObjectURL, () => {})); },
   };
 }
