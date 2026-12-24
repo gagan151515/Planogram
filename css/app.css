@@ -719,5 +719,5 @@ h1{font-size:50px;color:var(--acc)}
 /* overfull endcap shelf in the send picture: real size, marked red, Send blocked */
 .ecv .ec-shelf.ecv-over{outline:2px solid var(--red);outline-offset:-2px;background:rgba(200,40,40,.08)}
 .ecv .ecv-tag{position:absolute;right:3px;top:3px;z-index:5;background:var(--red);color:#fff;font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;white-space:nowrap}
-.send-block{display:flex;gap:10px;align-items:flex-start;background:#fbeaea;color:#7a1f1f;border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14px;line-height:1.4}
+.send-block{display:flex;gap:10px;align-items:flex-start;background:#fbeaea;color:#7a1f1f;border-radius:12px;padding:10px 12px;margin-top:14px;font-size:13px;line-height:1.4}
 .send-block .ic{width:18px;height:18px;flex:none;margin-top:2px}

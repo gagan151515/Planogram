@@ -31,7 +31,7 @@ export function sendEndcapDialog(ec, opts = {}) {
     const over = [ec.shelves, ec.shelves2].flatMap((rows, c) => (rows || []).map((row, ri) => { const used = row.map(k => KK[k]).filter(Boolean).reduce((t, it) => t + itemW(it) * (it.f || 1), 0); return used > ec.w + .01 ? `Endcap ${c + 1} · shelf ${ri + 1} (${Math.round(used / ec.w * 100)}%)` : null; }).filter(Boolean));
     const blocked = () => { if (!over.length) return false; ok.disabled = true; ok.innerHTML = `${icon('x')} Can't send yet`; return true; };
     if (over.length) {
-      $('.foot', d).insertAdjacentHTML('beforebegin', `<div class="send-block">${icon('triangle-alert')}<div><b>${over.length === 1 ? 'This shelf is' : 'These shelves are'} too full to send:</b> ${over.map(esc).join(', ')}.<br>Take a facing off or move an item to another shelf so it fits, then send.</div></div>`);
+      $('[data-list]', d).parentElement.insertAdjacentHTML('beforeend', `<div class="send-block">${icon('triangle-alert')}<div><b>Can't send yet: ${over.length === 1 ? 'this shelf is' : 'these shelves are'} too full</b><br>${over.map(esc).join('<br>')}<br>Take a facing off or move an item to another shelf so it fits, then send.</div></div>`);
       $$('[data-test]', d).forEach(b => { b.disabled = true; });
       blocked();
     }
