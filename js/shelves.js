@@ -45,7 +45,7 @@ function blockHTML(b, sec, sh, key, o) {
   const col = `<span class="col" style="width:${one}%${o.cut ? ';flex:none' : ''}">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
-  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct * (o.cut || 1)}%;height:100%${o.cut ? ';overflow:hidden' : ''}${o.off ? `;margin-left:${o.off}%` : ''}${p.real ? `;--ar:${p.w}/${p.h}` : ''}">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
+  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct * (o.cut || 1)}%;height:100%${o.cut ? ';overflow:hidden' : ''}${o.off ? `;margin-left:${o.off}%` : ''}">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
 }
 
 // Interactive editor over a list of sections.
