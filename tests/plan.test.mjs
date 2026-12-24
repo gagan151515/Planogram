@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, turnedAt, entranceDown, caps, body } from '../js/plan.js';
 import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves } from '../js/ends.js';
+import { planSvg } from '../js/planmap.js';
+import { findPic } from '../js/sitepics.js';
 import { totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from '../js/heights.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
@@ -278,8 +280,7 @@ test('locked photo bytes open with the right key only', async () => {
   await assert.rejects(unlockBytes(c, 'BAAAAAAAAAAAAAAAAAAAAA'));
 });
 
-test('a note finds its own photo, also when two notes say the same', async () => {
-  const { findPic } = await import('../js/sitepics.js');
+test('a note finds its own photo, also when two notes say the same', () => {
   const list = [{ note: 'How many?', at: [100, 100] }, { note: 'How many?', at: [900, 100] }, { note: 'Size?' }];
   assert.equal(findPic(list, { text: 'How many?', x: 850, y: 90 }), 1);
   assert.equal(findPic(list, { text: 'How many?', x: 120, y: 90 }), 0);
@@ -290,4 +291,45 @@ test('a note finds its own photo, also when two notes say the same', async () =>
 test('eye level follows the real heights', () => {
   assert.deepEqual(eyeOf(sec(121.92, 5, 34)), [2, 1]);
   assert.deepEqual(eyeOf({ w: 121.92, shelves: [{ h: 40, blocks: [] }, { h: 20, blocks: [] }, { h: 90, blocks: [] }] }), [1, 0]);
+});
+
+test('a layout is turned until its entrance is at the bottom, and nothing else about it changes', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} is not ${b}`);
+  for (const quarters of [1, 2, 3]) {
+    const right = defaultPlan(store());
+    right.notes = [{ id: 'n1', x: 200, y: 300, text: 'How many?' }];
+    const p = JSON.parse(JSON.stringify(right));
+    assert.equal(entranceDown(p), false);
+    for (let i = 0; i < quarters; i++) turnPlan(p);
+    assert.equal(problems(p).overlap.size + problems(p).outside.size, 0);
+    assert.equal(entranceDown(p), true);
+    assert.equal(p.turns, 0);
+    p.items.forEach((it, i) => { const o = right.items[i]; near(it.x, o.x); near(it.y, o.y); assert.deepEqual({ ...it, x: 0, y: 0 }, { ...o, x: 0, y: 0 }); });
+    near(p.notes[0].x, 200); near(p.notes[0].y, 300);
+  }
+});
+
+test('after a half turn each aisle side, end and planogram is still the same one', () => {
+  const st = store();
+  applyPlan(st, defaultPlan(st));
+  const it = aislesOf(st.plan)[0], old = caps(it)[0], before = JSON.stringify(st.aisles), { w, d } = st.plan;
+  assert.equal(findEnd(st, '1A').title, 'Aisle 1 · top end');
+  turnPlan(st.plan);
+  assert.equal(findEnd(st, '1A').title, 'Aisle 1 · right end');
+  turnPlan(st.plan);
+  assert.equal(findEnd(st, '1A').title, 'Aisle 1 · bottom end');
+  const now = caps(it).find(c => c.end === 'A');
+  assert.ok(Math.abs(now.x - (w - old.x - old.w)) < .01 && Math.abs(now.y - (d - old.y - old.h)) < .01);
+  const map = planSvg(st.plan, 1000, 760, 'Test', {}), x = q => +map.match(new RegExp(`<rect x="([\\d.]+)"[^>]*data-side="${q}"`))[1];
+  assert.ok(x('A') > x('B')); // side A was on the left
+  assert.equal(JSON.stringify(st.aisles), before);
+  applyPlan(st, st.plan); // made final again
+  assert.equal(findEnd(st, '1A').title, 'Aisle 1 · bottom end');
+});
+
+test('notes with the same text keep their own photo when the layout is turned', () => {
+  const p = defaultPlan(store()), ask = 'How many sections?';
+  p.notes = [{ id: 'n1', x: 100, y: 900, text: ask }, { id: 'n2', x: 1500, y: 950, text: ask }];
+  const list = [{ note: ask, at: [1500, 950] }, { note: ask, at: [100, 900] }];
+  for (let i = 0; i < 4; i++) { assert.deepEqual(p.notes.map(n => findPic(list, n, p)), [1, 0]); turnPlan(p); }
 });
