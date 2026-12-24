@@ -35,7 +35,7 @@ export const LOOKS = {
 const REAL = ['s3']; // LFM Pitt Meadows
 export const realFixtures = st => REAL.includes(st.id);
 // Stores where every section of an aisle has its own shelf heights (js/heights.js).
-const OWN_HEIGHTS = ['s5']; // LFM Maple Ridge (Lougheed)
+const OWN_HEIGHTS = ['s4', 's5']; // LFM Maple Ridge (207 St) and LFM Maple Ridge (Lougheed)
 export const ownHeights = st => OWN_HEIGHTS.includes(st.id);
 // Stores that can add shelves that fill a corner.
 const CORNERS = ['s5']; // LFM Maple Ridge (Lougheed)
