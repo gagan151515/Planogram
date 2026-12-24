@@ -603,6 +603,7 @@ h1{font-size:50px;color:var(--acc)}
 .lay-add .chip:hover{background:var(--acc-soft)}
 .lay-map{flex:1;min-height:0;position:relative;touch-action:none;user-select:none}
 .map-card .lay-map svg{position:absolute;inset:0}
+.map-card .lay-map .lay-n svg{position:static}
 .lay-map [data-item]{cursor:grab}
 .lay-map [data-item]:hover .aisle-body,.lay-map [data-item]:hover .fx{stroke:var(--acc);stroke-width:2}
 .lay-wall{font-size:12px;fill:#6f645c}
@@ -627,7 +628,7 @@ h1{font-size:50px;color:var(--acc)}
 .lay-draw,.lay-notes{position:absolute;inset:0}.lay-notes{pointer-events:none}
 .lay-notebtn{background:#fbe9b7}.lay-add .lay-notebtn:hover{background:#f7dc91}.lay-notebtn.on{background:var(--acc);color:#fff}
 .lay-map.placing,.lay-map.placing *{cursor:crosshair!important}
-.lay-n{position:absolute;max-width:210px;pointer-events:auto;cursor:grab;background:#fff3c9;border:1px solid #e3c46c;border-radius:3px 10px 10px 10px;padding:5px 9px;font-size:12.5px;line-height:1.35;box-shadow:0 4px 10px rgba(42,31,28,.16)}
+.lay-n{position:absolute;width:max-content;max-width:210px;pointer-events:auto;cursor:grab;background:#fff3c9;border:1px solid #e3c46c;border-radius:3px 10px 10px 10px;padding:5px 9px;font-size:12.5px;line-height:1.35;box-shadow:0 4px 10px rgba(42,31,28,.16)}
 .lay-n .t{white-space:pre-wrap;overflow-wrap:anywhere}
 .lay-n.edit{z-index:3;width:210px;cursor:auto;border-color:var(--acc)}
 .lay-n textarea{display:block;width:100%;border:0;outline:none;background:none;resize:none;font:inherit;color:inherit;overflow:hidden}
@@ -680,7 +681,11 @@ h1{font-size:50px;color:var(--acc)}
 .lay-pic-nav{display:flex;gap:6px;margin-top:auto}
 .lay-pic-dlg{width:min(1500px,94vw)!important;max-width:none!important}
 .lay-pic-big{display:block;width:100%;max-height:78vh;object-fit:contain;margin-top:12px;border-radius:10px}
-.lay-n.has-pic{padding-left:30px}.lay-n.hl{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
-.lay-n [data-pic]{position:absolute;left:5px;top:4px;width:20px;height:20px;border:0;padding:0;background:none;color:var(--acc);display:grid;place-items:center;cursor:pointer}
-.lay-n [data-pic] .ic{width:15px;height:15px}
+.lay-n.has-pic{display:flex;align-items:center;gap:8px;padding:4px 9px 4px 4px}.lay-n.has-pic .t{flex:1;min-width:0}.lay-n.hl{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.lay-n [data-pic]{flex:none;width:50px;height:38px;border:0;padding:0;border-radius:5px;overflow:hidden;background:#e9dcae;cursor:zoom-in}
+.lay-n [data-pic] img{display:block;width:100%;height:100%;object-fit:cover}.lay-n [data-pic] img:not([src]){visibility:hidden}
+/* what a note points at */
+.lay-notes line{stroke:var(--acc);stroke-width:1.6}
+.lay-notes circle{fill:var(--acc);stroke:#fff;stroke-width:2;pointer-events:auto;cursor:move}
+.lay-notes rect{fill:rgba(138,42,42,.1);stroke:var(--acc);stroke-width:2;opacity:0}.lay-notes .on rect{opacity:1}.lay-notes .on line{stroke-width:2.6}
 .map-card .lay-pics svg{width:16px;height:16px}

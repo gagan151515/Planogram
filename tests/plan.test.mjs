@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, turnedAt, entranceDown, caps, body } from '../js/plan.js';
+import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, entranceDown, caps, spotOf } from '../js/plan.js';
 import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
@@ -105,7 +105,7 @@ test('notes are kept when final and are in the copied text with where they are',
   p.notes = [{ id: 'n1', x: b.x + 10, y: b.y + 10, text: 'Aisle is 23 ft\nnot 30' }];
   applyPlan(st, p);
   assert.equal(st.plan.notes.length, 1);
-  assert.match(planText('X', st.plan, 'ft'), /Note 1 \(on Aisle 2\), .* from top wall: Aisle is 23 ft \/ not 30$/);
+  assert.match(planText('X', st.plan, 'ft'), /Note 1 \(about Aisle 2\), .* from top wall: Aisle is 23 ft \/ not 30$/);
 });
 
 test('a layout file is cleaned, linked by number, and junk is refused', () => {
@@ -332,4 +332,21 @@ test('notes with the same text keep their own photo when the layout is turned', 
   p.notes = [{ id: 'n1', x: 100, y: 900, text: ask }, { id: 'n2', x: 1500, y: 950, text: ask }];
   const list = [{ note: ask, at: [1500, 950] }, { note: ask, at: [100, 900] }];
   for (let i = 0; i < 4; i++) { assert.deepEqual(p.notes.map(n => findPic(list, n, p)), [1, 0]); turnPlan(p); }
+});
+
+test('a note points at its own spot, else at the one of its photo, else at the nearest fixture', () => {
+  const p = defaultPlan(store()), door = p.items.find(i => i.kind === 'entrance'), a2 = aislesOf(p)[1];
+  const n = { id: 'n1', x: 10, y: 10, text: 'Hm' };
+  assert.equal(spotOf(p, n).it.kind, 'cooler');
+  assert.equal(spotOf(p, n, { to: a2.id, is: 'Aisle 2' }).it, a2);
+  assert.equal(spotOf(p, n, { to: door.id, is: 'Aisle 2' }).it, a2); // saved layout with other ids: go by the title
+  assert.equal(spotOf(p, n, { to: 'store' }), null);
+  assert.equal(spotOf(p, { ...n, to: door.id }, { to: a2.id, is: 'Aisle 2' }).it, door);
+  assert.deepEqual(spotOf(p, { ...n, to: [5, 6] }), { x: 5, y: 6 });
+  p.notes = [{ ...n, to: [5, 6] }];
+  const q = { to: [5, 6] };
+  assert.match(planText('T', p, 'cm'), /Note 1, 5 cm from left wall, 6 cm from top wall: Hm/);
+  turnPlan(p); turnPlan(p);
+  assert.deepEqual(spotOf(p, p.notes[0]), { x: p.w - 5, y: p.d - 6 });
+  assert.deepEqual(spotOf(p, n, q), { x: p.w - 5, y: p.d - 6 });
 });

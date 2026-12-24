@@ -13,7 +13,8 @@ async function fetchLocked(set, file, key) {
 }
 
 // Read what is in a set: [{ note, title, ask, pics: [{ file, label }] }]. `note` is the text of the layout note it belongs to,
-// and `at` ([x, y] in cm) tells apart notes with the same text.
+// and `at` ([x, y] in cm) tells apart notes with the same text. `to` = what the note points at (spotOf in js/plan.js).
+// An entry without pictures only says where its note points.
 export async function loadPics(code) {
   const m = CODE.exec(code || '');
   if (!m) throw new Error('not a photo link');
@@ -29,7 +30,8 @@ export function findPic(list, n, plan = {}) {
 }
 
 // The strip under the map. It takes its own room, so nothing on the map is covered. onShow() runs when another photo shows, to mark its note.
-export function picsStrip(node, code, list, planNow, onShow) {
+export function picsStrip(node, code, all, planNow, onShow) {
+  const list = all.filter(q => q.pics.length);
   const [, set, key] = CODE.exec(code), urls = new Map();
   let at = -1, pic = 0, gone = false;
   const url = file => {
@@ -69,6 +71,8 @@ export function picsStrip(node, code, list, planNow, onShow) {
     show, hide,
     get open() { return at >= 0; },
     find: n => findPic(list, n, planNow()),
+    entry: n => all[findPic(all, n, planNow())],
+    thumb: i => { const p = list[i].pics; return url((p.find(o => o.best) || p[0]).file); },
     isFor: n => at >= 0 && findPic(list, n, planNow()) === at,
     destroy() { gone = true; urls.forEach(p => p.then(URL.revokeObjectURL, () => {})); },
   };
