@@ -16,7 +16,7 @@ export function mapScreen(node, route, ctx = {}) {
   const fixtures = fixturesOf(st), real = realFixtures(st);
   const ends = endsOf(st), endInfo = Object.fromEntries(ends.map(e => [e.key, { key: e.key, title: e.title, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${fixtures.some(f => f.kind === 'cooler' && !f.no) ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
-  <div class="card map-card">${floorMap(1000, 760, st, { fills, sideFills, ends: endInfo })}</div>
+  <div class="card map-card">${floorMap(...(st.plan ? [1200, 725] : [1000, 760]), st, { fills, sideFills, ends: endInfo })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>

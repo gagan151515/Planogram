@@ -1,6 +1,7 @@
 // Draws a store layout (js/plan.js) as SVG: on the store map, the home cards and in the layout editor.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
+import { sheetSvg } from './plansheet.js';
 import { KINDS, isShelving, body, caps, titleOf, aisleNo, endcapsOf, lookOf, cornerPath, sideAt } from './plan.js';
 
 const LOOK = { cooler: ['#e6eceb', '#b9c9c8'], multideck: ['#e6eceb', '#b9c9c8'], aisle: ['#fff', '#c4b9a9'], entrance: ['#8a2a2a', '#8a2a2a'] };
@@ -22,6 +23,7 @@ export function endSvg(r, e) {
 
 // o: { sm, fills, sideFills, ends, edit, pad, real }. real = this store's fixtures have their own look. ends = { key: { key, promo, fill } }, see js/ends.js
 export function planSvg(plan, W, H, name, o = {}) {
+  if (!o.sm) return sheetSvg(plan, W, H, name, o);
   const f = fitPlan(plan, W, H, o.pad ?? (o.sm ? 5 : 26)), { k, ox, oy } = f;
   const R = (r, attr) => `<rect x="${ox + r.x * k}" y="${oy + r.y * k}" width="${r.w * k}" height="${r.h * k}" ${attr}/>`;
   const sw = o.sm ? .8 : 1.2, live = !o.sm && !o.edit;
