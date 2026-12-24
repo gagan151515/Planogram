@@ -151,14 +151,25 @@ function turnNote(n, w, d) {
   const cm = Math.max(w, d) / 950, lw = Math.min(210, 20 + n.text.length * 6.3) * cm, lh = (12 + 17 * Math.ceil(n.text.length / 30)) * cm;
   return { ...n, x: d - n.y - lh / 2 - lw / 2, y: n.x + lw / 2 - lh / 2, ...(Array.isArray(n.to) ? { to: [d - n.to[1], n.to[0]] } : {}) };
 }
+// Turn one fixture a quarter turn clockwise around its middle. Four turns bring it back.
+function turnKind(it) {
+  if (it.kind === 'aisle') { const f = it.v ? 'flipE' : 'flipS'; if (it[f]) delete it[f]; else it[f] = true; }
+  if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
+  it.v = !it.v;
+}
+export function turnItem(plan, it) {
+  const b = body(it);
+  turnKind(it);
+  const c = body(it); it.x = b.x + (b.w - c.w) / 2; it.y = b.y + (b.h - c.h) / 2;
+  clampItem(plan, it);
+}
 // A quarter turn clockwise. Every fixture keeps its size, number, sides and planograms. plan.turns counts the quarter turns.
 export function turnPlan(plan) {
   const { w, d } = plan;
   plan.items.forEach(it => {
     const b = body(it);
-    if (it.kind === 'aisle') { const f = it.v ? 'flipE' : 'flipS'; if (it[f]) delete it[f]; else it[f] = true; }
-    if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
-    it.x = d - b.y - b.h; it.y = b.x; it.v = !it.v;
+    turnKind(it);
+    it.x = d - b.y - b.h; it.y = b.x;
   });
   if (plan.notes) plan.notes = plan.notes.map(n => turnNote(n, w, d));
   plan.w = d; plan.d = w; plan.turns = ((plan.turns || 0) + 1) % 4;
@@ -213,6 +224,20 @@ export function placeFree(plan, it) {
   }
   const o = bounds(it);
   it.x = (plan.w - o.w) / 2 - o.x; it.y = (plan.d - o.h) / 2 - o.y;
+}
+
+// Put a copy beside the fixture it was made from: next to its long side if there is room, else at an end, else anywhere clear.
+export function placeNext(plan, it, src) {
+  const b = bounds(src), others = plan.items.filter(o => o !== it).map(bounds), long = b.h > b.w;
+  for (const g of [4 * FT, 3 * FT, 2 * FT, FT, 0]) {
+    const beside = [[b.w + g, 0], [-b.w - g, 0]], along = [[0, b.h + g], [0, -b.h - g]];
+    for (const [dx, dy] of long ? [...beside, ...along] : [...along, ...beside]) {
+      const n = { ...b, x: b.x + dx, y: b.y + dy };
+      if (n.x < -.1 || n.y < -.1 || n.x + n.w > plan.w + .1 || n.y + n.h > plan.d + .1 || others.some(o => hit(n, o))) continue;
+      it.x = src.x + dx; it.y = src.y + dy; return;
+    }
+  }
+  placeFree(plan, it);
 }
 
 // ---------- plan <-> planograms ----------

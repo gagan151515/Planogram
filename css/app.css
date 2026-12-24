@@ -603,7 +603,7 @@ h1{font-size:50px;color:var(--acc)}
 .lay-add .chip:hover{background:var(--acc-soft)}
 .lay-map{flex:1;min-height:0;position:relative;touch-action:none;user-select:none}
 .map-card .lay-map svg{position:absolute;inset:0}
-.map-card .lay-map .lay-n svg{position:static}
+.map-card .lay-map :is(.lay-n,.lay-tools) svg{position:static}
 .lay-map [data-item]{cursor:grab}
 .lay-map [data-item]:hover .aisle-body,.lay-map [data-item]:hover .fx{stroke:var(--acc);stroke-width:2}
 .lay-wall{font-size:12px;fill:#6f645c}
@@ -614,6 +614,9 @@ h1{font-size:50px;color:var(--acc)}
 .lay-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .lay-ttl{margin-top:14px;line-height:1.15}
 .lay-acts{display:flex;gap:6px;margin:12px 0 4px}
+.lay-tools{position:absolute;z-index:2;display:flex;gap:2px;padding:4px;border-radius:99px;background:#fff;box-shadow:0 6px 18px rgba(42,31,28,.24)}.lay-tools[hidden]{display:none}
+.lay-tools button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;font-size:13px;font-weight:500;white-space:nowrap}.lay-tools button:hover{background:var(--acc-soft);color:var(--acc)}
+.lay-tools .ic{width:14px;height:14px}
 .lay-g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
 .lay-f{display:block;margin-top:12px;font-size:13px;font-weight:500}
 .lay-f small{font-weight:400;font-size:12px;margin-left:5px}
