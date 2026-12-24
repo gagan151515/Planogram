@@ -13,6 +13,7 @@
 //   aisle.heights = { A, B }: shelf heights per section read off photos, used once when the layout is made final.
 //   aisle.from = aisle number now (null = new). cooler/multideck: from = first door now, had = how many.
 
+import { overRows } from './flow.js';
 const FT = 30.48;
 export const CAP = 2 * FT; // GUESS: how far an endcap sticks out past the end of an aisle
 
@@ -319,13 +320,14 @@ export function buildStore(st, src) {
 }
 const allSecs = (aisles, doors, bays, ends) => [...aisles.flatMap(a => [...a.sides.A, ...a.sides.B, ...Object.values(a.ends || {}).flatMap(e => e.sides.A)]), ...doors, ...bays, ...(ends || []).flatMap(e => e ? e.sides.A : [])];
 const countBlocks = secs => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0);
-const countOver = (secs, widthOf) => secs.reduce((t, s) => t + s.shelves.filter(sh => sh.blocks.reduce((u, b) => u + widthOf(b.id) * b.f, 0) > s.w + .01).length, 0);
+// Shelves with more than fits. Products may cross sections on an aisle or a fridge, not between doors or on an endcap.
+const countOver = (aisles, doors, bays, ends, widthOf) => [...aisles.flatMap(a => [a.sides.A, a.sides.B, ...Object.values(a.ends || {}).map(e => e.sides.A)]), ...doors.map(d => [d]), bays, ...(ends || []).map(e => e ? e.sides.A : [])].reduce((t, l) => t + overRows(l, widthOf), 0);
 // What making this layout final would do to the planograms.
 export function changes(st, plan, widthOf) {
   const b = buildStore(st, plan), now = allSecs(st.aisles, st.cooler.doors, st.multideck.sides.A, st.ends), next = allSecs(b.aisles, b.doors, b.bays, b.ends);
   return {
     removed: countBlocks(now) - countBlocks(next),
-    over: Math.max(0, countOver(next, widthOf) - countOver(now, widthOf)),
+    over: Math.max(0, countOver(b.aisles, b.doors, b.bays, b.ends, widthOf) - countOver(st.aisles, st.cooler.doors, st.multideck.sides.A, st.ends, widthOf)),
     aisles: [st.aisles.length, b.aisles.length], doors: [st.cooler.doors.length, b.doors.length], bays: [st.multideck.sides.A.length, b.bays.length],
   };
 }

@@ -1,0 +1,73 @@
+// One aisle side is one long run of shelf: products are saved per section, but they sit next to each other
+// and may cross from one section into the next. This works out where everything goes. No DOM here.
+const hOf = sh => sh.h || 34;
+const sameShelves = (a, b) => a.shelves.length === b.shelves.length && a.shelves.every((sh, i) => Math.abs(hOf(sh) - hOf(b.shelves[i])) < .1);
+const CLOSE = .25; // an empty end shorter than this part of a section closes up. More than that stays: it is room to fill.
+
+// Neighbouring sections whose shelves line up form one run: [[0, 1, 2]], or [[0], [1, 2]] if section 1 has other heights.
+export function runsOf(secs) {
+  const runs = [];
+  secs.forEach((s, i) => { if (i && sameShelves(secs[i - 1], s)) runs[runs.length - 1].push(i); else runs.push([i]); });
+  return runs;
+}
+export const runAt = (secs, si) => runsOf(secs).find(r => r.includes(si));
+const lenOf = (sh, widthOf) => sh.blocks.reduce((t, b) => t + widthOf(b.id) * b.f, 0);
+export const rowCap = (secs, run) => run.reduce((t, si) => t + secs[si].w, 0);
+export const rowUsed = (secs, run, i, widthOf) => run.reduce((t, si) => t + lenOf(secs[si].shelves[i], widthOf), 0);
+
+// Where each section's products start on shelf i, in cm from the start of the run: { si: { sec, x, len } }.
+// They start at their own section, later if the products before them need the space, and earlier if the ones after do.
+// k < 1 draws everything smaller (Squeeze to fit).
+export function placeRow(secs, run, i, widthOf, k = 1) {
+  const out = {}, cap = rowCap(secs, run);
+  let at = 0, end = 0;
+  run.forEach(si => {
+    const len = lenOf(secs[si].shelves[i], widthOf) * k, gap = at - end;
+    const x = gap > 0 && end > 0 && gap < secs[si].w * CLOSE ? end : Math.max(at, end);
+    out[si] = { sec: at, x, len };
+    if (len) end = x + len;
+    at += secs[si].w;
+  });
+  let limit = cap;
+  if (rowUsed(secs, run, i, widthOf) * k <= cap + .01) run.slice().reverse().forEach(si => {
+    const p = out[si]; if (!p.len) return;
+    p.x = Math.max(0, Math.min(p.x, limit - p.len)); limit = p.x;
+  });
+  // Moving toward the start can leave a gap open somewhere inside a section: close it, the free space goes to the end.
+  end = 0;
+  run.forEach(si => { const p = out[si]; if (!p.len) return; if (end && (p.x < p.sec || p.x - end < secs[si].w * CLOSE)) p.x = end; end = p.x + p.len; });
+  return out;
+}
+
+// How full one side is, in %, and how full each section looks: products count where they stand.
+export function flowFill(secs, widthOf) {
+  let used = 0, cap = 0;
+  runsOf(secs).forEach(run => { const c = rowCap(secs, run); secs[run[0]].shelves.forEach((sh, i) => { used += Math.min(c, rowUsed(secs, run, i, widthOf)); cap += c; }); });
+  return { used, cap };
+}
+export function coverOf(secs, widthOf) {
+  const used = secs.map(() => 0);
+  runsOf(secs).forEach(run => secs[run[0]].shelves.forEach((sh, i) => {
+    const row = Object.values(placeRow(secs, run, i, widthOf));
+    row.forEach(p => run.forEach((si, n) => { const a = row[n].sec; used[si] += Math.max(0, Math.min(a + secs[si].w, p.x + p.len) - Math.max(a, p.x)); }));
+  }));
+  return used.map((u, si) => Math.round(100 * u / (secs[si].w * secs[si].shelves.length)));
+}
+// Shelves that hold more than fits.
+export const overRows = (secs, widthOf) => runsOf(secs).reduce((t, run) => t + secs[run[0]].shelves.filter((sh, i) => rowUsed(secs, run, i, widthOf) > rowCap(secs, run) + .01).length, 0);
+
+// Take facings off the shelves that hold too much, always from the product with the most, until they fit.
+// Every product keeps at least one. `may` limits which products can shrink. Returns how many facings came off.
+export function trimRows(secs, widthOf, may = () => true) {
+  let off = 0;
+  runsOf(secs).forEach(run => secs[run[0]].shelves.forEach((sh, i) => {
+    const cap = rowCap(secs, run);
+    let used = rowUsed(secs, run, i, widthOf);
+    while (used > cap + .01) {
+      const b = run.flatMap(si => secs[si].shelves[i].blocks).filter(x => x.f > 1 && may(x)).sort((p, q) => q.f - p.f || widthOf(q.id) - widthOf(p.id))[0];
+      if (!b) break;
+      b.f--; off++; used -= widthOf(b.id);
+    }
+  }));
+  return off;
+}

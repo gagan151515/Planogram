@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { findStore, aisleFill, secsFill, fillColor, persist } from './data.js';
+import { findStore, aisleFill, sideFill, secsFill, fillColor, persist } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
 import { fixturesOf } from './fixtures.js';
@@ -12,8 +12,7 @@ export function mapScreen(node, route, ctx = {}) {
   const st = findStore(route.store);
   if (!st) return { redirect: true };
   const fills = st.aisles.map(aisleFill);
-  const sideFills = st.aisles.map(a => [secsFill(a.sides.A), secsFill(a.sides.B)]);
-  const sideFill = (a, s) => secsFill(a.sides[s]);
+  const sideFills = st.aisles.map(a => [sideFill(a.sides.A), sideFill(a.sides.B)]);
   const fixtures = fixturesOf(st), real = realFixtures(st);
   const ends = endsOf(st), endInfo = Object.fromEntries(ends.map(e => [e.key, { key: e.key, title: e.title, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${st.cooler.doors.length ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
@@ -23,7 +22,7 @@ export function mapScreen(node, route, ctx = {}) {
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
     <div class="mut" style="margin:20px 0 4px;font-size:13px">Aisles</div>
     <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
-      ${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : real ? 'section' : 'bay'; return `<button class="arow" data-go="${f.kind}" data-no="${f.no}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(f.title)}</span><span class="mut" style="font-size:13px">${n} ${u}${n > 1 ? 's' : ''} · ${secsFill(f.secs())}%</span></button>`; }).join('')}
+      ${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : real ? 'section' : 'bay'; return `<button class="arow" data-go="${f.kind}" data-no="${f.no}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(f.title)}</span><span class="mut" style="font-size:13px">${n} ${u}${n > 1 ? 's' : ''} · ${f.kind === 'cooler' ? secsFill(f.secs()) : sideFill(f.secs())}%</span></button>`; }).join('')}
     </div>
     ${ends.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Endcaps</div>
     <div class="mut" style="font-size:12px;margin-bottom:6px">${real ? 'Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.' : 'Press <b>Promo</b> on the ones that hold the promo endcap. Click any other to plan it.'}</div>
@@ -49,7 +48,7 @@ export function mapScreen(node, route, ctx = {}) {
     const n = +h.closest('[data-aisle]').dataset.aisle, side = h.dataset.side, a = st.aisles[n - 1];
     h.addEventListener('mouseenter', () => {
       if (performance.now() - born < 900) return; // ignore while zooming in
-      const f = sideFill(a, side);
+      const f = sideFill(a.sides[side]);
       tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">Aisle ${n} · Side ${side}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A on the top side, B on the bottom side' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
       const r = h.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;

@@ -1,0 +1,46 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runsOf, placeRow, rowUsed, coverOf, overRows, trimRows, flowFill } from '../js/flow.js';
+
+const W = { a: 10, b: 20 }, width = id => W[id];
+const sec = (blocks, h = 34) => ({ w: 100, shelves: [{ h, blocks: blocks.map(([id, f]) => ({ id, f })) }] });
+const xs = (secs, k) => Object.values(placeRow(secs, runsOf(secs)[0], 0, width, k)).map(p => p.x);
+
+test('sections with the same shelves are one run; other heights start a new one', () => {
+  assert.deepEqual(runsOf([sec([]), sec([]), sec([], 40), sec([], 40)]), [[0, 1], [2, 3]]);
+  assert.deepEqual(runsOf([]), []);
+});
+
+test('products cross into the next section and push what is there', () => {
+  assert.deepEqual(xs([sec([['a', 15]]), sec([['b', 2]]), sec([])]).slice(0, 2), [0, 150]);
+});
+
+test('a sliver at the end of a section closes up; real empty space stays', () => {
+  assert.equal(xs([sec([['a', 9]]), sec([['b', 1]])])[1], 90);
+  assert.equal(xs([sec([['a', 5]]), sec([['b', 1]])])[1], 100);
+  assert.equal(xs([sec([]), sec([['b', 1]])])[1], 100); // a product put in section 2 of an empty aisle stays there
+});
+
+test('products move toward the start when the end of the aisle is reached, so everything that fits is shown', () => {
+  const s = [sec([]), sec([['a', 15]])];
+  assert.equal(xs(s)[1], 50);
+  assert.equal(overRows(s, width), 0);
+  assert.deepEqual(coverOf(s, width), [50, 100]);
+  assert.deepEqual(flowFill(s, width), { used: 150, cap: 200 });
+});
+
+test('products that had to move toward the start stay against the ones before them', () => {
+  assert.deepEqual(xs([sec([['a', 4]]), sec([]), sec([['a', 15]])]), [0, 100, 40]); // section 3 holds 150 of its 100 cm
+});
+
+test('trimming takes facings off the biggest products until the shelf fits, and keeps every product', () => {
+  const s = [sec([['a', 20], ['b', 1]]), sec([['b', 6]])];
+  assert.equal(overRows(s, width), 1);
+  const off = trimRows(s, width);
+  assert.ok(off > 0 && rowUsed(s, [0, 1], 0, width) <= 200);
+  assert.deepEqual(s.map(x => x.shelves[0].blocks.length), [2, 1]);
+  assert.equal(trimRows(s, width), 0);
+  const only = [sec([['b', 15]]), sec([['a', 1]])], keep = only[0].shelves[0].blocks[0];
+  trimRows(only, width, b => b !== keep);
+  assert.equal(keep.f, 15);
+});

@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { P, PIDS, CATS, shelfUsed } from './data.js';
 import { esc, $, $$, dialog, toast } from './util.js';
 import { stackFits } from './shelves.js';
+import { trimRows } from './flow.js';
 
 const TARGET = .95;
 
@@ -128,7 +129,7 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
-export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats }) {
+export function autoFillDialog({ flow, holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats }) {
   const secs = holder.sides[side];
   // products already on any aisle of this store
   const others = aisles.filter(a => a !== holder);
@@ -168,7 +169,9 @@ export function autoFillDialog({ holder, side, aisles = [holder], hist, onDone, 
       const order = ks.flatMap(k => PIDS.filter(id => P[id].cat === k && !pool.has(id))
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
       hist.push();
+      const old = new Set(clear ? [] : secs.flatMap(sec => sec.shelves.flatMap(sh => sh.blocks)));
       const r = ($('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs)(secs, order, { clear });
+      if (flow) r.facings -= trimRows(secs, id => P[id] ? P[id].w : 10, b => !old.has(b)); // products already there may reach into the next section
       close();
       onDone(r);
       toast(`Placed ${r.placed} products, ${r.facings} facings${r.left.length ? `. ${r.left.length} didn't fit` : ''}. Undo to go back.`);

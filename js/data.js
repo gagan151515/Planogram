@@ -2,6 +2,7 @@
 // Saving goes through storage.js so it can be swapped for a shared backend later.
 import { loadState, saveState } from './storage.js';
 import { entranceDown } from './plan.js';
+import { flowFill } from './flow.js';
 export { remote } from './storage.js';
 import { loadLibrary, useSizes, syncItem, keepTypedSizes, applyToProducts } from './products.js';
 
@@ -214,10 +215,17 @@ export function secsFill(secs) {
   secs.forEach(s => s.shelves.forEach(sh => { used += Math.min(shelfUsed(sh), s.w); cap += s.w; }));
   return cap ? Math.round(100 * used / cap) : 0;
 }
-export const aisleFill = a => secsFill([...a.sides.A, ...a.sides.B]);
+export const widthOf = id => (P[id] ? P[id].w : 10);
+// One side of an aisle: its products may cross from section to section, so it is measured as a whole.
+export const sideFill = secs => { const f = flowFill(secs, widthOf); return f.cap ? Math.round(100 * f.used / f.cap) : 0; };
+export const aisleFill = a => fillAll([a.sides.A, a.sides.B]);
+function fillAll(lists) {
+  const f = lists.map(l => flowFill(l, widthOf)), cap = f.reduce((t, x) => t + x.cap, 0);
+  return cap ? Math.round(100 * f.reduce((t, x) => t + x.used, 0) / cap) : 0;
+}
 export const fillColor = f => f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--grey)';
 export const fillHex = f => f >= 85 ? '#5b7f4c' : f >= 40 ? '#d39b3a' : '#d9d2c5';
-export function storeFill(st) { return secsFill(st.aisles.flatMap(a => [...a.sides.A, ...a.sides.B]).concat(st.cooler.doors)); }
+export function storeFill(st) { return fillAll([...st.aisles.flatMap(a => [a.sides.A, a.sides.B]), ...st.cooler.doors.map(d => [d])]); }
 
 export function persist() { S.savedAt = new Date().toISOString(); return saveState(S); }
 export const findStore = id => S.stores.find(s => s.id === id);

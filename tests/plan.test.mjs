@@ -55,7 +55,8 @@ test('new sizes reach the shelves; fewer shelves or one side takes products off 
   const st = store(), p = defaultPlan(st), a = aislesOf(p)[0];
   Object.assign(a, { n: 4, secW: 121.92, shelves: 4, shelfH: 40, sides: 1 });
   assert.equal(changes(st, p, width).removed, 2); // low1 on the 5th shelf, b1 on side B
-  assert.equal(changes(st, p, () => 200).over, 1);
+  assert.equal(changes(st, p, () => 200).over, 0); // wider than a section, but it may cross into the next one
+  assert.equal(changes(st, p, () => 500).over, 1); // wider than the whole side
   applyPlan(st, p);
   const A = st.aisles[0].sides.A;
   assert.deepEqual([A.length, A[0].w, A[3].w, A[0].shelves.length, A[3].shelves[0].h, st.aisles[0].sides.B.length], [4, 121.92, 121.92, 4, 40, 0]);

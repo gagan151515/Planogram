@@ -1,23 +1,33 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
-import { P, PIDS, CATS, shelfFill, fillColor, shelfUsed } from './data.js';
+import { P, PIDS, CATS, fillColor, shelfUsed } from './data.js';
+import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
 import { esc, $, $$, drag, makeGhost, el, toast } from './util.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
-const roomLeft = (sec, sh) => sec.w - shelfUsed(sh) + .01;
 const full = () => toast('No room: this would go past the end of the shelf', 'ac');
 
+// o.flow for bayHTML: all sections of one aisle side, so products can run on from one section into the next.
 // One section ("bay"). Sizes are percentages so the bay scales with its box.
 export function bayHTML(sec, si, o = {}) {
   const n = sec.shelves.length;
   return `<div class="bay" data-sec="${si}">` + sec.shelves.map((sh, i) => {
-    const fill = shelfFill(sh, sec.w);
+    const run = o.flow ? runAt(o.flow, si) : null;
+    const cap = run ? rowCap(o.flow, run) : sec.w, last = !run || run[run.length - 1] === si;
+    const used = run ? rowUsed(o.flow, run, i, wOf) : shelfUsed(sh);
+    const fill = Math.round(100 * used / cap);
     const eye = o.eye && o.eye.includes(i);
     // squeeze to fit: draw a too-full shelf a little smaller so it fits (screen only, sizes don't change)
-    const used = shelfUsed(sh), k = o.squeeze && used > sec.w ? sec.w / used : 1;
-    const blocks = sh.blocks.map((b, bi) => blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k })).join('');
-    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : 'flex:1;min-height:0'}"><div class="row">${blocks}</div>${o.gauge !== false ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
+    const k = o.squeeze && used > cap ? cap / used : 1;
+    const at = run && placeRow(o.flow, run, i, wOf, k)[si];
+    let x = at ? at.x : 0;
+    const blocks = sh.blocks.map((b, bi) => {
+      const w = wOf(b.id) * b.f * k, over = run ? x + w - cap : 0; // the part past the end of the aisle is not drawn
+      x += w;
+      return over > w - .01 ? '' : blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k, cut: over > .05 ? 1 - over / w : 0, off: at && !bi ? (at.x - at.sec) / sec.w * 100 : 0 });
+    }).join('');
+    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : 'flex:1;min-height:0'}"><div class="row">${blocks}</div>${o.gauge !== false && last ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
   }).join('') + '</div>';
 }
 
@@ -30,26 +40,29 @@ function blockHTML(b, sec, sh, key, o) {
   const st = b.s || 1;
   const sk = o.k || 1;
   const wPct = (p.w * b.f) / sec.w * 100 * sk;
-  const hCq = p.h / sec.w * 100 * sk;
-  const one = 100 / b.f;
-  const unit = p.src ? `<img src="${p.src}" alt="" decoding="async">` : `<span class="ph" style="height:${hCq}cqw;background:${esc(p.color)}"></span>`;
-  const col = `<span class="col" style="width:${one}%">${unit.repeat(st)}</span>`;
+  const one = 100 / b.f / (o.cut || 1); // cut: only this part of it is still on the shelf
+  const unit = p.src ? `<img src="${p.src}" alt="" decoding="async">` : `<span class="ph" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}"></span>`;
+  const col = `<span class="col" style="width:${one}%${o.cut ? ';flex:none' : ''}">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
-  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct}%;height:100%">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
+  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct * (o.cut || 1)}%;height:100%${o.cut ? ';overflow:hidden' : ''}${o.off ? `;margin-left:${o.off}%` : ''}">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
 }
 
 // Interactive editor over a list of sections.
+// cfg.flow: the sections are one aisle side, products run on from one into the next
 // cfg.own: draw every shelf at its own height (--k = px per cm, set by the screen)
 // cfg: { root, getSecs(), eye, hist, onChange(), shelfLabel(si, i) }
 export function shelfEditor(cfg) {
   let selected = null, dropKey = null;
+  // The sections that share a shelf with section si, and the free space on that shelf.
+  const runOf = si => cfg.flow ? runAt(cfg.getSecs(), si) : [si];
+  const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run) - rowUsed(secs, run, i, wOf) + .01; };
   const ed = {
     render(stagger) {
       const secs = cfg.getSecs();
       $$('.bay-slot', cfg.root).forEach(slot => {
         const si = +slot.dataset.sec;
-        slot.innerHTML = secs[si] ? bayHTML(secs[si], si, { eye: typeof cfg.eye === 'function' ? cfg.eye(secs[si]) : cfg.eye, selected, dropKey, squeeze: !!(cfg.squeeze && cfg.squeeze()), own: cfg.own }) : '';
+        slot.innerHTML = secs[si] ? bayHTML(secs[si], si, { eye: typeof cfg.eye === 'function' ? cfg.eye(secs[si]) : cfg.eye, selected, dropKey, squeeze: !!(cfg.squeeze && cfg.squeeze()), own: cfg.own, flow: cfg.flow ? secs : null }) : '';
       });
       if (stagger) $$('.blk', cfg.root).forEach((b, i) => { b.classList.add('drop-in'); b.style.animationDelay = Math.min(i * 6, 220) + 'ms'; });
       dropKey = null;
@@ -69,8 +82,7 @@ export function shelfEditor(cfg) {
       const [si, i, bi] = selected.split(':').map(Number);
       const b = cfg.getSecs()[si].shelves[i].blocks[bi];
       if (!b || b.f + d < 1) return false;
-      const sec = cfg.getSecs()[si];
-      if (d > 0 && wOf(b.id) * d > roomLeft(sec, sec.shelves[i])) { full(); return true; }
+      if (d > 0 && wOf(b.id) * d > roomLeft(si, i)) { full(); return true; }
       cfg.hist.push(); b.f += d; ed.render(); return true;
     },
     stack(d) {
@@ -96,16 +108,17 @@ export function shelfEditor(cfg) {
           const under = document.elementFromPoint(e.clientX, e.clientY);
           const shf = under && under.closest('.shf[data-loc]');
           if (!shf || !cfg.root.contains(shf)) { target = null; g.tip(''); return; }
-          const [si, i] = shf.dataset.loc.split(':').map(Number);
-          const blocks = $$('.blk', shf);
-          let idx = blocks.length, insX = null;
-          for (let k = 0; k < blocks.length; k++) {
-            const r = blocks[k].getBoundingClientRect();
-            if (e.clientX < r.left + r.width / 2) { idx = k; insX = r.left; break; }
-          }
+          let [si, i] = shf.dataset.loc.split(':').map(Number);
+          // every product on this shelf, also in the sections next to it: it goes between the two nearest
+          const row = runOf(si).map(q => $(`.shf[data-loc="${q}:${i}"]`, cfg.root)).filter(Boolean);
+          const blocks = row.flatMap(x => $$('.blk', x)).map(x => { const [q, , bi] = x.dataset.key.split(':').map(Number); return { q, bi, r: x.getBoundingClientRect() }; });
+          const at = blocks.findIndex(b => e.clientX < b.r.left + b.r.width / 2);
+          const next = blocks[at], prev = at < 0 ? blocks[blocks.length - 1] : blocks[at - 1];
+          si = Math.max(prev ? prev.q : 0, Math.min(next ? next.q : Infinity, si));
+          const idx = prev && prev.q === si ? prev.bi + 1 : next && next.q === si ? next.bi : 0;
           const sr = shf.getBoundingClientRect();
-          if (insX == null) insX = blocks.length ? blocks[blocks.length - 1].getBoundingClientRect().right : sr.left + 2;
-          shf.classList.add('drop');
+          const insX = prev && prev.q === si ? prev.r.right : next && next.q === si ? next.r.left : Math.max(prev ? prev.r.right : 0, sr.left + 2);
+          row.forEach(x => x.classList.add('drop'));
           shf.appendChild(el(`<i class="ins" style="left:${insX - sr.left}px"></i>`));
           target = { si, i, idx };
           g.tip(cfg.shelfLabel(si, i));
@@ -117,10 +130,9 @@ export function shelfEditor(cfg) {
           let { si, i, idx } = target;
           // no room on that shelf: don't drop (a move within the same shelf is always fine)
           {
-            const tsec = secs[si], tsh = tsec.shelves[i];
             let need = wOf(id);
-            if (fromKey) { const [fsi, fi, fbi] = fromKey.split(':').map(Number); const mb = secs[fsi].shelves[fi].blocks[fbi]; need = (fsi === si && fi === i) ? 0 : wOf(mb.id) * mb.f; }
-            if (need > roomLeft(tsec, tsh)) { full(); return false; }
+            if (fromKey) { const [fsi, fi, fbi] = fromKey.split(':').map(Number); const mb = secs[fsi].shelves[fi].blocks[fbi]; need = (runOf(si).includes(fsi) && fi === i) ? 0 : wOf(mb.id) * mb.f; }
+            if (need > roomLeft(si, i)) { full(); return false; }
           }
           cfg.hist.push();
           let f = 1, st = 1;
@@ -167,6 +179,13 @@ export function shelfEditor(cfg) {
       else ed.stack(+a.slice(1));
     }));
   }
+  // While facings change, the products in the sections next to it move along.
+  function slide(si, i) {
+    if (!cfg.flow) return;
+    const secs = cfg.getSecs(), run = runOf(si), used = rowUsed(secs, run, i, wOf), cap = rowCap(secs, run);
+    const at = placeRow(secs, run, i, wOf, cfg.squeeze && cfg.squeeze() && used > cap ? cap / used : 1);
+    run.forEach(q => { const r = $(`.shf[data-loc="${q}:${i}"] .blk`, cfg.root); if (r) r.style.marginLeft = (at[q].x - at[q].sec) / secs[q].w * 100 + '%'; });
+  }
   ed.clearBar = () => $$('.selbar').forEach(x => x.remove());
   function bindBlocks() {
     $$('.blk', cfg.root).forEach(node => {
@@ -186,25 +205,24 @@ export function shelfEditor(cfg) {
       }
       // side handles on the selected product: drag to add or remove facings, like the endcap
       $$('.hd', node).forEach(h => {
-        let b, sec, sh, w0, unit, tip;
+        let b, sec, sh, w0, unit, tip, maxF, si, i;
         drag(h, {
           threshold: 1,
           onStart() {
-            const [si, i, bi] = key.split(':').map(Number);
+            let bi; [si, i, bi] = key.split(':').map(Number);
             sec = cfg.getSecs()[si]; sh = sec.shelves[i]; b = sh.blocks[bi];
-            w0 = node.getBoundingClientRect().width; unit = w0 / b.f; b.f0 = b.f;
+            w0 = node.getBoundingClientRect().width; unit = w0 / b.f; maxF = Math.max(b.f, b.f + Math.floor(roomLeft(si, i) / wOf(b.id)));
             ed.clearBar(); cfg.hist.push();
             tip = el(`<div class="ftip pill ac"></div>`); document.body.appendChild(tip);
           },
           onMove(e, dx) {
-            const maxF = Math.max(b.f0, Math.floor((sec.w - (shelfUsed(sh) - wOf(b.id) * b.f)) / wOf(b.id) + .001));
             const f = Math.max(1, Math.min(maxF, Math.round((w0 + (h.dataset.h === 'r' ? dx : -dx)) / unit)));
-            if (f !== b.f) { b.f = f; const nn = el(blockHTML(b, sec, sh, key, { selected: key })); node.style.width = nn.style.width; node.innerHTML = nn.innerHTML; }
+            if (f !== b.f) { b.f = f; const nn = el(blockHTML(b, sec, sh, key, { selected: key })); node.style.width = nn.style.width; node.innerHTML = nn.innerHTML; slide(si, i); }
             tip.innerHTML = `${icon('move-horizontal')} ${b.f} facing${b.f > 1 ? 's' : ''}`;
             const r = node.getBoundingClientRect();
             tip.style.left = (r.right + 14) + 'px'; tip.style.top = (r.top + r.height / 2 - 18) + 'px';
           },
-          onEnd() { tip.remove(); delete b.f0; ed.render(); },
+          onEnd() { tip.remove(); ed.render(); },
         });
       });
       drag(node, {

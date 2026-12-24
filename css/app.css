@@ -534,6 +534,8 @@ h1{font-size:50px;color:var(--acc)}
 .secs.cool .secclr{padding:3px}
 .secs.cool.whole .secr,.secs.cool.whole .dw{display:none}
 .secs.cool.whole .sec .h{justify-content:center}
+.secs.cool.whole{align-items:safe center;justify-content:safe center;gap:4px}
+.secs.cool.whole .sec .box{border-width:3px;padding:3px}.secs.cool.whole .sec .box::after{right:0;width:3px}
 /* Cooler wall: glass doors (not the steel gondola look) */
 .secs.cool .sec .box{background:linear-gradient(115deg,#e9f0ef 0%,#f7faf9 35%,#e2ebea 60%,#f3f7f6 100%);border:6px solid #cdd6d4;border-radius:10px;padding:8px 6px 4px;position:relative}
 .secs.cool .sec .box::after{content:"";position:absolute;right:-12px;top:38%;width:5px;height:90px;max-height:30%;border-radius:4px;background:#9aaba9;pointer-events:none}
@@ -672,6 +674,25 @@ h1{font-size:50px;color:var(--acc)}
 .ht-grip{position:absolute;left:0;right:0;bottom:-6px;height:22px;z-index:6;cursor:ns-resize;touch-action:none}
 .ht-grip::before{content:"";position:absolute;left:50%;top:9px;width:44px;height:6px;margin-left:-22px;border-radius:9px;background:#fff;border:1.5px solid var(--acc)}
 .ht-grip:hover::before,.ht-grip.on::before{background:var(--acc)}
+/* The sections of an aisle side are one connected shelf (js/flow.js): products run on from one into the next.
+   A post on the back panel, a joint in the shelf edge and the bracket above show where each section starts. */
+.flow .bay{container-type:normal}
+.flow .shf{overflow:visible}.flow .shf .row{display:contents}
+.flow .blk{z-index:1}.flow .blk.sel{z-index:5}.flow .shf .gauge{z-index:2}.flow .shf .ins{z-index:6}
+.look-shelves,.secs.own{--end:var(--upright)}
+.secs.flow.own{gap:0;padding:0 16px 6px}
+.secs.flow.own .sec .box,.secs.look-shelves .sec .box{padding:0;border-radius:0;position:relative}
+.secs.flow.own .sec .box .bay{border:0;border-radius:0;box-shadow:none;padding:6px 0 20px}
+.secs.look-shelves .sec .box{--kick:18px;padding:6px 0 20px;background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1 var(--kick),transparent var(--kick)),radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg)}
+.secs.flow.own .sec:first-child .box{box-shadow:-10px 0 0 var(--end)}.secs.flow.own .sec:last-child .box{box-shadow:10px 0 0 var(--end)}
+.secs.flow.own .sec:only-child .box{box-shadow:-10px 0 0 var(--end),10px 0 0 var(--end)}
+.secs.flow.own .sec:not(:first-child) .bay::before,.secs.look-shelves .sec:not(:first-child) .bay::before{content:"";position:absolute;left:-4px;width:8px;top:0;bottom:0;background:linear-gradient(90deg,#8f969c,#c9ced2 35%,#c9ced2 65%,#8f969c);pointer-events:none}
+.secs.look-shelves .sec:not(:last-child) .box::after{display:none}
+.secs.flow.own .sec:not(:first-child) .shf::before,.secs.look-shelves .sec:not(:first-child) .shf::before{content:"";position:absolute;left:-1px;width:2px;bottom:0;height:10px;background:#5d646a;z-index:4;pointer-events:none}
+.secs.flow.own .sec .h,.secs.look-shelves .sec .h{justify-content:space-between;padding:0 8px;border-left:2px solid var(--mut);overflow:hidden}
+.secs.flow.own .sec:last-child .h,.secs.look-shelves .sec:last-child .h{border-right:2px solid var(--mut)}
+.secs.look-shelves .sec .h .mut{display:inline}.secs.look-shelves:not(.zoomed) .secr{display:inline-flex}
+.trim{padding:7px 14px;font-size:13px}
 /* store photos: a strip under the map in the layout editor */
 .lay-picbtn.on{background:var(--acc);color:#fff}
 .lay-pics{flex:none;height:min(280px,36vh);display:flex;gap:16px;border-top:1px solid var(--line,#e5ded2);padding-top:12px}
