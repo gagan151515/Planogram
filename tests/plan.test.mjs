@@ -271,6 +271,13 @@ test('corner shelves are read for the store that has them, and point at their co
   assert.equal(cornerPath({ at: 'br', front: 'curved' }, 0, 0, 40, 20), 'M40,20 L0,20 L0,10 Q30,10 30,0 L40,0 Z');
 });
 
+test('locked photo bytes open with the right key only', async () => {
+  const { lockBytes, unlockBytes } = await import('../js/plan.js');
+  const key = 'AAAAAAAAAAAAAAAAAAAAAA', b = new Uint8Array([1, 2, 3, 255]), c = await lockBytes(b, key);
+  assert.deepEqual([...await unlockBytes(c, key)], [...b]);
+  await assert.rejects(unlockBytes(c, 'BAAAAAAAAAAAAAAAAAAAAA'));
+});
+
 test('eye level follows the real heights', () => {
   assert.deepEqual(eyeOf(sec(121.92, 5, 34)), [2, 1]);
   assert.deepEqual(eyeOf({ w: 121.92, shelves: [{ h: 40, blocks: [] }, { h: 20, blocks: [] }, { h: 90, blocks: [] }] }), [1, 0]);

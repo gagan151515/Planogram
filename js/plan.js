@@ -286,14 +286,20 @@ export async function unpackPlan(code) {
 
 // Short links: the packed layout sits locked (AES-GCM) in layouts/<name>.txt, and only the link has the key,
 // so the store plan can't be read from this public site or its repository.
+const aes = (key, use) => crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, [use]);
+export async function lockBytes(bytes, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(key, 'encrypt'), bytes));
+  const out = new Uint8Array(12 + c.length); out.set(iv); out.set(c, 12);
+  return out;
+}
+export async function unlockBytes(b, key) {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await aes(key, 'decrypt'), b.slice(12)));
+}
 export async function lockPlan(plan, key) {
-  const iv = crypto.getRandomValues(new Uint8Array(12)), k = await crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['encrypt']);
-  const out = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(await packPlan(plan))));
-  return btoa(String.fromCharCode(...iv, ...out));
+  return btoa(String.fromCharCode(...await lockBytes(new TextEncoder().encode(await packPlan(plan)), key)));
 }
 export async function unlockPlan(text, key) {
-  const b = unb64(text.trim()), k = await crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['decrypt']);
-  return unpackPlan(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))));
+  return unpackPlan(new TextDecoder().decode(await unlockBytes(unb64(text.trim()), key)));
 }
 
 // Read a layout file. Keeps only known fields with sensible values, and links aisles, doors and bays
