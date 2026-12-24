@@ -3,13 +3,15 @@
 // a fixture is its own part of that list, in the order of the layout. No DOM here.
 import { firstNo, lookOf, aislesOf, realFixtures } from './plan.js';
 
-// [{ kind, no, path, title, look, it, secs() }]: path goes in the address (cooler/2). A store that is
-// not in realFixtures, or has no real layout yet, has one cooler wall and one multideck (path without a number).
+// [{ kind, no, path, title, look, it, secs() }]: path goes in the address (cooler/2). A store with
+// no real layout yet has one cooler wall and one multideck (path without a number). Glass coolers open one by one in
+// every store, but fridges only in the stores in realFixtures: the others keep all their bays in one multideck.
 export function fixturesOf(st) {
   const lists = { cooler: () => st.cooler.doors, multideck: () => st.multideck.sides.A }, out = [];
   Object.entries(lists).forEach(([kind, list]) => {
-    if (!st.plan || !realFixtures(st)) {
-      if (list().length) out.push({ kind, no: 0, path: kind, title: kind === 'cooler' ? 'Cooler wall' : 'Multideck', look: realFixtures(st) ? lookOf({ kind }) : 'shelves', it: null, secs: list });
+    const real = kind === 'cooler' || realFixtures(st);
+    if (!st.plan || !real) {
+      if (list().length) out.push({ kind, no: 0, path: kind, title: kind === 'cooler' ? 'Cooler wall' : 'Multideck', look: real ? lookOf({ kind }) : 'shelves', it: null, secs: list });
       return;
     }
     const items = st.plan.items.filter(it => it.kind === kind);
