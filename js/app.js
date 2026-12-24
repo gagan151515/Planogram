@@ -41,6 +41,8 @@ function parse() {
     }
     return { name: 'map', store: parts[1] };
   }
+  // #/photos/s3:<set>.<key>,s4:…  adds the store photos of several stores at once
+  if (parts[0] === 'photos') { history.replaceState(null, '', '#/'); return { name: 'home', photos: parts[1] || '' }; }
   if (parts[0] === 'endcap') return { name: 'endcap' };
   if (parts[0] === 'history') return { name: 'history' };
   if (parts[0] === 'ideas') return { name: 'ideas' };

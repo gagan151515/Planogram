@@ -1,13 +1,29 @@
 import { icon } from './icons.js';
-import { state, PIDS, storeFill, persist } from './data.js';
+import { state, PIDS, storeFill, persist, findStore } from './data.js';
 import { remote, userEmail, signOut, flush } from './storage.js';
 import { floorMap } from './floormap.js';
-import { esc, $, $$, toast } from './util.js';
+import { esc, $, $$, toast, dialog } from './util.js';
+import { loadPics } from './sitepics.js';
 import { topbar, endcapMini, bindNav } from './ui.js';
 import { nav } from './app.js';
 import { dueCount } from './ideas.js';
 
-export function homeScreen(node) {
+// Put the photos from a link on their stores, then say so.
+async function addPhotos(text) {
+  const done = [];
+  for (const [id, code] of text.split(',').map(t => t.split(':'))) {
+    const st = findStore(id);
+    if (!st) continue;
+    try { await loadPics(code); } catch (e) { continue; }
+    if (st.photos !== code) { st.photos = code; persist(); }
+    done.push(st);
+  }
+  if (!done.length) { toast('That link does not hold store photos', 'ac'); return; }
+  dialog(`<h2>The photos are in</h2><div class="mut" style="margin:6px 0 14px">Open a layout to see them inside the comments.</div>
+    <div class="row" style="flex-wrap:wrap">${done.map(st => `<button class="pill" data-to="${st.id}">${icon('image')} ${esc(st.name)}</button>`).join('')}</div>`, (d, close) => $$('[data-to]', d).forEach(b => b.addEventListener('click', () => { close(); nav(`#/store/${b.dataset.to}/layout`); })));
+}
+
+export function homeScreen(node, route = {}) {
   const S = state();
   const ec = S.endcap;
   const lastSend = ec.sends[ec.sends.length - 1];
@@ -31,6 +47,7 @@ export function homeScreen(node) {
   </div>
   <div class="home-note mut">Aisle counts and floor layouts are samples until the real store plans arrive. Click the pencil to rename a store.</div>`;
   bindNav(node, nav);
+  if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
   so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });
 

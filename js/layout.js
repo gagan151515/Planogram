@@ -9,7 +9,7 @@ import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
-import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -83,29 +83,76 @@ export function layoutScreen(node, route) {
       const x = fitNow.ox + n.pos.x * fitNow.k, y = fitNow.oy + n.pos.y * fitNow.k;
       n.style.left = Math.max(0, Math.min(box.clientWidth - n.offsetWidth, x)) + 'px';
       n.style.top = Math.max(0, Math.min(box.clientHeight - n.offsetHeight, y)) + 'px';
+      point(n);
     });
   }
+  // The line from a note to what it is about, with a dot at the end. Drag the dot to point at something else.
+  const spot = n => spotOf(plan, n, pics && pics.entry(n));
+  function point(d) {
+    const g = d.ptr, s = spot(d.pos), { k, ox, oy } = fitNow;
+    g.style.display = s ? '' : 'none';
+    if (!s) return;
+    const l = { x: d.offsetLeft, y: d.offsetTop, w: d.offsetWidth, h: d.offsetHeight }, cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+    const into = (v, a, len) => Math.max(a, Math.min(a + len, v));
+    let x = ox + s.x * k, y = oy + s.y * k;
+    if (s.it) {
+      // the closest spot on the fixture that the note does not cover
+      const b = body(s.it), r = { x: ox + b.x * k, y: oy + b.y * k, w: b.w * k, h: b.h * k }, m = Math.min(9, r.w / 2, r.h / 2);
+      const xs = [r.x + m, r.x + r.w / 2, r.x + r.w - m, into(cx, r.x + m, r.w - 2 * m), l.x - 10, l.x + l.w + 10], ys = [r.y + m, r.y + r.h / 2, r.y + r.h - m, into(cy, r.y + m, r.h - 2 * m), l.y - 10, l.y + l.h + 10];
+      let best = null;
+      xs.forEach(px => ys.forEach(py => {
+        if (px < r.x + m - .1 || px > r.x + r.w - m + .1 || py < r.y + m - .1 || py > r.y + r.h - m + .1) return;
+        const far = Math.hypot(px - into(px, l.x, l.w), py - into(py, l.y, l.h)), cost = far < 7 ? 1e4 - far : far;
+        if (!best || cost < best.cost) best = { cost, px, py };
+      }));
+      x = best.px; y = best.py;
+      const o = $('rect', g), set = { x: r.x - 2, y: r.y - 2, width: r.w + 4, height: r.h + 4 };
+      Object.keys(set).forEach(a => o.setAttribute(a, set[a]));
+    }
+    $('rect', g).style.display = s.it ? '' : 'none';
+    const line = $('line', g), dot = $('circle', g);
+    line.setAttribute('x1', into(x, l.x + 8, l.w - 16)); line.setAttribute('y1', into(y, l.y + 6, l.h - 12)); line.setAttribute('x2', x); line.setAttribute('y2', y);
+    dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+  }
+  const floorAt = e => { const r = box.getBoundingClientRect(), to = (v, m) => Math.max(0, Math.min(m, v)); return [to((e.clientX - r.left - fitNow.ox) / fitNow.k, plan.w), to((e.clientY - r.top - fitNow.oy) / fitNow.k, plan.d)]; };
+  // The fixture at a spot (the smallest one, if they overlap), else the spot itself.
+  const about = ([x, y]) => {
+    const on = plan.items.filter(i => { const b = body(i); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }).sort((a, b) => runLen(a) * a.dep - runLen(b) * b.dep)[0];
+    return on ? on.id : [x, y];
+  };
   function drawNotes() {
-    layer.innerHTML = '';
+    layer.innerHTML = '<svg></svg>';
     (plan.notes || []).forEach(n => layer.append(noteNode(n)));
     if (fitNow) placeNotes();
   }
   function noteNode(n) {
     const d = el(`<div class="lay-n" title="Drag to move, click to edit"><div class="t">${esc(n.text)}</div><button data-nx title="Remove note" aria-label="Remove note">${icon('x')}</button></div>`);
     d.pos = n;
+    d.ptr = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    d.ptr.innerHTML = '<rect rx="5"/><line/><circle r="5.5"><title>Drag to point at something else</title></circle>';
+    $('svg', layer).append(d.ptr);
+    const lit = on => () => d.ptr.classList.toggle('on', on);
+    d.addEventListener('pointerenter', lit(true)); d.addEventListener('pointerleave', lit(false));
+    drag($('circle', d.ptr), {
+      threshold: 3,
+      onStart() { if (writing) writing.finish(); base.hist.push(); lit(true)(); },
+      onMove(e) { n.to = floorAt(e); point(d); },
+      onEnd() { n.to = about(n.to); lit(false)(); point(d); },
+    });
     const p = pics ? pics.find(n) : -1;
     if (p >= 0) {
-      const b = el(`<button data-pic title="Show the photo" aria-label="Show the photo">${icon('image')}</button>`);
+      const b = el(`<button data-pic title="Show the photo" aria-label="Show the photo"><img alt="" draggable="false"></button>`);
+      pics.thumb(p).then(u => { $('img', b).src = u; }, () => {});
       b.addEventListener('click', () => { if (writing) writing.finish(); pics.show(p); });
       d.prepend(b);
       d.classList.toggle('has-pic', true); d.classList.toggle('hl', pics.isFor(n));
     }
     $('[data-nx]', d).addEventListener('click', () => { base.hist.push(); plan.notes = plan.notes.filter(o => o.id !== n.id); drawNotes(); toast('Note removed. Undo brings it back.'); });
-    let p0;
+    let p0, keep; // keep = what it pointed at, so a note without its own spot keeps pointing there when it is moved
     drag(d, {
       filter: e => !e.target.closest('[data-nx],[data-pic],textarea'),
-      onStart() { if (writing) writing.finish(); base.hist.push(); p0 = { x: n.x, y: n.y }; },
-      onMove(e, dx, dy) { n.x = Math.max(0, Math.min(plan.w, p0.x + dx / fitNow.k)); n.y = Math.max(0, Math.min(plan.d, p0.y + dy / fitNow.k)); placeNotes(); },
+      onStart() { if (writing) writing.finish(); base.hist.push(); p0 = { x: n.x, y: n.y }; const s = spot(n); keep = s ? (s.it ? s.it.id : [s.x, s.y]) : undefined; },
+      onMove(e, dx, dy) { n.to = n.to || keep; n.x = Math.max(0, Math.min(plan.w, p0.x + dx / fitNow.k)); n.y = Math.max(0, Math.min(plan.d, p0.y + dy / fitNow.k)); placeNotes(); },
       onClick() { write(n, d); },
     });
     return d;
@@ -139,12 +186,12 @@ export function layoutScreen(node, route) {
     grow(); ta.focus();
   }
   function noteAt(e) {
-    const r = box.getBoundingClientRect(), clampTo = (v, m) => Math.max(0, Math.min(m, v));
-    const n = { id: 'n' + (Math.max(0, ...(plan.notes || []).map(o => +o.id.slice(1) || 0)) + 1), x: clampTo((e.clientX - r.left - fitNow.ox) / fitNow.k, plan.w), y: clampTo((e.clientY - r.top - fitNow.oy) / fitNow.k, plan.d), text: '' };
+    const p = floorAt(e), up = 58 / fitNow.k; // the note goes above what it points at, so that stays in view
+    const n = { id: 'n' + (Math.max(0, ...(plan.notes || []).map(o => +o.id.slice(1) || 0)) + 1), x: Math.min(plan.w, p[0] + 22 / fitNow.k), y: p[1] > up ? p[1] - up : p[1] + 30 / fitNow.k, to: about(p), text: '' };
     const d = noteNode(n);
     layer.append(d); placeNotes(); write(n, d, true);
   }
-  $('[data-note]', node).addEventListener('click', () => { setPlacing(!placing); if (placing) toast('Click anywhere on the layout to write there'); });
+  $('[data-note]', node).addEventListener('click', () => { setPlacing(!placing); if (placing) toast('Click the spot or fixture you want to write about'); });
   box.addEventListener('pointerdown', e => {
     if (!placing || e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
@@ -318,7 +365,7 @@ export function layoutScreen(node, route) {
   }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-copy]', node).addEventListener('click', async () => {
-    const t = planText(st.name, plan, unit);
+    const t = planText(st.name, plan, unit, spot);
     try { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); }
     catch (e) { dialog(`<h2>All measurements and notes</h2><textarea class="field" readonly style="margin-top:12px;min-height:300px">${esc(t)}</textarea>`, d => $('textarea', d).select()); }
   });

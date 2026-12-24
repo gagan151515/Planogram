@@ -1,6 +1,7 @@
 // Store layout ("plan"): the real floor plan of one store, in cm. No DOM here, so it can be tested.
 // st.planDraft = the layout being worked on. st.plan = the final one, shown on the store map.
-// plan.notes = text typed on the layout, [{ id, x, y, text }]. Only the editor shows them.
+// plan.notes = text typed on the layout, [{ id, x, y, text, to }]. Only the editor shows them.
+//   to = what the note is about: the id of a fixture, or a spot [x, y]. Without it, the nearest fixture (spotOf).
 // A plan is { w, d, items }. Each item has its top-left corner (x, y), measured from the left and top walls
 // (top = top of the plan). The entrance belongs at the bottom: entranceDown() turns a layout that has it elsewhere.
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
@@ -148,7 +149,7 @@ export function gaps(plan, it) {
 // A note is turned around the middle of its label, so it stays by the same fixture. The label's size is an estimate.
 function turnNote(n, w, d) {
   const cm = Math.max(w, d) / 950, lw = Math.min(210, 20 + n.text.length * 6.3) * cm, lh = (12 + 17 * Math.ceil(n.text.length / 30)) * cm;
-  return { ...n, x: d - n.y - lh / 2 - lw / 2, y: n.x + lw / 2 - lh / 2 };
+  return { ...n, x: d - n.y - lh / 2 - lw / 2, y: n.x + lw / 2 - lh / 2, ...(Array.isArray(n.to) ? { to: [d - n.to[1], n.to[0]] } : {}) };
 }
 // A quarter turn clockwise. Every fixture keeps its size, number, sides and planograms. plan.turns counts the quarter turns.
 export function turnPlan(plan) {
@@ -163,8 +164,8 @@ export function turnPlan(plan) {
   plan.w = d; plan.d = w; plan.turns = ((plan.turns || 0) + 1) % 4;
 }
 // Where a note at [x, y] of the layout as it was first drawn is now.
-export function turnedAt(plan, text, [x, y]) {
-  let n = { text, x, y }, w = plan.w, d = plan.d;
+export function turnedAt(plan, text, [x, y], to) {
+  let n = { text, x, y, to }, w = plan.w, d = plan.d;
   if (plan.turns % 2) [w, d] = [d, w];
   for (let i = 0; i < (plan.turns || 0); i++) { n = turnNote(n, w, d); [w, d] = [d, w]; }
   return n;
@@ -393,15 +394,35 @@ export function nearest(plan, n) {
   return best;
 }
 
-// Every measurement and note as plain text, to paste in a message.
-export function planText(name, plan, unit) {
+// What a note points at: { it } a fixture, { x, y } a spot on the floor, or null for the store as a whole.
+// `q` = the photo entry of the note (js/sitepics.js), used while nobody has pointed the note somewhere else:
+// q.to = a fixture id, checked against q.is (its title), because a saved layout can be numbered differently;
+// or a spot [x, y] of the layout as first drawn; or 'store'.
+export function spotOf(plan, n, q) {
+  const item = id => plan.items.find(i => i.id === id), at = p => ({ x: p[0], y: p[1] });
+  if (Array.isArray(n.to)) return at(n.to);
+  if (n.to && item(n.to)) return { it: item(n.to) };
+  if (q && q.to === 'store') return null;
+  if (q && Array.isArray(q.to)) return at(turnedAt(plan, '', [0, 0], q.to).to);
+  if (q && q.to) {
+    const it = item(q.to);
+    if (it && titleOf(plan, it) === q.is) return { it };
+    const same = nearest({ items: plan.items.filter(i => titleOf(plan, i) === q.is) }, n);
+    if (same) return { it: same.it };
+  }
+  const c = nearest(plan, n);
+  return c && { it: c.it };
+}
+
+// Every measurement and note as plain text, to paste in a message. spot(note) says what a note points at.
+export function planText(name, plan, unit, spot = n => spotOf(plan, n)) {
   const L = (v, s) => fmtLen(v, unit, s);
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep`, ...plan.items.map(it => {
     const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}`;
     const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
     return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall`;
   }), ...(plan.notes || []).map((n, i) => {
-    const c = nearest(plan, n);
-    return `Note ${i + 1}${c ? ` (${c.d < 1 ? 'on' : 'near'} ${titleOf(plan, c.it)})` : ''}, ${L(n.x)} from left wall, ${L(n.y)} from top wall: ${n.text.replace(/\s*\n\s*/g, ' / ')}`;
+    const c = spot(n), p = c && !c.it ? c : n;
+    return `Note ${i + 1}${c && c.it ? ` (about ${titleOf(plan, c.it)}${isShelving(c.it) && c.it.name ? `, ${c.it.name}` : ''})` : ''}, ${L(p.x)} from left wall, ${L(p.y)} from top wall: ${n.text.replace(/\s*\n\s*/g, ' / ')}`;
   })].join('\n');
 }
