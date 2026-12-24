@@ -278,6 +278,15 @@ test('locked photo bytes open with the right key only', async () => {
   await assert.rejects(unlockBytes(c, 'BAAAAAAAAAAAAAAAAAAAAA'));
 });
 
+test('a note finds its own photo, also when two notes say the same', async () => {
+  const { findPic } = await import('../js/sitepics.js');
+  const list = [{ note: 'How many?', at: [100, 100] }, { note: 'How many?', at: [900, 100] }, { note: 'Size?' }];
+  assert.equal(findPic(list, { text: 'How many?', x: 850, y: 90 }), 1);
+  assert.equal(findPic(list, { text: 'How many?', x: 120, y: 90 }), 0);
+  assert.equal(findPic(list, { text: 'Size?', x: 5, y: 5 }), 2);
+  assert.equal(findPic(list, { text: 'Other', x: 5, y: 5 }), -1);
+});
+
 test('eye level follows the real heights', () => {
   assert.deepEqual(eyeOf(sec(121.92, 5, 34)), [2, 1]);
   assert.deepEqual(eyeOf({ w: 121.92, shelves: [{ h: 40, blocks: [] }, { h: 20, blocks: [] }, { h: 90, blocks: [] }] }), [1, 0]);

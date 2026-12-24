@@ -75,7 +75,7 @@ export function layoutScreen(node, route) {
 
   // ---------- notes: click anywhere, type anything ----------
   const layer = $('.lay-notes', node);
-  let pics = null, shown = null; // pics: the photo strip under the map. shown: the text of the note its photo belongs to
+  let pics = null; // the photo strip under the map
   let placing = false, writing = null; // writing = { finish } while a note is being typed
   const setPlacing = on => { placing = on; box.classList.toggle('placing', on); $('[data-note]', node).classList.toggle('on', on); };
   function placeNotes() {
@@ -93,12 +93,12 @@ export function layoutScreen(node, route) {
   function noteNode(n) {
     const d = el(`<div class="lay-n" title="Drag to move, click to edit"><div class="t">${esc(n.text)}</div><button data-nx title="Remove note" aria-label="Remove note">${icon('x')}</button></div>`);
     d.pos = n;
-    const p = pics ? pics.find(n.text) : -1;
+    const p = pics ? pics.find(n) : -1;
     if (p >= 0) {
       const b = el(`<button data-pic title="Show the photo" aria-label="Show the photo">${icon('image')}</button>`);
       b.addEventListener('click', () => { if (writing) writing.finish(); pics.show(p); });
       d.prepend(b);
-      d.classList.toggle('has-pic', true); d.classList.toggle('hl', n.text === shown);
+      d.classList.toggle('has-pic', true); d.classList.toggle('hl', pics.isFor(n));
     }
     $('[data-nx]', d).addEventListener('click', () => { base.hist.push(); plan.notes = plan.notes.filter(o => o.id !== n.id); drawNotes(); toast('Note removed. Undo brings it back.'); });
     let p0;
@@ -363,7 +363,7 @@ export function layoutScreen(node, route) {
     if (!node.isConnected) return;
     if (link && st.photos !== code) { st.photos = code; persist(); }
     if (pics) pics.destroy();
-    pics = picsStrip($('.lay-pics', node), code, list, note => { shown = note; picBtn.classList.toggle('on', note != null); $$('.lay-n', layer).forEach(d => d.classList.toggle('hl', note != null && d.pos.text === note)); });
+    pics = picsStrip($('.lay-pics', node), code, list, () => { picBtn.classList.toggle('on', pics.open); $$('.lay-n', layer).forEach(d => d.classList.toggle('hl', pics.isFor(d.pos))); });
     picBtn.hidden = false;
     if (!writing) drawNotes();
     if (link) pics.show(0);
