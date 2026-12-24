@@ -2,10 +2,12 @@
 // st.planDraft = the layout being worked on. st.plan = the final one, shown on the store map.
 // plan.notes = text typed on the layout, [{ id, x, y, text }]. Only the editor shows them.
 // A plan is { w, d, items }. Each item has its top-left corner (x, y), measured from the left and top walls
-// (top = top of the plan, which can be the front or the back of the store).
+// (top = top of the plan). The entrance belongs at the bottom: entranceDown() turns a layout that has it elsewhere.
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
 //   Everything else: `len` × `dep`. A corner shelf also has `at` (the corner it fills: tl, tr, bl, br) and `front`.
 //   v = it runs front to back on the plan (vertical).
+//   Side A of an aisle is its left (or top) side and end A its top (or left) end. After the layout was turned it can be
+//   the other way round: flipS = side A is right (or bottom), flipE = end A is bottom (or right).
 // Links to the saved planograms, so products stay where they are:
 //   aisle.heights = { A, B }: shelf heights per section read off photos, used once when the layout is made final.
 //   aisle.from = aisle number now (null = new). cooler/multideck: from = first door now, had = how many.
@@ -89,12 +91,16 @@ export function solveRun(it, f, v, other) {
   return { n, secW: it.secW };
 }
 export const body = it => ({ x: it.x, y: it.y, w: it.v ? it.dep : runLen(it), h: it.v ? runLen(it) : it.dep });
-// Endcaps sit on the ends of an aisle: capA = top (or left) end, capB = bottom (or right) end.
+// Which side (A or B) an aisle has at the left or top (far = false) or at the right or bottom (far = true). Same for its ends.
+export const sideAt = (it, far) => !!it.flipS === !!far ? 'A' : 'B';
+export const endAt = (it, far) => !!it.flipE === !!far ? 'A' : 'B';
+// Endcaps sit on the ends of an aisle: capA = it has one on end A, capB = on end B.
 export function caps(it) {
   if (it.kind !== 'aisle') return [];
   const b = body(it), out = [];
-  if (it.capA) out.push(it.v ? { end: 'A', x: b.x, y: b.y - CAP, w: b.w, h: CAP } : { end: 'A', x: b.x - CAP, y: b.y, w: CAP, h: b.h });
-  if (it.capB) out.push(it.v ? { end: 'B', x: b.x, y: b.y + b.h, w: b.w, h: CAP } : { end: 'B', x: b.x + b.w, y: b.y, w: CAP, h: b.h });
+  const a = endAt(it, false), z = endAt(it, true);
+  if (it['cap' + a]) out.push(it.v ? { end: a, x: b.x, y: b.y - CAP, w: b.w, h: CAP } : { end: a, x: b.x - CAP, y: b.y, w: CAP, h: b.h });
+  if (it['cap' + z]) out.push(it.v ? { end: z, x: b.x, y: b.y + b.h, w: b.w, h: CAP } : { end: z, x: b.x + b.w, y: b.y, w: CAP, h: b.h });
   return out;
 }
 export function bounds(it) {
@@ -136,6 +142,40 @@ export function gaps(plan, it) {
     { y1: t ? t.y + t.h : 0, y2: b.y, x1: mx(t), x2: mx(t) },
     { y1: b.y + b.h, y2: u ? u.y : plan.d, x1: mx(u), x2: mx(u) },
   ].map(g => ({ ...g, len: Math.abs(g.x2 - g.x1) + Math.abs(g.y2 - g.y1) })).filter(g => g.len > 2);
+}
+
+// ---------- turning the whole layout ----------
+// A note is turned around the middle of its label, so it stays by the same fixture. The label's size is an estimate.
+function turnNote(n, w, d) {
+  const cm = Math.max(w, d) / 950, lw = Math.min(210, 20 + n.text.length * 6.3) * cm, lh = (12 + 17 * Math.ceil(n.text.length / 30)) * cm;
+  return { ...n, x: d - n.y - lh / 2 - lw / 2, y: n.x + lw / 2 - lh / 2 };
+}
+// A quarter turn clockwise. Every fixture keeps its size, number, sides and planograms. plan.turns counts the quarter turns.
+export function turnPlan(plan) {
+  const { w, d } = plan;
+  plan.items.forEach(it => {
+    const b = body(it);
+    if (it.kind === 'aisle') { const f = it.v ? 'flipE' : 'flipS'; if (it[f]) delete it[f]; else it[f] = true; }
+    if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
+    it.x = d - b.y - b.h; it.y = b.x; it.v = !it.v;
+  });
+  if (plan.notes) plan.notes = plan.notes.map(n => turnNote(n, w, d));
+  plan.w = d; plan.d = w; plan.turns = ((plan.turns || 0) + 1) % 4;
+}
+// Where a note at [x, y] of the layout as it was first drawn is now.
+export function turnedAt(plan, text, [x, y]) {
+  let n = { text, x, y }, w = plan.w, d = plan.d;
+  if (plan.turns % 2) [w, d] = [d, w];
+  for (let i = 0; i < (plan.turns || 0); i++) { n = turnNote(n, w, d); [w, d] = [d, w]; }
+  return n;
+}
+// Turn a layout so that its entrance is on the bottom wall. Returns whether it had to be turned.
+export function entranceDown(plan) {
+  const all = plan.items.filter(it => it.kind === 'entrance'), ins = all.filter(it => !/exit/i.test(it.name || ''));
+  const wall = it => { const b = body(it), gap = [plan.d - b.y - b.h, plan.w - b.x - b.w, b.y, b.x]; return gap.indexOf(Math.min(...gap)); }; // bottom, right, top, left
+  const walls = (ins.length ? ins : all).map(wall), n = walls.includes(0) ? 0 : walls[0] || 0;
+  for (let i = 0; i < n; i++) turnPlan(plan);
+  return n > 0;
 }
 
 export const aislesOf = plan => plan.items.filter(it => it.kind === 'aisle');
@@ -358,7 +398,7 @@ export function planText(name, plan, unit) {
   const L = (v, s) => fmtLen(v, unit, s);
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep`, ...plan.items.map(it => {
     const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}`;
-    const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it.capA && (it.v ? 'top' : 'left'), it.capB && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
+    const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
     return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall`;
   }), ...(plan.notes || []).map((n, i) => {
     const c = nearest(plan, n);

@@ -9,7 +9,7 @@ import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
-import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown } from './plan.js';
 
 const UKEY = 'planogram.unit';
 const PAD = 26;
@@ -183,7 +183,7 @@ export function layoutScreen(node, route) {
       if (!it) return;
       if (act.how === 'move') { it.x = act.x + dx / k; it.y = act.y + dy / k; snap(it); clampItem(plan, it); }
       else {
-        const cap = it.capB && it.kind === 'aisle' ? CAP : 0, room = (it.v ? plan.d - it.y : plan.w - it.x) - cap;
+        const cap = it.kind === 'aisle' && it['cap' + endAt(it, true)] ? CAP : 0, room = (it.v ? plan.d - it.y : plan.w - it.x) - cap;
         const want = Math.min(room, act.len + (it.v ? dy : dx) / k);
         if (isShelving(it)) it.n = Math.max(1, Math.min(60, Math.floor(room / it.secW + .01) || 1, Math.round(want / it.secW)));
         else { const grid = unit === 'cm' ? 5 : 7.62; it.len = Math.max(30, Math.min(room, Math.round(want / grid) * grid)); }
@@ -218,7 +218,7 @@ export function layoutScreen(node, route) {
         ${field('len', 'Length')}${field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
         ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
         ${it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
-        ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('capA', it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('capB', it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
+        ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('cap' + endAt(it, false), it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('cap' + endAt(it, true), it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
         ${realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
         <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>
@@ -325,7 +325,7 @@ export function layoutScreen(node, route) {
   $('[data-save]', node).addEventListener('click', () => base.save());
 
   // ---------- open a layout: from a file, or from a link ----------
-  function open(next) { base.hist.push(); plan = next; sel = null; drawNotes(); draw(); panel(); }
+  function open(next) { entranceDown(next); base.hist.push(); plan = next; sel = null; drawNotes(); draw(); panel(); }
   const file = $('[data-open]', node);
   file.addEventListener('change', async () => {
     try { open(readPlan(await file.files[0].text(), st)); toast('Layout opened. Undo brings the old one back.'); }
@@ -363,7 +363,7 @@ export function layoutScreen(node, route) {
     if (!node.isConnected) return;
     if (link && st.photos !== code) { st.photos = code; persist(); }
     if (pics) pics.destroy();
-    pics = picsStrip($('.lay-pics', node), code, list, () => { picBtn.classList.toggle('on', pics.open); $$('.lay-n', layer).forEach(d => d.classList.toggle('hl', pics.isFor(d.pos))); });
+    pics = picsStrip($('.lay-pics', node), code, list, () => plan, () => { picBtn.classList.toggle('on', pics.open); $$('.lay-n', layer).forEach(d => d.classList.toggle('hl', pics.isFor(d.pos))); });
     picBtn.hidden = false;
     if (!writing) drawNotes();
     if (link) pics.show(0);

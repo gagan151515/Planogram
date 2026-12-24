@@ -1,7 +1,7 @@
 // Draws a store layout (js/plan.js) as SVG: on the store map, the home cards and in the layout editor.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { KINDS, isShelving, body, caps, titleOf, aisleNo, endcapsOf, lookOf, cornerPath } from './plan.js';
+import { KINDS, isShelving, body, caps, titleOf, aisleNo, endcapsOf, lookOf, cornerPath, sideAt } from './plan.js';
 
 const LOOK = { cooler: ['#e6eceb', '#b9c9c8'], multideck: ['#e6eceb', '#b9c9c8'], aisle: ['#fff', '#c4b9a9'], entrance: ['#8a2a2a', '#8a2a2a'] };
 
@@ -45,14 +45,15 @@ export function planSvg(plan, W, H, name, o = {}) {
       const two = it.sides !== 1;
       if (two) s += it.v ? `<line x1="${x + w / 2}" x2="${x + w / 2}" y1="${y}" y2="${y + h}" stroke="#d9d2c5" pointer-events="none"/>` : `<line y1="${y + h / 2}" y2="${y + h / 2}" x1="${x}" x2="${x + w}" stroke="#d9d2c5" pointer-events="none"/>`;
       // how full each side is: a line along the outer edge of that side
-      (o.sideFills && o.sideFills[no - 1] || []).slice(0, two ? 2 : 1).forEach((v, i) => {
+      (o.sideFills && o.sideFills[no - 1] || []).slice(0, two ? 2 : 1).forEach((v, q) => {
+        const i = sideAt(it, true) === 'AB'[q];
         const L = (it.v ? h : w) - 12, len = Math.max(0, L * Math.min(100, v) / 100);
         s += it.v ? `<rect x="${i ? x + w - 7 : x + 3}" y="${y + h - 6 - len}" width="4" height="${len}" rx="2" fill="${fillHex(v)}" pointer-events="none"/>` : `<rect y="${i ? y + h - 7 : y + 3}" x="${x + 6}" height="4" width="${len}" rx="2" fill="${fillHex(v)}" pointer-events="none"/>`;
       });
-      if (two) ['A', 'B'].forEach((q, i) => { s += `<text x="${it.v ? x + w * (i ? .73 : .27) : x + w - 12}" y="${it.v ? y + h - 10 : y + h * (i ? .73 : .27) + 4}" text-anchor="middle" font-size="10" fill="#a39a8c" pointer-events="none">${q}</text>`; });
+      if (two) [0, 1].forEach(i => { const q = sideAt(it, i); s += `<text x="${it.v ? x + w * (i ? .73 : .27) : x + w - 12}" y="${it.v ? y + h - 10 : y + h * (i ? .73 : .27) + 4}" text-anchor="middle" font-size="10" fill="#a39a8c" pointer-events="none">${q}</text>`; });
       if (live) {
         const half = (i, q) => { const r = !two ? b : it.v ? { ...b, x: b.x + b.w / 2 * i, w: b.w / 2 } : { ...b, y: b.y + b.h / 2 * i, h: b.h / 2 }; return R(r, `class="hit" data-side="${q}" rx="3"`); };
-        s += half(0, 'A') + (two ? half(1, 'B') : '');
+        s += two ? half(0, sideAt(it, 0)) + half(1, sideAt(it, 1)) : half(0, 'A');
       }
       const r = Math.max(9, Math.min(15, Math.min(w, h) * .32));
       s += `<circle cx="${x + w / 2}" cy="${y + h / 2}" r="${r}" fill="#2a1f1c" pointer-events="none"/><text x="${x + w / 2}" y="${y + h / 2 + r * .36}" text-anchor="middle" font-size="${r}" font-weight="600" fill="#fff" pointer-events="none">${no}</text>`;

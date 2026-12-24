@@ -3,7 +3,7 @@
 // saved record (st.photos = "<set>.<key>"), so they can't be seen from this public site or its repository.
 import { esc, $, $$, dialog, toast } from './util.js';
 import { icon } from './icons.js';
-import { unlockBytes } from './plan.js';
+import { unlockBytes, turnedAt } from './plan.js';
 
 const CODE = /^([a-z0-9-]+)\.([\w-]+)$/i;
 async function fetchLocked(set, file, key) {
@@ -22,14 +22,14 @@ export async function loadPics(code) {
   return list;
 }
 
-// The photo of a layout note, or -1.
-export function findPic(list, n) {
-  const far = q => (q.at ? Math.hypot(q.at[0] - n.x, q.at[1] - n.y) : 0);
+// The photo of a layout note, or -1. The spots in a set are those of the layout as first drawn, so they turn along with it.
+export function findPic(list, n, plan = {}) {
+  const far = q => { if (!q.at) return 0; const p = turnedAt(plan, q.note, q.at); return Math.hypot(p.x - n.x, p.y - n.y); };
   return list.reduce((best, q, i) => (q.note === n.text && (best < 0 || far(q) < far(list[best])) ? i : best), -1);
 }
 
 // The strip under the map. It takes its own room, so nothing on the map is covered. onShow() runs when another photo shows, to mark its note.
-export function picsStrip(node, code, list, onShow) {
+export function picsStrip(node, code, list, planNow, onShow) {
   const [, set, key] = CODE.exec(code), urls = new Map();
   let at = -1, pic = 0, gone = false;
   const url = file => {
@@ -68,8 +68,8 @@ export function picsStrip(node, code, list, onShow) {
   return {
     show, hide,
     get open() { return at >= 0; },
-    find: n => findPic(list, n),
-    isFor: n => at >= 0 && findPic(list, n) === at,
+    find: n => findPic(list, n, planNow()),
+    isFor: n => at >= 0 && findPic(list, n, planNow()) === at,
     destroy() { gone = true; urls.forEach(p => p.then(URL.revokeObjectURL, () => {})); },
   };
 }

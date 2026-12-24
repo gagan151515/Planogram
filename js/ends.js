@@ -1,9 +1,9 @@
 // The endcaps of a store: both ends of every aisle, and endcaps that stand on their own in the layout.
 // Each one is regular (its own planogram) unless the store picks it as a promo endcap, which holds the
 // shared promo endcap design (#/endcap). Records are made when an endcap is first used:
-//   aisle.ends = { A, B } (A = top or left end, B = bottom or right end), st.ends = [own-standing ones]
+//   aisle.ends = { A, B } (A = top or left end, B = bottom or right end, unless the layout was turned: endAt in js/plan.js), st.ends = [own-standing ones]
 //   record = { promo?: true, sides: { A: [section] } }. No DOM here.
-import { aislesOf, endcapsOf } from './plan.js';
+import { aislesOf, endcapsOf, endAt } from './plan.js';
 
 const W = 121.92;                          // 4 ft
 export const endShelfH = n => 213 / n - 4; // cm, GUESS: 7 ft endcap split evenly, as on the promo endcap
@@ -17,7 +17,7 @@ export function endsOf(st) {
     const it = items ? items[i] : { v: true, capA: true, capB: true };
     ['A', 'B'].forEach(q => {
       if (!it || !it['cap' + q]) return;
-      const where = it.v ? (q === 'A' ? 'top' : 'bottom') : (q === 'A' ? 'left' : 'right');
+      const far = q === endAt(it, true), where = it.v ? (far ? 'bottom' : 'top') : (far ? 'right' : 'left');
       out.push({
         key: a.num + q, title: `Aisle ${a.num} · ${where} end`, name: a.name || '',
         rec: a.ends && a.ends[q] || null,
