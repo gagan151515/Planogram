@@ -207,10 +207,11 @@ test('shelves above a freezer come and go at the top, and the freezer keeps its 
   assert.equal(buildStore(st, p).aisles[2].sides.A[0].shelves.at(-1).blocks[0].id, 'x');
 });
 
-test('only the stores in realFixtures get their own coolers and freezers', () => {
+test('every store gets its own glass coolers, only the ones in realFixtures get fridges and freezers', () => {
   const st = pitt(); st.id = 's1';
-  assert.deepEqual(fixturesOf(st).map(x => [x.path, x.title, x.look, x.secs().length]), [['cooler', 'Cooler wall', 'shelves', 8], ['multideck', 'Multideck', 'shelves', 12]]);
-  assert.equal(findFixture(st, 'cooler', 2).secs().length, 8);
+  assert.deepEqual(fixturesOf(st).map(x => [x.path, x.title, x.look, x.secs().length]), [['cooler/1', 'Frozen Foods', 'glass', 3], ['cooler/2', 'Cooler 2', 'glass', 5], ['multideck', 'Multideck', 'shelves', 12]]);
+  assert.equal(findFixture(st, 'cooler', 2).secs().length, 5);
+  assert.deepEqual(fixturesOf({ ...store(), id: 's2' }).map(x => [x.path, x.look]), [['cooler', 'glass'], ['multideck', 'shelves']]);
   const a = st.aisles[2].sides.A[0]; a.shelves[0].blocks.push({ id: 'x', f: 1 });
   const p = JSON.parse(JSON.stringify(st.plan)); aislesOf(p)[2].shelves = 4;
   assert.equal(buildStore(st, p).aisles[2].sides.A[0].shelves[0].blocks.at(-1).id, 'x');

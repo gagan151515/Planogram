@@ -34,8 +34,8 @@ export const LOOKS = {
   multideck: { fridge: 'Open fridge', counter: 'Service counter' },
   cooler: { glass: 'Glass doors' },
 };
-// Stores whose coolers, fridges and freezers open one by one and look like the real ones. The other stores keep one
-// cooler wall and one multideck until they are visited and measured: add their id here then.
+// Stores whose fridges, service counters and freezers open one by one and look like the real ones. The other stores
+// keep one multideck and plain aisles until that is asked for: add their id here then. Glass coolers do it in every store.
 const REAL = ['s3']; // LFM Pitt Meadows
 export const realFixtures = st => REAL.includes(st.id);
 // Stores where every section of an aisle has its own shelf heights (js/heights.js).
