@@ -3,6 +3,8 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const EASE = 'cubic-bezier(.65,0,.25,1)';
+// A date as 2027-01-04 on this computer's clock (toISOString is already tomorrow in the evening here).
+export const localDay = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 export const clone = o => JSON.parse(JSON.stringify(o));
 
 export function el(html) {

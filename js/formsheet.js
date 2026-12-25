@@ -2,6 +2,7 @@
 // Google script (apps-script/EndcapFeed.gs), or from rows copied out of the sheet and pasted. The sheet stays restricted.
 
 import { syncItem } from './products.js';
+import { localDay } from './util.js';
 
 export const isEndcap = ad => /end\s*-?\s*cap/i.test(ad || '');
 
@@ -62,7 +63,7 @@ export function isoDate(v) {
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
   if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`; }
   const t = Date.parse(s);
-  return isNaN(t) ? '' : new Date(t).toISOString().slice(0, 10);
+  return isNaN(t) ? '' : localDay(new Date(t));
 }
 export const themeId = t => t.name + '|' + String(t.start || '').slice(0, 4);
 export function themesOf(rows) {

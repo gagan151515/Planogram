@@ -1,11 +1,12 @@
 import { icon } from './icons.js';
 import { state, storeFill, persist, findStore } from './data.js';
-import { remote, userEmail, signOut, flush, countItems } from './storage.js';
+import { remote, userEmail, signOut, flush, countItems, listArchive } from './storage.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
 import { topbar, endcapMini, bindNav } from './ui.js';
 import { nav } from './app.js';
+import { isSent } from './history.js';
 import { dueCount } from './ideas.js';
 
 // Put the photos from a link on their stores, then say so.
@@ -26,7 +27,6 @@ async function addPhotos(text) {
 export function homeScreen(node, route = {}) {
   const S = state();
   const ec = S.endcap;
-  const lastSend = ec.sends[ec.sends.length - 1];
   node.classList.add('home');
   node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('package')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
   <div class="home-head"><h1>Pick a store</h1><div class="sub mut">${S.stores.length} stores · or open the endcap you send to all of them</div></div>
@@ -43,11 +43,16 @@ export function homeScreen(node, route = {}) {
     <div class="prev two"><div><div class="sign">${esc(ec.sign)}</div>${endcapMini(ec, 130, 200)}</div><div><div class="sign">${esc(ec.sign2 || '')}</div>${endcapMini({ ...ec, shelves: ec.shelves2 || [] }, 130, 200)}</div></div>
     <div style="flex:1;min-width:0"><div style="opacity:.6;font-size:14px">Endcaps</div><div class="ttl">${esc(ec.title)}</div>
       <div style="opacity:.7;font-size:16px;max-width:460px">Two endcaps side by side, designed together and sent to all ${S.stores.length} stores. Items come in from your ad sheet.</div>
-      <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><span class="pill" style="color:var(--ink)">${icon('shopping-cart')} Open endcap ${icon('arrow-right')}</span><span class="pill" style="background:var(--acc-deep);color:#f3efe6;box-shadow:none">${lastSend ? `Last sent to ${lastSend.stores.length} stores · ${new Date(lastSend.at).toLocaleDateString()}` : 'Not sent yet'}</span></div></div>
+      <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><span class="pill" style="color:var(--ink)">${icon('shopping-cart')} Open endcap ${icon('arrow-right')}</span><span class="pill" data-sent style="display:none;background:var(--acc-deep);color:#f3efe6;box-shadow:none"></span></div></div>
   </div>
   <div class="home-note mut">Aisle counts and floor layouts are samples until the real store plans arrive. Click the pencil to rename a store.</div>`;
   bindNav(node, nav);
   countItems().then(n => { if (n) $('[data-count]', node).textContent = ` · ${n.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
+  listArchive().then(rows => { // every time an endcap was sent, the newest last
+    const sends = rows.filter(r => r.meta && r.meta.kind === 'endcap' && isSent(r)).flatMap(({ meta: m }) => [{ at: m.sentAt || m.at, to: m.sentTo }, ...(m.resent || [])]).sort((a, b) => a.at.localeCompare(b.at));
+    const last = sends.pop(), n = last && last.to ? last.to.filter(x => x !== 'Head Office').length : 0, pill = $('[data-sent]', node);
+    pill.textContent = last ? `Last sent${n ? ` to ${n} store${n === 1 ? '' : 's'}` : ''} · ${new Date(last.at).toLocaleDateString()}` : 'Not sent yet'; pill.style.display = '';
+  }).catch(() => { /* the card works without it */ });
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
   so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });
