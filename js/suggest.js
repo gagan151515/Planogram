@@ -13,7 +13,15 @@ const NOT_GOODS = /^(Uncategorized|Bottle Return)$|^$/;
 
 const at = (list, q) => list[Math.min(list.length - 1, Math.floor(q * list.length))];
 
+// Rows that are the same product under another PLU: the same full name with its pack size. (Short till names repeat for different items.)
+export function twinsOf(rows) {
+  const by = new Map(), key = r => r[1].toLowerCase();
+  rows.forEach(r => { if (/\([^()]*\)\s*$/.test(r[1])) by.set(key(r), [...(by.get(key(r)) || []), r]); });
+  return r => (by.get(key(r)) || []).filter(x => x !== r);
+}
+
 export function advisor(rows, weeks) {
+  const twins = twinsOf(rows);
   const shelf = new Map(); // "store|sub" and "store|category" -> sales $ of each item sold there
   const groups = r => [r[CAT] + '|' + r[SUB], r[CAT]];
   rows.forEach(r => r[UNITS].forEach((u, i) => {
@@ -25,6 +33,8 @@ export function advisor(rows, weeks) {
   // For one item in one store that doesn't carry it: { say, why, units (expected a week), money (expected $ a week) }
   return function advise(r, i) {
     if (NOT_GOODS.test(r[CAT])) return { say: NO, why: 'Not a regular product', units: 0, money: 0 };
+    const twin = twins(r).find(x => x[UNITS][i] > 0);
+    if (twin) return { say: NO, why: `Already sold under PLU ${twin[0]}`, units: 0, money: 0 };
     const [sub, cat] = groups(r);
     const has = r[UNITS].map((u, k) => (u > 0 ? k : -1)).filter(k => k >= 0);
     const units = has.reduce((t, k) => t + r[UNITS][k], 0), sales = has.reduce((t, k) => t + r[SALES][k], 0);

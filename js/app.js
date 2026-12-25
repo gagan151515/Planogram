@@ -10,11 +10,13 @@ import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
 import { ideasScreen } from './ideas.js';
 import { itemsScreen } from './items.js';
+import { fixScreen } from './fixlist.js';
 import { layoutScreen } from './layout.js';
 
 const app = $('#app');
 let current = null;      // { node, api, route }
 let pendingCtx = null;
+let at = '';             // the address of the page on screen
 
 export function nav(hash, ctx = {}) {
   if (current && current.api.guard && !ctx.force) {
@@ -46,12 +48,12 @@ function parse() {
   if (parts[0] === 'photos') { history.replaceState(null, '', '#/'); return { name: 'home', photos: parts[1] || '' }; }
   if (parts[0] === 'endcap') return { name: 'endcap' };
   if (parts[0] === 'history') return { name: 'history' };
-  if (parts[0] === 'items') return { name: 'items' };
+  if (parts[0] === 'items') return { name: parts[1] === 'fix' ? 'fix' : 'items' };
   if (parts[0] === 'ideas') return { name: 'ideas' };
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen, items: itemsScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen };
 
 // The pages visited in this tab, so Back returns to the page you came from.
 const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();
@@ -69,6 +71,7 @@ addEventListener('app-back', e => {
 
 function render() {
   const route = parse();
+  at = location.hash;
   track();
   const ctx = pendingCtx || {};
   pendingCtx = null;
@@ -140,7 +143,16 @@ async function transition(prev, next, ctx) {
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-addEventListener('hashchange', render);
+addEventListener('hashchange', () => {
+  // The browser's own Back button skips nav(): stay on the page and ask about unsaved changes first.
+  if (!pendingCtx && current && current.api.dirty && current.api.dirty()) {
+    const to = location.hash;
+    history.pushState(null, '', at);
+    if (!$('.ov')) nav(to);
+    return;
+  }
+  render();
+});
 addEventListener('beforeunload', e => { if (current && current.api.dirty && current.api.dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 // Sign-in screen (shared mode only). Resolves once a staff member is signed in.

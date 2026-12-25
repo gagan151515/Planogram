@@ -450,7 +450,7 @@ export function aisleScreen(node, route) {
     const next = holder.sides; holder.sides = was; base.hist.push(); holder.sides = next; // so Undo brings the old shelves back
     ed.render(); sizeSecs();
   });
-  $$('[data-side]', node).forEach(b => b.addEventListener('click', () => { if (b.dataset.side !== side) nav(`#/store/${st.id}/aisle/${a.num}/${b.dataset.side}`, { force: true }); }));
+  $$('[data-side]', node).forEach(b => b.addEventListener('click', () => { if (b.dataset.side !== side) nav(`#/store/${st.id}/aisle/${a.num}/${b.dataset.side}`); }));
   const backToMap = e => {
     e && e.preventDefault();
     if (one) { nav(`#/store/${st.id}`, toEnd(st, end.key)); return; }

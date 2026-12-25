@@ -31,7 +31,7 @@ export function sendEndcapDialog(ec, opts = {}) {
       ok.innerHTML = `${icon('send')} Send to ${label()}`; ok.disabled = !pick.size;
     }));
     $('[data-x]', d).addEventListener('click', close);
-    const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (from && to && to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };
+    const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (!from || !to) { toast('Pick both dates first.'); return null; } if (to < localDay()) { toast('The end date has already passed.'); return null; } if (to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };
     let tried = {}; // pressing Send again after a lost connection uses the same id, so the email is queued once
     async function mail(to, test, dt) {
       const img = await ecViewImage(ec);
