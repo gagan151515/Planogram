@@ -121,6 +121,8 @@ export function aisleScreen(node, route) {
   const whatAll = one ? 'this endcap' : fx ? (fx.no ? fx.title : 'the ' + fx.title.toLowerCase()) : `Side ${side}`;
   const VKEY = isCool ? 'planogram.coolerView' : 'planogram.aisleView', ZONES = ['Chilled', 'Dairy', 'Frozen', 'Produce'];
   const secs = fx ? fx.secs : () => holder.sides[side];
+  // GUESS: the shelves are this much less deep than the fixture (its back, and a cooler's doors and machinery).
+  const shelfDepth = cold ? COLD.shelfDep : fx ? Math.min(61, (fx.it ? fx.it.dep : 91) - 20) : one ? 56 : item ? item.dep / (item.sides === 1 ? 1 : 2) - 5 : 56;
   const eyes = s => eyeOf(s, cold ? COLD.deck : undefined);
   const eye = run && secs().length && secs()[0].shelves.length < 4 ? [] : EYE; // a counter or freezer has no eye-level shelf
   const nShelves = () => { const n = secs().map(s => s.shelves.length), lo = Math.min(...n), hi = Math.max(...n); return own && lo < hi ? `${lo}–${hi}` : n[0]; };
@@ -150,6 +152,7 @@ export function aisleScreen(node, route) {
   base.hist = history(getAll, v => { setAll(v); ed.render(); sizeSecs(); if (trayCtl) trayCtl.refresh(); }, () => { base.markDirty(); if (trayCtl) trayCtl.refresh(); });
   const ed = shelfEditor({
     root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow,
+    depth: shelfDepth, lies: i => look === 'counter' || ice && i === secs()[0].shelves.length - 1,
     shelfLabel: (si, i) => `Drop on ${one ? U : `${U} ${si + 1}`} · ${ice && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
     onSize: () => { base.markDirty(); ed.render(); sizeSecs(); },
     onChange: () => {

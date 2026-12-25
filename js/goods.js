@@ -2,6 +2,7 @@
 // which category goes in which fixture, a brand, a shelf size worked out from the pack size, and a drawn pack
 // for items without a photo. No DOM here.
 import { estimateDims } from './formsheet.js';
+import { factsOf } from './products.js';
 
 export const COOLER = ['Chilled Dairy', 'Chilled (Non-Dairy)'];
 const FROZEN = ['Frozen'];
@@ -78,7 +79,7 @@ export function brandsOf(names) {
 }
 
 // ---------- size on the shelf ----------
-// GUESS, all of it: worked out from the pack size and the kind of product, until someone types the real size.
+// For items that are not in data/goods.json. GUESS, all of it: worked out from the pack size and the kind of product, until someone types the real size.
 const cm = v => Math.round(v * 10) / 10;
 export function packOf(name, cat = '', sub = '') {
   const t = (name.match(/\(([^()]*)\)\s*$/) || ['', ''])[1].toLowerCase(), n = name.toLowerCase();
@@ -123,6 +124,14 @@ export function packOf(name, cat = '', sub = '') {
   return out(liquid ? 'bottle' : /^Snacks/.test(cat) || cat === 'Frozen' ? 'pouch' : 'block', d.w, d.h);
 }
 
+// The size to use: from data/goods.json, else worked out. d = depth, front to back. est: not the measured size of this pack.
+export function sizeOf(plu, name, cat, sub) {
+  const pack = packOf(name, cat, sub), f = factsOf(plu);
+  return f && f.w ? { ...pack, w: f.w, h: f.h, d: f.d, est: f.how !== 'r' } : { ...pack, est: true };
+}
+// How many units one facing holds: stacked, and one behind the other on a shelf this deep. null if the depth isn't known.
+export const unitsDeep = (p, depth) => (p.d && depth ? Math.max(1, Math.floor((depth + .01) / p.d)) : null);
+
 // ---------- rows of the list -> products ----------
 export const goodId = plu => 'u' + plu;
 // known: id -> product already offered on planograms, by PLU (they keep their id, photo and size).
@@ -131,7 +140,7 @@ export function toProducts(items, known = () => null) {
   return rows.map(([plu, name, cat, sub, units]) => {
     const old = known(plu);
     if (old) return { id: old.id, cat, sub, units, plu };
-    return { id: goodId(plu), plu, name, brand: brand(name), cat, sub, units, ...packOf(name, cat, sub) };
+    return { id: goodId(plu), plu, name, brand: brand(name), cat, sub, units, ...sizeOf(plu, name, cat, sub) };
   });
 }
 

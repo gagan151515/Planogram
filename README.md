@@ -63,12 +63,14 @@ Each store and the endcap is one row in `planogram_docs`, and only rows that cha
 - `js/shelves.js`: shelf rendering, drag-and-drop and the product tray.
 - `js/editors.js`: aisle, multideck and cooler screens.
 - `js/endcap.js`, `js/sheet.js`: endcap editor, sheet import and send dialog.
-- `js/products.js`: product data for planograms and endcaps. Both read `data/library.json`, so change a product there once. Sizes typed on the endcap are saved in the shared settings and used on both.
-- `data/`: `library.json` (all products; `aisle: true` = offered on planograms; `est: true` = size is a guess; `was` = size and photo before a correction, kept by endcaps that already had the product), `planner.json` from the handoff.
+- `js/products.js`: product data for planograms and endcaps. Both read `data/library.json`, so change a product there once. Sizes typed on the endcap are saved in the shared settings and used on both. It also reads `data/goods.json` + `img/goods/`: size and photo of the items on the products list, by PLU.
+- `data/`: `library.json` (all products; `aisle: true` = offered on planograms; `est: true` = size is a guess; `was` = size and photo before a correction, kept by endcaps that already had the product), `planner.json` from the handoff, `goods.json` (`items`: PLU -> [width, height, depth in cm, how, photo, source, photo from]; how: `r` listed for this pack, `c` usual size of the container, `e` worked out from the photo and the pack size; photo: 1 = the flat front, also on shelves and endcaps, 2 = only in the products list). The photos in `img/goods/` are straight, full fronts only, from the brand's own website first and then from stores; `photos` in `goods.json` lists where each one came from (`photo from`). An item without a good photo has none and keeps its drawn pack. The ones from [Open Food Facts](https://world.openfoodfacts.org/) are [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.en), background removed; the others belong to the brands and stores.
 - `tests/`: `node --test tests/*.test.mjs`.
 
 ## Guesses to replace
 
+- Sizes in `data/goods.json` with how `c` or `e` (all of them today): not measured. Type the real size on a planogram or endcap.
+- Shelf depth, used for "Holds about": `shelfDepth` in `js/editors.js`.
 - Store names and aisle counts (mockup samples).
 - Measurements: aisle sections 305 cm with 5 shelves, cooler doors 76 cm with 5 shelves and 19 doors, multideck 3 × 244 cm, endcap 4 ft with 7 shelves (from the old planner export).
 - Eye-level shelves: 2nd and 3rd on aisles, 3rd and 4th on the endcap.
