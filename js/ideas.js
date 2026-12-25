@@ -3,12 +3,11 @@ import { icon } from './icons.js';
 // Each idea can have a "remind me" date; when it comes, the idea moves to "Due now"
 // and the home page shows a badge. Saved with the rest of the planogram data (shared).
 import { state, persist } from './data.js';
-import { esc, $, $$, toast } from './util.js';
+import { esc, $, $$, toast, localDay } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
-const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return localDay(d); };
 const fmtDay = day => { const d = new Date(day + 'T12:00'); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 
 // Ideas Gagan already said to bring later (Dec 2026). No private details here: the code is public.
@@ -26,14 +25,14 @@ const START = [
   ['Store photos from LBoss', 'Show the LBoss product photos on the site (they need a secure link first).', 30],
   ['Monthly check and layout rules for endcaps', 'Rules for what goes where, and a monthly check against the form.', 60],
 ];
-const seed = () => START.map(([title, note, d], i) => ({ id: 'i' + (i + 1), title, note, remind: inDays(d), done: false, added: today() }));
+const seed = () => START.map(([title, note, d], i) => ({ id: 'i' + (i + 1), title, note, remind: inDays(d), done: false, added: localDay() }));
 
 export function ideas() {
   const S = state();
   if (!S.ideas) { S.ideas = seed(); persist(); }
   return S.ideas;
 }
-export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= today()).length;
+export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= localDay()).length;
 
 export function ideasScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Future ideas']], '') + `
@@ -46,7 +45,7 @@ export function ideasScreen(node) {
   $('[data-d]', node).value = inDays(30);
   const save = () => { persist(); };
   const draw = () => {
-    const L = ideas(), t = today();
+    const L = ideas(), t = localDay();
     const due = L.filter(x => !x.done && x.remind && x.remind <= t);
     const later = L.filter(x => !x.done && !(x.remind && x.remind <= t)).sort((a, b) => (a.remind || '9').localeCompare(b.remind || '9'));
     const done = L.filter(x => x.done);
@@ -71,7 +70,7 @@ export function ideasScreen(node) {
   $('.id-add', node).addEventListener('submit', e => {
     e.preventDefault();
     const t = $('[data-t]', node).value.trim(); if (!t) return;
-    ideas().unshift({ id: 'i' + Date.now(), title: t, note: '', remind: $('[data-d]', node).value || '', done: false, added: today() });
+    ideas().unshift({ id: 'i' + Date.now(), title: t, note: '', remind: $('[data-d]', node).value || '', done: false, added: localDay() });
     $('[data-t]', node).value = ''; save(); draw();
   });
   draw();
