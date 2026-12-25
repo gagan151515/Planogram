@@ -1,7 +1,8 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
-import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts } from './data.js';
-import { choices, fits, unitsDeep } from './goods.js';
+import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts, adviceFor } from './data.js';
+import { choices, fits, unitsDeep, carried } from './goods.js';
+import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
 import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog } from './util.js';
@@ -55,12 +56,14 @@ function blockHTML(b, sec, sh, key, o) {
 // cfg.flow: the sections are one aisle side, products run on from one into the next
 // cfg.own: draw every shelf at its own height (--k = px per cm, set by the screen)
 // cfg.depth: how deep a shelf is (cm), to say how many units it holds. cfg.lies: products lie in it (a freezer), so height is no limit
+// cfg.store: the store's place in the products list, to mark the products it doesn't carry
 // cfg: { root, getSecs(), eye, hist, onChange(), shelfLabel(si, i) }
 export function shelfEditor(cfg) {
   let selected = null, dropKey = null;
   // The sections that share a shelf with section si, and the free space on that shelf.
   const runOf = si => cfg.flow ? runAt(cfg.getSecs(), si) : [si];
   const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run) - rowUsed(secs, run, i, wOf) + .01; };
+  const notHere = p => cfg.store != null && goodsState === 'ready' && !carried(p, cfg.store);
   const ed = {
     render(stagger) {
       const secs = cfg.getSecs();
@@ -71,6 +74,7 @@ export function shelfEditor(cfg) {
       if (stagger) $$('.blk', cfg.root).forEach((b, i) => { b.classList.add('drop-in'); b.style.animationDelay = Math.min(i * 6, 220) + 'ms'; });
       dropKey = null;
       bindBlocks();
+      ed.mark();
       selBar();
       cfg.onChange && cfg.onChange();
     },
@@ -98,6 +102,11 @@ export function shelfEditor(cfg) {
       cfg.hist.push(); if (n > 1) b.s = n; else delete b.s; ed.render(); return true;
     },
     clearSel() { selected = null; },
+    // Dashed: on the shelf, but this store doesn't carry it (yet).
+    mark() {
+      const secs = cfg.getSecs();
+      $$('.blk', cfg.root).forEach(node => { const [si, i, bi] = node.dataset.key.split(':').map(Number); node.classList.toggle('newp', notHere(P[secs[si].shelves[i].blocks[bi].id])); });
+    },
     get selected() { return selected; },
     // drag handlers for a product coming from the tray (fromKey = null) or an existing block
     dragProduct(id, fromKey) {
@@ -174,7 +183,7 @@ export function shelfEditor(cfg) {
       <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${st > 1 ? `Stacked ${st} high` : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
       <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)}${p.d ? ` × ${cmOf(p.d)}` : ''} cm</button>
       ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth)} cm deep">Holds ${p.est ? 'about ' : ''}${b.f * st * deep}</span>` : ''}
-      <button data-a="del" aria-label="Delete">${icon('trash-2')}</button></div>`);
+      <button data-a="del" aria-label="Delete">${icon('trash-2')}</button>${notHere(p) ? `<div class="why"><b>Not carried here.</b> ${sayHTML(adviceFor(p, cfg.store))}</div>` : ''}</div>`);
     document.body.appendChild(bar);
     const r = node.getBoundingClientRect(), bw = bar.offsetWidth;
     bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
@@ -251,6 +260,8 @@ export function shelfEditor(cfg) {
   return ed;
 }
 
+const SAY = [YES, MAYBE, NO];
+const sayHTML = t => (t ? `<b class="say${SAY.indexOf(t.say)}">${t.say}</b>: ${esc(t.why)}` : 'Not in the products list');
 const cmOf = v => Math.round(v * 10) / 10;
 function sizeDialog(p, done) {
   dialog(`<h2>Size on the shelf</h2><div class="mut" style="margin-top:4px">${esc(p.name)}${p.est ? '<br>Worked out from the pack size. Type the real size if you know it.' : ''}<br>The new size is used on every planogram and endcap.</div>
@@ -273,21 +284,37 @@ function sizeDialog(p, done) {
 // opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler, a freezer frozen items, an aisle dry items;
 //   a search says how many more there are outside it.
 // opts.cat: the choice it starts on.
-// opts.store: the store's place in the list. What it sells most of comes first, what it doesn't carry last.
+// opts.store: the store's place in the list. Only what it carries is offered, best sellers first. "Not carried" shows the
+//   others, the ones worth listing first.
+// opts.reasons: (scope) => opens the full list of what the store doesn't carry, with the reasons.
 // opts.placed: () => Set of product ids already on this aisle. Those are hidden from the tray
 // (they come back once removed), unless "Show placed" is ticked.
 const PAGE = 60;
 export function tray(node, onDrag, opts = {}) {
-  let q = '', cat = opts.cat || 'all', showPlaced = false, wide = false, ids = [], drawn = 0, list = [], sets = [];
+  let q = '', cat = opts.cat || 'all', showPlaced = false, wide = false, not = false, ids = [], drawn = 0, list = [], sets = [];
   const scope = () => (wide || !opts.scope ? undefined : opts.scope());
   const sold = p => (p.units && opts.store != null ? p.units[opts.store] : 0);
-  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products">${opts.placed ? `<label class="tray-placed" title="Products already ${esc(opts.where || 'on an aisle in this store')} are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
+  // Without the products list nobody knows what a store carries: then everything is offered.
+  const split = () => opts.store != null && goodsState === 'ready';
+  const mine = p => !split() || carried(p, opts.store) !== not;
+  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="">Carried here <em></em></button><button data-carry="1">Not carried <em></em></button></div>${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}${opts.placed ? `<label class="tray-placed" title="Products already ${esc(opts.where || 'on an aisle in this store')} are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
   const items = $('.items', node), chips = $('.chips', node);
   // the products and choices for this fixture: again when the list arrives or the fixture's temperature changes
   const setup = () => {
     const all = PIDS.map(id => P[id]);
-    list = all.filter(p => fits(p, scope())).map((p, i) => ({ p, i, text: plain(`${p.name} ${p.brand} ${p.sub || ''} ${p.cat} ${p.plu || ''}`) }));
-    if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
+    const here = all.filter(p => fits(p, scope()));
+    $('.tray-carry', node).hidden = !split();
+    $$('[data-carry]', node).forEach(b => {
+      const on = !!b.dataset.carry === not;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      if (split()) $('em', b).textContent = here.filter(p => carried(p, opts.store) === !b.dataset.carry).length.toLocaleString();
+    });
+    if (opts.reasons) $('[data-reasons]', node).hidden = !(split() && not);
+    list = here.filter(mine).map((p, i) => ({ p, i, text: plain(`${p.name} ${p.brand} ${p.sub || ''} ${p.cat} ${p.plu || ''}`) }));
+    if (not) {
+      const rank = new Map(list.map(({ p }) => { const t = adviceFor(p, opts.store); return [p, t ? SAY.indexOf(t.say) * 1e6 - t.money : 9e6]; }));
+      list.sort((a, b) => rank.get(a.p) - rank.get(b.p) || a.i - b.i);
+    } else if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
     pickCat(cat);
     $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${SCOPE_NAME[scope()] || 'products'}`;
   };
@@ -306,8 +333,8 @@ export function tray(node, onDrag, opts = {}) {
   };
   const tile = id => {
     const p = P[id], br = p.brand || '', nm = br && p.name.toLowerCase().startsWith(br.toLowerCase()) ? p.name.slice(br.length).trim() : p.name;
-    const not = p.units && opts.store != null && !sold(p);
-    return `<div class="ti" data-id="${id}" title="${esc(p.name)}${not ? ' · this store has not sold it in the last 8 weeks' : ''}">${not ? '<i class="notc">Not carried here</i>' : ''}${p.src ? `<img src="${p.src}" alt="" loading="lazy" decoding="async">` : `<div style="width:92px;height:62px;border-radius:8px;background:${esc(p.color)}"></div>`}<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div></div>`;
+    const t = not && adviceFor(p, opts.store), tag = !not ? '' : t ? `<i class="notc say${SAY.indexOf(t.say)}">${t.say}</i>` : '<i class="notc">No sales</i>';
+    return `<div class="ti" data-id="${id}" title="${esc(p.name)}${not ? esc(` · ${t ? t.why : 'not in the products list'}`) : ''}">${tag}${p.src ? `<img src="${p.src}" alt="" loading="lazy" decoding="async">` : `<div style="width:92px;height:62px;border-radius:8px;background:${esc(p.color)}"></div>`}<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div></div>`;
   };
   const more = (n = PAGE) => {
     const placed = opts.placed && showPlaced ? opts.placed() : null, from = drawn;
@@ -327,7 +354,8 @@ export function tray(node, onDrag, opts = {}) {
     const found = list.filter(x => has(x.p) && hit(x.text));
     ids = found.filter(x => !placed || showPlaced || !placed.has(x.p.id)).map(x => x.p.id);
     // words that also find products this fixture doesn't offer
-    const other = words.length && scope() ? PIDS.filter(id => !fits(P[id], scope()) && hit(plain(`${P[id].name} ${P[id].brand} ${P[id].plu || ''}`))).length : 0;
+    const match = ok => (words.length ? PIDS.filter(id => ok(P[id]) && hit(plain(`${P[id].name} ${P[id].brand} ${P[id].plu || ''}`))).length : 0);
+    const other = scope() ? match(p => mine(p) && !fits(p, scope())) : 0, flip = match(p => !mine(p) && fits(p, scope()));
     items.innerHTML = ''; drawn = 0;
     more(keep ? Math.max(PAGE, was) : PAGE);
     const say = t => items.insertAdjacentHTML('beforeend', `<div class="mut tray-say">${t}</div>`);
@@ -337,12 +365,17 @@ export function tray(node, onDrag, opts = {}) {
       else if (words.length) say(`No products match “${esc(q)}”${cat === 'all' ? '' : ' here'}.`);
       else say(goodsState === 'ready' ? 'No products here.' : goodsState === 'error' ? 'The products list could not be loaded. Reload the page to try again.' : 'The products list has not been sent to the site yet.');
     }
+    if (flip) say(`<button class="pill sm" data-flip>${flip.toLocaleString()} ${not ? 'that this store carries' : 'not carried here'}. Show ${flip === 1 ? 'it' : 'them'}</button>`);
     if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the ${SCOPE_NAME[scope()]}. Show them</button>`);
     items.scrollLeft = at;
   };
   items.addEventListener('scroll', () => { if (drawn < ids.length && items.scrollLeft + items.clientWidth > items.scrollWidth - 1200) more(); });
   // a mouse wheel moves the rows sideways
   [items, chips].forEach(row => row.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false }));
+  const swap = to => { not = to; setup(); draw(); };
+  $$('[data-carry]', node).forEach(b => b.addEventListener('click', () => swap(!!b.dataset.carry)));
+  const rs = $('[data-reasons]', node); if (rs) rs.addEventListener('click', () => opts.reasons(scope()));
+  items.addEventListener('click', e => { if (e.target.closest('[data-flip]')) { cat = 'all'; swap(!not); } });
   items.addEventListener('click', e => { if (e.target.closest('[data-wide]')) { wide = true; cat = 'all'; setup(); draw(); } });
   $('.search', node).addEventListener('input', e => { q = e.target.value; if (wide && !q.trim()) { wide = false; cat = opts.cat || 'all'; setup(); } draw(); });
   const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); draw(); });

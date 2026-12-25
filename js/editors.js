@@ -1,7 +1,8 @@
 import { icon } from './icons.js';
 // Aisle (one side), multideck and cooler editors.
-import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS } from './data.js';
-import { choices, scopeOf } from './goods.js';
+import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS, goodsReady, goodsState } from './data.js';
+import { choices, scopeOf, fits } from './goods.js';
+import { showNotCarried } from './items.js';
 import { coverOf, overRows, cutRows, idsOn } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -150,8 +151,9 @@ export function aisleScreen(node, route) {
   bindNav(node, nav);
   let trayCtl = null;
   base.hist = history(getAll, v => { setAll(v); ed.render(); sizeSecs(); if (trayCtl) trayCtl.refresh(); }, () => { base.markDirty(); if (trayCtl) trayCtl.refresh(); });
+  const storeNo = state().stores.indexOf(st);
   const ed = shelfEditor({
-    root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow,
+    store: storeNo, root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow,
     depth: shelfDepth, lies: i => look === 'counter' || ice && i === secs()[0].shelves.length - 1,
     shelfLabel: (si, i) => `Drop on ${one ? U : `${U} ${si + 1}`} · ${ice && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
     onSize: () => { base.markDirty(); ed.render(); sizeSecs(); },
@@ -429,10 +431,11 @@ export function aisleScreen(node, route) {
   // An endcap hides only what is on it: its products usually have a home on an aisle too.
   const placedIds = () => new Set(one ? secs().flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (isCool ? st.cooler.doors.map(d => [d]) : st.aisles.flatMap(al => Object.values(al.sides))).flatMap(l => idsOn(l, widthOf)));
   // what this fixture offers: chilled products in a cooler or fridge, frozen ones in a freezer, dry ones on every other shelf
-  const storeNo = state().stores.indexOf(st), scope = () => scopeOf({ kind: cold ? 'coldcap' : one ? 'end' : isMd ? 'multideck' : isCool ? 'cooler' : 'aisle', name: fx ? fx.title : a ? a.name : '',
+  const scope = () => scopeOf({ kind: cold ? 'coldcap' : one ? 'end' : isMd ? 'multideck' : isCool ? 'cooler' : 'aisle', name: fx ? fx.title : a ? a.name : '',
     look: item ? item.look || lookOf(item) === 'freezer' && 'freezer' || '' : '', zones: isCool ? secs().map(s => s.zone) : [] });
   const fillCats = () => (cold ? ['Beverage', 'Chilled (Non-Dairy)|Beverage'] : scope() !== 'dry' ? (trayCtl.cat !== 'all' ? [trayCtl.cat] : choices(PIDS.map(id => P[id]), scope()).map(c => c.key)) : one ? [] : undefined);
-  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, where: one ? 'on this endcap' : isCool ? 'in a cooler of this store' : undefined, ...(isMd ? {} : { placed: placedIds }), ...(cold ? { cat: 'drinks' } : {}) });
+  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, reasons: sc => { showNotCarried(storeNo, PIDS.map(id => P[id]).filter(p => fits(p, sc)).map(p => p.cat)); nav('#/items'); }, where: one ? 'on this endcap' : isCool ? 'in a cooler of this store' : undefined, ...(isMd ? {} : { placed: placedIds }), ...(cold ? { cat: 'drinks' } : {}) });
+  if (goodsState === 'loading') goodsReady.then(() => { if (node.isConnected) ed.mark(); });
   keys(base, ed);
   const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(one ? { holder, side, label: 'this endcap', where: 'on this endcap', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : isCool ? { flow, holder: { sides: { A: secs() } }, aisles: [{ sides: { A: st.cooler.doors.filter(d => !secs().includes(d)) } }], side: 'A', label: whatAll, where: 'in the cooler', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());

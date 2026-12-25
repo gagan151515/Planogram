@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProducts, choices, fits, scopeOf, packOf, brandsOf, drawPack } from '../js/goods.js';
+import { toProducts, choices, fits, carried, scopeOf, packOf, brandsOf, drawPack } from '../js/goods.js';
 import { P, PIDS, addGoods, keepGoods } from '../js/data.js';
 import { pickForShelves, fillRetail } from '../js/autofill.js';
 
@@ -77,4 +77,8 @@ test('Auto-fill keeps the best sellers when not everything fits', () => {
   const list = pickForShelves(ids, secs, 0, fillRetail, 2), r = fillRetail(secs, list);
   assert.ok(r.placed >= 3, String(r.placed));
   assert.ok(secs[0].shelves.flatMap(s => s.blocks).some(b => b.id === 'k39'));
+});
+test('a store carries what it sold, and nothing that is missing from the products list', () => {
+  const [milk, , kombucha] = toProducts(rows);
+  assert.deepEqual([carried(milk, 0), carried(milk, 1), carried(kombucha, 1), carried({ id: 'g1' }, 0)], [true, false, true, false]);
 });

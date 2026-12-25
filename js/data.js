@@ -1,5 +1,6 @@
 // Data: product library, seed layouts, and saved state.
 // Saving goes through storage.js so it can be swapped for a shared backend later.
+import { advisor } from './suggest.js';
 import { loadState, saveState, loadItems } from './storage.js';
 import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown } from './plan.js';
@@ -85,8 +86,16 @@ export function keepGoods(st) {
   if (Object.keys(used).length) st.goods = used; else delete st.goods;
 }
 function useKept(st) { Object.entries(st.goods || {}).forEach(([id, [name, brand, cat, sub]]) => P[id] || addProduct({ id, plu: id.slice(1), name, brand, cat, sub, ...sizeOf(id.slice(1), name, cat, sub) })); }
+// Should this store list a product it doesn't carry: { say, why, money } (js/suggest.js), null if it isn't in the list.
+let feed = null, advise = null, rowOf = null;
+export function adviceFor(p, store) {
+  if (!feed || !p.plu) return null;
+  if (!advise) { advise = advisor(feed.items, feed.weeks); rowOf = new Map(feed.items.map(r => [r[0], r])); }
+  const r = rowOf.get(p.plu);
+  return r && !(r[4][store] > 0) ? advise(r, store) : null;
+}
 function loadGoods() {
-  loadItems().then(d => { if (d) { addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
+  loadItems().then(d => { if (d) { feed = d; addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
     .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
 }
 
