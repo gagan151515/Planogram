@@ -19,6 +19,8 @@ const view = { weeks: 4, show: 'carry', idle: false, q: '', text: {}, pick: { [C
 
 const units = r => r[view.weeks === 4 ? 4 : 6];
 const sales = r => r[view.weeks === 4 ? 5 : 7];
+// How many products sold anywhere in the last 4 weeks (the number on the home page button).
+export const sellingCount = rows => rows.filter(r => r[4].some(u => u > 0)).length;
 const carries = (r, i) => units(r)[i] > 0;
 
 // The rows that pass every filter. `skip` leaves one column's own filter out, to count its choices.
@@ -47,7 +49,7 @@ const seg = (name, opts, on) => `<span class="seg-tg" data-seg="${name}">${opts.
 export function itemsScreen(node) {
   const stores = state().stores;
   let rows = [], shown = [], drawn = 0, info = null, menu = null;
-  node.innerHTML = topbar([['Planogram', '#/'], ['Item list']], '') + `
+  node.innerHTML = topbar([['Planogram', '#/'], ['Products']], '') + `
   <div class="card items">
     <div class="it-bar">
       <label class="it-find">${icon('search')}<input id="it-q" type="search" placeholder="Search name or PLU" aria-label="Search name or PLU" value="${esc(view.q)}"></label>

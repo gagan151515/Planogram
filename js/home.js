@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { state, storeFill, persist, findStore } from './data.js';
-import { remote, userEmail, signOut, flush } from './storage.js';
+import { remote, userEmail, signOut, flush, loadItems } from './storage.js';
+import { sellingCount } from './items.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
@@ -28,7 +29,7 @@ export function homeScreen(node, route = {}) {
   const ec = S.endcap;
   const lastSend = ec.sends[ec.sends.length - 1];
   node.classList.add('home');
-  node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('list')} Item list</a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
+  node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('package')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
   <div class="home-head"><h1>Pick a store</h1><div class="sub mut">${S.stores.length} stores · or open the endcap you send to all of them</div></div>
   <div class="stores">${S.stores.map((st, i) => {
     const f = storeFill(st), dots = f >= 60 ? 3 : f >= 20 ? 2 : f > 0 ? 1 : 0;
@@ -47,6 +48,7 @@ export function homeScreen(node, route = {}) {
   </div>
   <div class="home-note mut">Aisle counts and floor layouts are samples until the real store plans arrive. Click the pencil to rename a store.</div>`;
   bindNav(node, nav);
+  loadItems().then(d => { if (d) $('[data-count]', node).textContent = ` · ${sellingCount(d.items).toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
   so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });

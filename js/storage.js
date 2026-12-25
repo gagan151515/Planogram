@@ -85,7 +85,12 @@ export async function loadState() {
 
 // The item list (js/items.js). It holds sales figures, so staff read it from the database;
 // data/items.json is only for trying it locally and must never be committed.
-export async function loadItems() {
+let items = null;
+export function loadItems() {
+  items = items || fetchItems().catch(e => { items = null; throw e; });
+  return items;
+}
+async function fetchItems() {
   if (!remote) { const r = await fetch('data/items.json'); return r.ok ? r.json() : null; }
   const { data, error } = await client().from('planogram_docs').select('data').eq('id', 'feed:items').maybeSingle();
   if (error) throw error;
