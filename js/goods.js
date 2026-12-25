@@ -115,6 +115,7 @@ export function packOf(name, cat = '', sub = '') {
     if (liquid) return bottle(each);
     return flat(each * ct);
   }
+  if (cat === 'Frozen' && liquid && ct === 1) return each >= 250 ? tub(each) : flat(each); // ice cream, popsicles
   if (cat === 'Beverage' && liquid && each <= 360) return cans();
   if (ct > 1) { const d = estimateDims(`${each * ct} ${liquid ? 'ml' : 'g'}`, 1); return out('block', each ? d.w : 14, each ? d.h : 14); }
   if (cat === 'Canned, Dried & Pickled' && liquid && each <= 900) { const w = Math.cbrt((each || 400) / .98); return out('can', w, w * 1.4); }

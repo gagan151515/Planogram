@@ -50,6 +50,7 @@ test('sizes follow the pack size and the kind of product', () => {
   assert.equal(at('X Milk (4 L)', 'Chilled Dairy', 'Milk & Cream').kind, 'jug');
   assert.ok(at('X Milk (1 L)', 'Chilled Dairy', 'Milk & Cream').w < at('X Milk (2 L)', 'Chilled Dairy', 'Milk & Cream').w);
   assert.equal(at('X Greek Yogurt (100 g x 4 ct)', 'Chilled Dairy', 'Yogurt & Yogurt Drinks').kind, 'cups');
+  assert.equal(at('X Vanilla Ice Cream (500 ml)', 'Frozen', 'Dessert').kind, 'tub');
   assert.equal(at('X Large Eggs (12 ct)', 'Chilled (Non-Dairy)', 'Eggs').w, 30);
   for (const n of ['No size', 'Odd (1.2.3 kg)', '(x)', 'Pack (6 ct)']) for (const c of ['Chilled Dairy', 'Beverage', 'Frozen', 'Bulk']) { const z = at(n, c, ''); assert.ok(z.w > 0 && z.h > 0, `${n} ${c}`); }
 });

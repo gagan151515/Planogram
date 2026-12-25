@@ -1,10 +1,11 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
 import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts } from './data.js';
-import { choices, fits, SCOPE_NAME } from './goods.js';
+import { choices, fits } from './goods.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
 import { esc, $, $$, drag, makeGhost, el, toast, dialog } from './util.js';
+import { SCOPE_NAME } from './goods.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
