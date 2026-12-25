@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { state } from './data.js';
 import { loadItems } from './storage.js';
 import { advisor, YES, MAYBE, NO } from './suggest.js';
+import { COOLER } from './goods.js';
 import { esc, $, $$ } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
@@ -14,7 +15,6 @@ const PLU = 0, NAME = 1, CAT = 2, SUB = 3, UNITS = 4, TIP = 9;
 const HEAD = [[NAME, 'Description'], [PLU, 'PLU'], [CAT, 'Main category'], [SUB, 'Subcategory']];
 const EVERYWHERE = 'Carried in all stores';
 const SAY = [YES, MAYBE, NO, EVERYWHERE];
-const COOLER = ['Chilled Dairy', 'Chilled (Non-Dairy)'];
 const PAGE = 150;
 const byText = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 

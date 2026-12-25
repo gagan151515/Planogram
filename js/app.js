@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { $, el, animate, reduced, EASE } from './util.js';
 import { homeScreen } from './home.js';
 import { mapScreen } from './map.js';
-import { aisleScreen, coolerScreen, endScreen } from './editors.js';
+import { aisleScreen, endScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
 import { ideasScreen } from './ideas.js';

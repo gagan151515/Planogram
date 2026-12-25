@@ -11,15 +11,16 @@ export const pluKey = s => String(s || '').split(/[\/\n,;]+/).map(x => x.replace
 // Pasted rows: find the form's columns by their header names (letters as a fallback: C, D, E, F, N, O, P, Q, AE).
 export function rowsFromPaste(table) {
   if (!table.length) return [];
-  const head = table[0].map(h => String(h).replace(/\s+/g, ' ').trim().toLowerCase());
-  const col = (re, letter) => { const i = head.findIndex(h => re.test(h)); return i >= 0 ? i : letter; };
+  // the header row, also when rows above it were copied too
+  const names = r => r.map(h => String(h).replace(/\s+/g, ' ').trim().toLowerCase()), at = table.slice(0, 10).findIndex(r => names(r).some(h => /^main theme|^store plu|^ad special/.test(h)));
+  const head = names(table[Math.max(0, at)]), hasHead = at >= 0;
+  const col = (re, letter) => { const i = hasHead ? head.findIndex(h => re.test(h)) : -1; return i >= 0 ? i : letter; };
   const C = {
     theme: col(/^main theme/, 2), sub: col(/^sub theme/, 3), start: col(/^promo start/, 4), end: col(/^promo end/, 5),
     plu: col(/store plu|^plu/, 13), brand: col(/^brand/, 14), desc: col(/item description|description/, 15),
     size: col(/^size/, 16), ad: col(/ad special application|ad.?type/, 30),
   };
-  const hasHead = head.some(h => /main theme|store plu|ad special/.test(h));
-  return (hasHead ? table.slice(1) : table).map(r => ({
+  return table.slice(at + 1).map(r => ({
     theme: r[C.theme] || '', sub: r[C.sub] || '', start: r[C.start] || '', end: r[C.end] || '',
     plu: r[C.plu] || '', brand: r[C.brand] || '', desc: r[C.desc] || '', size: r[C.size] || '', ad: r[C.ad] || '',
   })).filter(r => isEndcap(r.ad) && (r.desc || r.plu));

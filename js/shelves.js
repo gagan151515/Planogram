@@ -1,8 +1,10 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
-import { P, PIDS, CATS, fillColor, shelfUsed } from './data.js';
+import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts } from './data.js';
+import { choices, fits } from './goods.js';
+import { saveSize } from './products.js';
 import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
-import { esc, $, $$, drag, makeGhost, el, toast } from './util.js';
+import { esc, $, $$, drag, makeGhost, el, toast, dialog } from './util.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
@@ -166,6 +168,7 @@ export function shelfEditor(cfg) {
     const bar = el(`<div class="selbar card"><span class="nm">${esc(p.name)}</span>
       <span class="grp"><button data-a="f-1" aria-label="One less facing" ${b.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${b.f} facing${b.f > 1 ? 's' : ''}</b><button data-a="f1" aria-label="One more facing">${icon('plus')}</button></span>
       <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${st > 1 ? `Stacked ${st} high` : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
+      <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)} cm</button>
       <button data-a="del" aria-label="Delete">${icon('trash-2')}</button></div>`);
     document.body.appendChild(bar);
     const r = node.getBoundingClientRect(), bw = bar.offsetWidth;
@@ -175,6 +178,7 @@ export function shelfEditor(cfg) {
     $$('[data-a]', bar).forEach(x => x.addEventListener('click', () => {
       const a = x.dataset.a;
       if (a === 'del') ed.deleteSelected();
+      else if (a === 'size') sizeDialog(p, () => { ed.render(); cfg.onSize && cfg.onSize(); });
       else if (a[0] === 'f') ed.facings(+a.slice(1));
       else ed.stack(+a.slice(1));
     }));
@@ -242,35 +246,113 @@ export function shelfEditor(cfg) {
   return ed;
 }
 
+const cmOf = v => Math.round(v * 10) / 10;
+function sizeDialog(p, done) {
+  dialog(`<h2>Size on the shelf</h2><div class="mut" style="margin-top:4px">${esc(p.name)}${p.est ? '<br>Worked out from the pack size. Type the real size if you know it.' : ''}<br>The new size is used on every planogram and endcap.</div>
+    <div style="display:flex;gap:14px;margin-top:18px">${[['w', 'Width', 120], ['h', 'Height', 60]].map(([k, l, max]) => `<label style="flex:1"><div class="mut" style="font-size:13px">${l} (cm)</div><input class="field" type="number" min="1" max="${max}" step=".1" value="${cmOf(p[k])}" data-${k}></label>`).join('')}</div>
+    <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>Save</button></span></div>`, (d, close) => {
+    const save = () => {
+      const w = +$('[data-w]', d).value, h = +$('[data-h]', d).value;
+      if (!(w > 0 && h > 0)) return;
+      saveSize(p, w, h); syncProducts(); p.redraw && p.redraw();
+      close(); done();
+    };
+    $('[data-x]', d).addEventListener('click', close);
+    $('[data-ok]', d).addEventListener('click', save);
+    $$('input', d).forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter') save(); }));
+    $('[data-w]', d).select();
+  });
+}
+
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
-// opts.cat: the category it starts on, whose chip comes right after All.
+// opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler;
+//   a search says how many more there are outside it.
+// opts.cat: the choice it starts on.
+// opts.store: the store's place in the list. What it sells most of comes first, what it doesn't carry last.
 // opts.placed: () => Set of product ids already on this aisle. Those are hidden from the tray
 // (they come back once removed), unless "Show placed" is ticked.
+const PAGE = 60;
 export function tray(node, onDrag, opts = {}) {
-  let q = '', cat = opts.cat || 'all', showPlaced = false;
-  node.innerHTML = `<div class="bar1"><input class="search" type="search" placeholder="Search ${PIDS.length} products" aria-label="Search products">${opts.placed ? `<label class="tray-placed" title="Products already on an aisle in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}${(opts.cat ? [CATS[0], ...CATS.slice(1).sort((a, b) => (b[0] === opts.cat) - (a[0] === opts.cat))] : CATS).map(([k, e, l]) => `<button class="chip${k === cat ? ' on' : ''}" data-cat="${k}">${icon(e)} ${esc(l)}</button>`).join('')}</div><div class="items"></div>`;
-  const items = $('.items', node);
-  const draw = () => {
-    const ql = q.trim().toLowerCase();
-    const placed = opts.placed ? opts.placed() : null;
-    if (placed) { const n = $('[data-placedn]', node); if (n) n.textContent = PIDS.filter(id => placed.has(id)).length; }
-    const ids = PIDS.filter(id => (cat === 'all' || P[id].cat === cat) && (!ql || (P[id].name + ' ' + P[id].brand).toLowerCase().includes(ql)) && (!placed || showPlaced || !placed.has(id)));
-    const none = placed && !showPlaced && !ql && PIDS.filter(id => cat === 'all' || P[id].cat === cat).length;
-    items.innerHTML = ids.length ? ids.map(id => `<div class="ti" data-id="${id}" title="${esc(P[id].name)}">${P[id].src ? `<img src="${P[id].src}" alt="" loading="lazy" decoding="async">` : `<div style="width:92px;height:92px;border-radius:8px;background:${esc(P[id].color)}"></div>`}${(() => { const p = P[id], br = p.brand || '', nm = br && p.name.toLowerCase().startsWith(br.toLowerCase()) ? p.name.slice(br.length).trim() : p.name; return `<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div>`; })()}</div>`).join('') : (none ? `<div class="mut" style="padding:20px">Everything here is already on an aisle in this store. Tick “Show placed” to see them.</div>` : `<div class="mut" style="padding:20px">No products match “${esc(q)}”.</div>`);
-    if (placed && showPlaced) $$('.ti', items).forEach(t => t.classList.toggle('placed', placed.has(t.dataset.id)));
-    $$('.ti', items).forEach(t => {
+  let q = '', cat = opts.cat || 'all', showPlaced = false, wide = false, ids = [], drawn = 0, list = [], sets = [];
+  const scope = () => (wide || !opts.scope ? undefined : opts.scope());
+  const sold = p => (p.units && opts.store != null ? p.units[opts.store] : 0);
+  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products">${opts.placed ? `<label class="tray-placed" title="Products already ${esc(opts.where || 'on an aisle in this store')} are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
+  const items = $('.items', node), chips = $('.chips', node);
+  // the products and choices for this fixture: again when the list arrives or the fixture's temperature changes
+  const setup = () => {
+    const all = PIDS.map(id => P[id]);
+    list = all.filter(p => fits(p, scope())).map((p, i) => ({ p, i, text: `${p.name} ${p.brand} ${p.sub || ''} ${p.cat} ${p.plu || ''}`.toLowerCase() }));
+    if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
+    pickCat(cat);
+    $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${scope() === 'cooler' ? 'cooler items' : 'products'}`;
+  };
+  // the arrow after the choices: on to the next ones, and back to the start from the last
+  const next = $('[data-chipsmore]', node), atEnd = () => chips.scrollLeft + chips.clientWidth > chips.scrollWidth - 4;
+  const arrow = () => requestAnimationFrame(() => { next.hidden = chips.scrollWidth <= chips.clientWidth + (next.hidden ? 4 : 0); next.classList.toggle('back', atEnd()); });
+  next.addEventListener('click', () => chips.scrollTo({ left: atEnd() ? 0 : chips.scrollLeft + chips.clientWidth * .8, behavior: 'smooth' }));
+  chips.addEventListener('scroll', arrow);
+  const pickCat = k => {
+    sets = choices(list.map(x => x.p), scope(), k);
+    cat = sets.some(c => c.key === k) ? k : 'all';
+    const at = chips.scrollLeft;
+    chips.innerHTML = sets.map(c => `<button class="chip${c.key === cat ? ' on' : ''}${c.sub ? ' sub' : ''}" data-cat="${esc(c.key)}">${c.icon ? icon(c.icon) + ' ' : ''}${esc(c.label)} <em>${c.n.toLocaleString()}</em></button>`).join('');
+    chips.scrollLeft = at;
+    arrow();
+  };
+  const tile = id => {
+    const p = P[id], br = p.brand || '', nm = br && p.name.toLowerCase().startsWith(br.toLowerCase()) ? p.name.slice(br.length).trim() : p.name;
+    const not = p.units && opts.store != null && !sold(p);
+    return `<div class="ti" data-id="${id}" title="${esc(p.name)}${not ? ' · this store has not sold it in the last 8 weeks' : ''}">${not ? '<i class="notc">Not carried here</i>' : ''}${p.src ? `<img src="${p.src}" alt="" loading="lazy" decoding="async">` : `<div style="width:92px;height:62px;border-radius:8px;background:${esc(p.color)}"></div>`}<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div></div>`;
+  };
+  const more = (n = PAGE) => {
+    const placed = opts.placed && showPlaced ? opts.placed() : null, from = drawn;
+    drawn = Math.min(ids.length, drawn + n);
+    items.insertAdjacentHTML('beforeend', ids.slice(from, drawn).map(tile).join(''));
+    $$('.ti', items).slice(from).forEach(t => {
       let d;
+      if (placed) t.classList.toggle('placed', placed.has(t.dataset.id));
       drag(t, { onStart() { d = onDrag(t.dataset.id); }, onMove(e) { d.move(e); }, onEnd() { d.end(); } });
     });
   };
-  $('.search', node).addEventListener('input', e => { q = e.target.value; draw(); });
+  // keep: stay where the row was scrolled to
+  const draw = keep => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean), hit = t => words.every(w => t.includes(w)), at = keep ? items.scrollLeft : 0, was = drawn;
+    const placed = opts.placed ? opts.placed() : null, has = (sets.find(c => c.key === cat) || sets[0]).has;
+    if (placed) { const n = $('[data-placedn]', node); if (n) n.textContent = list.filter(x => placed.has(x.p.id)).length; }
+    const found = list.filter(x => has(x.p) && hit(x.text));
+    ids = found.filter(x => !placed || showPlaced || !placed.has(x.p.id)).map(x => x.p.id);
+    // words that also find products this fixture doesn't offer
+    const other = words.length && scope() ? PIDS.filter(id => !fits(P[id], scope()) && hit(`${P[id].name} ${P[id].brand} ${P[id].plu || ''}`.toLowerCase())).length : 0;
+    items.innerHTML = ''; drawn = 0;
+    more(keep ? Math.max(PAGE, was) : PAGE);
+    const say = t => items.insertAdjacentHTML('beforeend', `<div class="mut tray-say">${t}</div>`);
+    if (!ids.length) {
+      if (found.length) say(`Everything here is already ${esc(opts.where || 'on an aisle in this store')}. Tick “Show placed” to see them.`);
+      else if (goodsState === 'loading') say('Loading the products…');
+      else if (words.length) say(`No products match “${esc(q)}”${cat === 'all' ? '' : ' here'}.`);
+      else say(goodsState === 'ready' ? 'No products here.' : goodsState === 'error' ? 'The products list could not be loaded. Reload the page to try again.' : 'The products list has not been sent to the site yet.');
+    }
+    if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the cooler items. Show them</button>`);
+    items.scrollLeft = at;
+  };
+  items.addEventListener('scroll', () => { if (drawn < ids.length && items.scrollLeft + items.clientWidth > items.scrollWidth - 1200) more(); });
+  // a mouse wheel moves the rows sideways
+  [items, chips].forEach(row => row.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false }));
+  items.addEventListener('click', e => { if (e.target.closest('[data-wide]')) { wide = true; cat = 'all'; setup(); draw(); } });
+  $('.search', node).addEventListener('input', e => { q = e.target.value; if (wide && !q.trim()) { wide = false; cat = opts.cat || 'all'; setup(); } draw(); });
   const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); draw(); });
-  $$('.chip', node).forEach(c => c.addEventListener('click', () => { cat = c.dataset.cat; $$('.chip', node).forEach(x => x.classList.toggle('on', x === c)); draw(); }));
+  chips.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) { pickCat(c.dataset.cat); draw(); } });
+  setup();
   // fill the tray just after the screen change starts, so the click responds at once
   requestAnimationFrame(() => setTimeout(draw, 0));
+  if (goodsState === 'loading') goodsReady.then(() => { if (node.isConnected) { setup(); draw(); } });
   // redraw after a change on the shelves, but not while a product is being dragged out of the tray
   let t = 0;
-  return { refresh() { clearTimeout(t); t = setTimeout(() => { if (!document.querySelector('body > .ghost')) draw(); else this.refresh(); }, 120); } };
+  return {
+    refresh() { clearTimeout(t); t = setTimeout(() => { if (!document.querySelector('body > .ghost')) draw(true); else this.refresh(); }, 120); },
+    reset() { wide = false; cat = 'all'; setup(); draw(); },
+    get cat() { return cat; },
+  };
 }
 
 export { fillColor };

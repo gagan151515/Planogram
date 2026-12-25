@@ -1,10 +1,11 @@
 // Data: product library, seed layouts, and saved state.
 // Saving goes through storage.js so it can be swapped for a shared backend later.
-import { loadState, saveState } from './storage.js';
+import { loadState, saveState, loadItems } from './storage.js';
+import { toProducts, packOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown } from './plan.js';
 import { flowFill } from './flow.js';
 export { remote } from './storage.js';
-import { loadLibrary, useSizes, syncItem, keepTypedSizes, applyToProducts } from './products.js';
+import { loadLibrary, libFor, useSizes, syncItem, keepTypedSizes, applyToProducts } from './products.js';
 
 export const STORE_SEED = [
   // Real Langley Farm Market stores: [name, aisle count]. No addresses on the site (Gagan's ask).
@@ -35,12 +36,7 @@ export const DIMS = {
   endcapEye: [2, 3],   // 3rd and 4th shelf from the top
 };
 
-// GUESS: categories, from product id ranges and names (the library has no category).
-export const CATS = [
-  ['all', 'shopping-bag', 'All'], ['pasta', 'wheat', 'Pasta & rice'], ['canned', 'soup', 'Canned & jars'],
-  ['sauces', 'flame', 'Sauces & spreads'], ['oils', 'droplet', 'Oils & vinegar'], ['breakfast', 'croissant', 'Breakfast'],
-  ['snacks', 'popcorn', 'Snacks'], ['sweets', 'cookie', 'Biscuits & chocolate'], ['drinks', 'cup-soda', 'Drinks'],
-];
+// GUESS: categories of the products in data/library.json, from their id ranges and names, until the products list says better.
 function catOf(id, name) {
   const n = +id.slice(1);
   if (/vinegar/i.test(name) && n < 22) return 'oils';
@@ -60,8 +56,39 @@ function catOf(id, name) {
   return 'drinks';
 }
 
-export const P = {};      // id -> {id,name,brand,w,h,cat,src,color}
-export const PIDS = [];
+export const P = {};      // id -> {id,name,brand,w,h,cat,src,color}, and from the products list {plu,sub,units}
+export const PIDS = [];   // what can go on a shelf: the library's planogram products, then the products list
+
+// ---------- the products list (js/goods.js) ----------
+// 'loading', 'ready', 'none' (never sent) or 'error'. It loads after the screens open, so they don't wait for it.
+export let goodsState = 'loading';
+let goodsDone;
+export const goodsReady = new Promise(res => { goodsDone = res; });
+function addProduct(g) {
+  if (P[g.id]) { Object.assign(P[g.id], g); return; }
+  const lib = libFor(g.plu), p = P[g.id] = { color: '#d9d2c5', est: true, ...g };
+  let url = null; // drawn the first time it is on screen
+  Object.defineProperty(p, 'src', { get: () => lib && lib.photo || (url = url || URL.createObjectURL(new Blob([drawPack(p)], { type: 'image/svg+xml' }))) });
+  p.redraw = () => { url = null; };
+}
+export function addGoods(rows) {
+  const aisle = Object.fromEntries(PIDS.map(id => [id, 1]));
+  toProducts(rows, plu => { const l = libFor(plu); return l && l.aisle ? l : null; }).forEach(g => { addProduct(g); if (!aisle[g.id]) { aisle[g.id] = 1; PIDS.push(g.id); } });
+}
+// Every shelf of a store, wherever it is.
+function eachBlock(o, fn) { if (!o || typeof o !== 'object') return; if (Array.isArray(o.blocks)) o.blocks.forEach(fn); else Object.entries(o).forEach(([k, v]) => { if (!/^(plan|planDraft|goods)$/.test(k)) eachBlock(v, fn); }); }
+// A store keeps the name and category of the products it uses, so its shelves can be drawn
+// before the list has loaded, and after an item has dropped out of it.
+export function keepGoods(st) {
+  const used = {};
+  eachBlock(st, b => { const p = P[b.id]; if (p && b.id === goodId(p.plu)) used[b.id] = [p.name, p.brand, p.cat, p.sub]; else if (st.goods && st.goods[b.id]) used[b.id] = st.goods[b.id]; });
+  if (Object.keys(used).length) st.goods = used; else delete st.goods;
+}
+function useKept(st) { Object.entries(st.goods || {}).forEach(([id, [name, brand, cat, sub]]) => P[id] || addProduct({ id, plu: id.slice(1), name, brand, cat, sub, ...packOf(name, cat, sub) })); }
+function loadGoods() {
+  loadItems().then(d => { if (d) { addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
+    .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
+}
 
 let S = null;             // saved state
 export const state = () => S;
@@ -75,16 +102,19 @@ export async function boot(onProgress) {
   const colors = {};
   planner.forEach(a => a.secs.forEach(s => s.shelves.forEach(sh => sh.blocks.forEach(b => colors[b.id] = b.color))));
   for (const { id, name, brand, w, h, photo } of library.filter(p => p.aisle)) {
-    P[id] = { id, name, brand, w: +w || 10, h: +h || 20, cat: catOf(id, name), src: photo || null, color: colors[id] || '#d9d2c5' };
+    P[id] = { id, name, brand, w: +w || 10, h: +h || 20, cat: FROM_OLD[catOf(id, name)], src: photo || null, color: colors[id] || '#d9d2c5' };
     PIDS.push(id);
   }
   PIDS.sort((a, b) => +a.slice(1) - +b.slice(1));
   // warm the image decoder in the background so editors open without a hitch
-  setTimeout(() => PIDS.forEach(id => { if (P[id].src) { const im = new Image(); im.src = P[id].src; im.decode && im.decode().catch(() => {}); } }), 300);
+  const own = PIDS.slice(); // not the products list, which is added later
+  setTimeout(() => own.forEach(id => { if (P[id].src) { const im = new Image(); im.src = P[id].src; im.decode && im.decode().catch(() => {}); } }), 300);
   const saved = await loadState();
   S = saved || seed(planner);
   const changed = migrate(S);
+  S.stores.forEach(useKept);
   syncProducts();
+  loadGoods();
   if (!saved || changed) saveState(S); // first run: store the starting layouts
   return S;
 }
@@ -227,5 +257,5 @@ export const fillColor = f => f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)
 export const fillHex = f => f >= 85 ? '#5b7f4c' : f >= 40 ? '#d39b3a' : '#d9d2c5';
 export function storeFill(st) { return fillAll([...st.aisles.flatMap(a => [a.sides.A, a.sides.B]), ...st.cooler.doors.map(d => [d])]); }
 
-export function persist() { S.savedAt = new Date().toISOString(); return saveState(S); }
+export function persist() { S.stores.forEach(keepGoods); S.savedAt = new Date().toISOString(); return saveState(S); }
 export const findStore = id => S.stores.find(s => s.id === id);

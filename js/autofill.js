@@ -2,12 +2,37 @@
 // grouped by category then brand, and add facings until each shelf is about 95% full.
 // The result is a starting point: everything stays editable, and Undo goes back in one step.
 import { icon } from './icons.js';
-import { P, PIDS, CATS, shelfUsed } from './data.js';
+import { P, PIDS, shelfUsed } from './data.js';
+import { choices, fits } from './goods.js';
 import { esc, $, $$, dialog, toast } from './util.js';
 import { stackFits } from './shelves.js';
 import { trimRows, cutRows, idsOn } from './flow.js';
 
 const TARGET = .95;
+const kindOf = p => p.sub ? `${p.cat}|${p.sub}` : p.cat;
+
+// More products than the shelves can hold: keep the ones this store sells most of, in the given order.
+export function bestThatFit(ids, secs, store, facings = 2, share = .9) {
+  const room = secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + Math.max(0, s.w * TARGET - shelfUsed(sh)), 0), 0) * share;
+  const sold = id => (P[id].units ? P[id].units[store] || 0 : 0), keep = new Set();
+  let used = 0;
+  for (const id of ids.slice().sort((a, b) => sold(b) - sold(a))) { used += P[id].w * facings; if (used > room) break; keep.add(id); }
+  return ids.filter(id => keep.has(id));
+}
+// Brand blocks leave some gaps, so how many products fit is only known by trying: fill copies of the shelves with
+// fewer and fewer products, and keep the list that puts the most sales on them.
+export function pickForShelves(ids, secs, store, fill, facings) {
+  const value = l => l.reduce((t, id) => t + 1e-3 + (P[id].units ? P[id].units[store] || 0 : 0), 0);
+  let best = ids, most = -1;
+  for (const share of [.95, .85, .75, .65, .55, .45, .35]) {
+    const list = bestThatFit(ids, secs, store, facings, share);
+    const left = new Set(fill(secs.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ ...sh, blocks: (sh.blocks || []).map(b => ({ ...b })) })) })), list).left);
+    const got = value(list.filter(id => !left.has(id)));
+    if (got > most) { most = got; best = list; }
+    if (!left.size) break; // it all went on: fewer products can only be worse
+  }
+  return best;
+}
 
 const wide = id => P[id] ? P[id].w : 10;
 // flow: the sections are one connected shelf. false: doors, each on its own. Not given: an endcap, everything on it counts.
@@ -67,7 +92,7 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   const MINF = 2;
   // brand groups, in the given order (category, then brand)
   const groups = [];
-  ids.forEach(id => { const p = P[id]; if (!p) return; const g = groups[groups.length - 1]; if (g && g.brand === (p.brand || p.name) && g.cat === p.cat) g.items.push(p); else groups.push({ brand: p.brand || p.name, cat: p.cat, items: [p] }); });
+  ids.forEach(id => { const p = P[id]; if (!p) return; const g = groups[groups.length - 1]; if (g && g.brand === (p.brand || p.name) && g.cat === kindOf(p)) g.items.push(p); else groups.push({ brand: p.brand || p.name, cat: kindOf(p), items: [p] }); });
   const free = secs.filter(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
   if (!free.length) return fillSecs(secs, ids);   // something on every section (always so on an endcap): fill the gaps instead
   // Small brands (fewer items than shelves) share a block with the next brand of the same category,
@@ -128,20 +153,26 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
-export function autoFillDialog({ flow, holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats }) {
+export function autoFillDialog({ flow, holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats, scope, store }) {
   const secs = holder.sides[side];
   // products already on any aisle of this store
   const others = aisles.filter(a => a !== holder);
   const unionOf = hs => { const set = new Set(); hs.forEach(h => placedOn(h, flow).forEach(id => set.add(id))); return set; };
   const placed = unionOf([holder, ...others]);
-  const cats = CATS.filter(([k]) => k !== 'all');
-  const free = k => PIDS.filter(id => P[id].cat === k && !placed.has(id));
+  const offered = PIDS.map(id => P[id]).filter(p => fits(p, scope)), listed = offered.some(p => p.units);
+  const cats = choices(offered, scope).filter(c => c.key !== 'all' && c.key !== 'drinks');
+  if (scope === 'drinks') cats.unshift({ key: 'Beverage', label: 'Beverage', icon: 'cup-soda', has: p => p.cat === 'Beverage' });
+  const C = Object.fromEntries(cats.map(c => [c.key, c]));
+  let mine = listed && store != null; // only what this store carries
+  const may = p => !mine || !p.units || p.units[store] > 0;
+  const free = k => offered.filter(p => C[k].has(p) && may(p) && !placed.has(p.id));
   const onAisle = new Set([...placed].map(id => P[id] && P[id].cat).filter(Boolean));
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
   dialog(`<h2>${icon('wand-sparkles')} Auto-fill ${esc(label || 'Side ' + side)}</h2>
     <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't ${esc(where)} yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
     <b style="font-size:14px">Which products?</b>
-    <div class="af-cats">${cats.map(([k, ic, l]) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${k}" ${n && (defCats ? defCats.includes(k) : onAisle.has(k)) ? 'checked' : ''} ${n ? '' : 'disabled'}>${icon(ic)} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
+    <div class="af-cats">${cats.map(({ key: k, icon: ic, label: l }) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${esc(k)}" ${n && (defCats ? defCats.includes(k) : onAisle.has(k)) ? 'checked' : ''} ${n ? '' : 'disabled'}>${ic ? icon(ic) : ''} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
+    ${mine ? `<label class="af-mine"><input type="checkbox" data-mine checked> Only products this store carries <span class="mut">· sold here in the last 8 weeks</span></label>` : ''}
     <b style="font-size:14px">Layout</b>
     <div class="af-mode">
       <label><input type="radio" name="afs" value="retail" checked> <b>Retail rules</b> <span class="mut">· brand blocks down the shelves, tall items low, at least 2 facings, fills empty sections</span></label>
@@ -160,23 +191,33 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], hist, on
       $('[data-ok]', d).disabled = !n;
     };
     $$('[data-cat]', d).forEach(x => x.addEventListener('change', sum)); sum();
+    const mn = $('[data-mine]', d); if (mn) mn.addEventListener('change', () => { mine = mn.checked; $$('[data-cat]', d).forEach(x => { const n = free(x.dataset.cat).length; x.disabled = !n; if (!n) x.checked = false; x.parentNode.classList.toggle('off', !n); $('.tag', x.parentNode).textContent = n; }); sum(); });
     $('[data-x]', d).addEventListener('click', close);
     $('[data-ok]', d).addEventListener('click', () => {
       const ks = $$('[data-cat]:checked', d).map(x => x.dataset.cat);
       const clear = $('[name=afm]:checked', d).value === 'clear';
       const pool = clear ? unionOf([{ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) }, ...others]) : placed;
-      const order = ks.flatMap(k => PIDS.filter(id => P[id].cat === k && !pool.has(id))
+      const all = ks.flatMap(k => offered.filter(p => C[k].has(p) && may(p) && !pool.has(p.id)).map(p => p.id)
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
+      const fill = $('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs, order = pickForShelves(all, clear ? secs.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ ...sh, blocks: [] })) })) : secs, store, fill, fill === fillRetail ? 2 : 1);
+      let skipped = all.length - order.length;
       hist.push();
       const old = new Set(clear ? [] : secs.flatMap(sec => sec.shelves.flatMap(sh => sh.blocks)));
-      const r = ($('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs)(secs, order, { clear });
+      const r = fill(secs, order, { clear });
+      if (listed && fill === fillRetail) { // brand blocks leave shelves empty here and there: the next best sellers go there
+        const on = new Set(secs.flatMap(x => x.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), rest = all.filter(id => !on.has(id));
+        const gaps = fillSecs(secs, bestThatFit(rest, secs, store, 1, .7));
+        r.placed += gaps.placed; r.facings += gaps.facings;
+        r.left = [];
+        skipped = rest.length - gaps.placed;
+      }
       if (flow) { // products already there may reach into the next section
         r.facings -= trimRows(secs, wide, b => !old.has(b));
         const cut = cutRows(secs, wide); r.facings -= cut.facings; r.placed -= cut.gone.length; r.left.push(...cut.gone);
       }
       close();
       onDone(r);
-      toast(`Placed ${r.placed} products, ${r.facings} facings${r.left.length ? `. ${r.left.length} didn't fit` : ''}. Undo to go back.`);
+      toast(`Placed ${r.placed} products, ${r.facings} facings${r.left.length + skipped ? `. ${r.left.length + skipped} didn't fit` : ''}. Undo to go back.`);
     });
   });
 }

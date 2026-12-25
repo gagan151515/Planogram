@@ -409,13 +409,13 @@ export function endcapScreen(node) {
     const m = document.createElement('div');
     m.className = 'sheet-menu'; m.setAttribute('role', 'menu');
     m.style.top = (r.bottom + 8) + 'px'; m.style.right = Math.max(12, innerWidth - r.right) + 'px';
-    m.innerHTML = `<button role="menuitem" data-m="check">${icon('refresh-cw')}<span><b>${n ? `Review ${n} change${n > 1 ? 's' : ''} from the form` : 'Check for changes'}</b><small>${n ? 'Tick the ones to apply. Nothing changes until you do.' : 'Compare this endcap with the Weekly Specials Form.'}</small></span>${n ? `<span class="badge">${n}</span>` : ''}</button><button role="menuitem" data-m="import">${icon('sheet')}<span><b>Import a promo from the form</b><small>Bring in the End Cap items of a theme.</small></span></button>`;
+    m.innerHTML = `<button role="menuitem" data-m="check">${icon('refresh-cw')}<span><b>${n ? `Review ${n} change${n > 1 ? 's' : ''} from the form` : 'Check for changes'}</b><small>${n ? 'Tick the ones to apply. Nothing changes until you do.' : 'Compare this endcap with the Weekly Specials Form.'}</small></span>${n ? `<span class="badge">${n}</span>` : ''}</button><button role="menuitem" data-m="import">${icon('sheet')}<span><b>Import a promo from the form</b><small>Bring in the End Cap items of a theme.</small></span></button><button role="menuitem" data-m="paste">${icon('clipboard-paste')}<span><b>Paste rows</b><small>Copy rows from the form and paste them here.</small></span></button>`;
     document.body.appendChild(m);
     const close = () => { m.remove(); removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc1, true); };
     const away = ev => { if (!m.contains(ev.target) && !ev.target.closest('[data-sheet]')) close(); };
     const esc1 = ev => { if (ev.key === 'Escape') close(); };
     addEventListener('pointerdown', away, true); addEventListener('keydown', esc1, true);
-    m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; close(); if (b.dataset.m === 'check') checkDialog(); else importDialog(); });
+    m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; close(); if (b.dataset.m === 'check') checkDialog(); else importDialog(b.dataset.m === 'paste'); });
   });
   $('[data-history]', node).addEventListener('click', () => nav('#/history'));
   $('[data-send]', node).addEventListener('click', sendDialog);
@@ -563,8 +563,9 @@ export function endcapScreen(node) {
     return rows;
   }
 
-  function importDialog() {
-    let rows = null, themes = [], from = new Date().toISOString().slice(0, 10);
+  // paste: open on Paste rows
+  function importDialog(paste) {
+    let rows = null, pasted = false, themes = [], from = new Date().toISOString().slice(0, 10);
     const connected = !!api();
     dialog(`<div><h2>Import from the Weekly Specials Form</h2><div class="mut" style="font-size:15px">Every row marked End Cap in column AE comes in (also “Flyer + End Cap”), for the theme you pick from column C. 1 facing each, spread over both endcaps.</div></div>
       <div class="tabs"><button class="chip on" data-t="sheet">${icon('sheet')} From the sheet</button><button class="chip" data-t="paste">${icon('clipboard-paste')} Paste rows</button><button class="chip" data-t="connect">${icon('link')} Connection</button></div>
@@ -578,6 +579,7 @@ export function endcapScreen(node) {
       const panes = $$('[data-pane]', d);
       const show = t => { $$('[data-t]', d).forEach(x => x.classList.toggle('on', x.dataset.t === t)); panes.forEach(p => p.style.display = p.dataset.pane === t ? '' : 'none'); $('[data-preview]', d).style.display = t === 'connect' ? 'none' : ''; };
       $$('[data-t]', d).forEach(t => t.addEventListener('click', () => show(t.dataset.t)));
+      if (paste) { show('paste'); $('[data-csv]', d).focus(); }
       const sheetPane = $('[data-pane="sheet"]', d);
       import('./storage.js').then(m => m.getFeedDoc()).then(doc => { const n = $('[data-pushst]', d); if (n) n.innerHTML = doc ? `<span style="color:var(--green)">● Connected</span> · last sent ${ago(doc.at || doc.saved)} · ${(doc.rows || []).length} End Cap rows` : 'Not set up yet: nothing has been sent.'; }).catch(() => {});
       async function fromSheet(force) {
@@ -591,7 +593,9 @@ export function endcapScreen(node) {
         const before = force && rows ? new Map(rows.map(r => [kOf(r), JSON.stringify(r)])) : null;
         sheetPane.innerHTML = `<div class="mut">${before ? 'Checking the form…' : 'Reading the form…'}</div>`;
         try {
-          setRows(await loadFeed(force));
+          const got = await loadFeed(force);
+          if (!force && pasted) return; // rows were pasted meanwhile
+          pasted = false; setRows(got);
           // After Refresh: say plainly whether anything changed, and when it checked
           let note = '';
           if (before) {
@@ -614,7 +618,10 @@ export function endcapScreen(node) {
         }
       }
       fromSheet();
-      $('[data-parse]', d).addEventListener('click', () => setRows(rowsFromPaste(parseCSV($('[data-csv]', d).value))));
+      $('[data-parse]', d).addEventListener('click', () => {
+        pasted = true; setRows(rowsFromPaste(parseCSV($('[data-csv]', d).value)));
+        if (themes.length === 1) preview(themes[0]);
+      });
       const gc = $('[data-gconnect]', d);
       gc && gc.addEventListener('click', async () => {
         const msg = $('[data-cmsg]', d);
@@ -638,12 +645,12 @@ export function endcapScreen(node) {
         const pv = $('[data-preview]', d);
         if (!rows.length) { pv.innerHTML = `<div class="mut">No rows marked End Cap were found.</div>`; return; }
         // only promos that start on or after the date you are working from (today unless you change it)
-        const coming = themes.filter(t => t.start && t.start >= from);
+        const coming = pasted ? themes : themes.filter(t => t.start && t.start >= from); // pasted rows were picked by hand: show them all
         const row = t => `<button class="srow" data-th="${esc(themeId(t))}"><span style="flex:1;font-size:15px"><b style="font-weight:600">${esc(t.name)}</b><br><span class="mut" style="font-size:13px">Promo ${fmtDate(t.start)} – ${fmtDate(t.end)}</span></span><span class="tag">${t.rows.length} items</span>${ec.feed && ec.feed.id === themeId(t) ? '<span class="tag" style="background:var(--acc-soft);color:var(--acc)">On the endcap now</span>' : ''}${icon('arrow-right')}</button>`;
-        pv.innerHTML = `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><span class="mut" style="font-size:14px">Upcoming promos starting from</span><input class="field" type="date" data-from value="${from}" style="width:auto;padding:6px 10px">${from !== new Date().toISOString().slice(0, 10) ? '<button class="linkbtn" data-today>back to today</button>' : ''}</div>
+        pv.innerHTML = pasted ? `<div class="mut" style="font-size:14px;margin-bottom:8px">In the rows you pasted</div>${coming.map(row).join('')}` : `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><span class="mut" style="font-size:14px">Upcoming promos starting from</span><input class="field" type="date" data-from value="${from}" style="width:auto;padding:6px 10px">${from !== new Date().toISOString().slice(0, 10) ? '<button class="linkbtn" data-today>back to today</button>' : ''}</div>
           ${coming.map(row).join('') || `<div class="mut">No promos with End Cap items start on or after ${fmtDate(from)}.</div>`}`;
         $$('[data-th]', pv).forEach(b => b.addEventListener('click', () => preview(themes.find(t => themeId(t) === b.dataset.th))));
-        $('[data-from]', pv).addEventListener('change', e => { if (e.target.value) { from = e.target.value; pickTheme(); } });
+        if (!pasted) $('[data-from]', pv).addEventListener('change', e => { if (e.target.value) { from = e.target.value; pickTheme(); } });
         const td = $('[data-today]', pv); td && td.addEventListener('click', () => { from = new Date().toISOString().slice(0, 10); pickTheme(); });
       }
       function preview(t) {
