@@ -5,7 +5,7 @@ import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
 import { loadLibrary, saveSize } from './products.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
@@ -43,8 +43,9 @@ export function endcapScreen(node) {
     return added;
   }
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
+  const sent = {};         // History entry -> how it was sent, so Undo after sending can't turn it back into a draft
   let zoom = null;         // px width of one endcap; null = fit to screen
-  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
+  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { if (sent[v.endcap.archId]) v.endcap.sentMeta = sent[v.endcap.archId]; S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
   let unsaved = false;      // changed since the last Save (shown on the Save button)
   const drawSave = () => {
     const b = $('[data-keep]', node); if (!b) return;
@@ -511,7 +512,7 @@ export function endcapScreen(node) {
   // After sending: start a fresh, empty endcap (same shelves) for the next theme.
   function blankEndcap() {
     const nS = ec.shelves.length;
-    Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, sends: [], prevTitle: '' });
+    Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, prevTitle: '' });
     delete ec.archId; delete ec.sentMeta; delete ec.squeeze;
     pending = []; sel = null; unsaved = false;
     ensureSigns();
@@ -548,7 +549,10 @@ export function endcapScreen(node) {
       note: 'After sending, this endcap is saved in History as sent and the endcap screen starts empty for the next one.',
       confirmMore: 'It is then saved in History as sent, and the endcap screen starts empty.',
       async onSent(dt, names, label) {
-        await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, { status: 'sent', sentAt: new Date().toISOString(), sentTo: names, from: dt.from, until: dt.to });
+        ec.sentMeta = { ...(ec.sentMeta || {}), status: 'sent', sentAt: new Date().toISOString(), sentTo: names, from: dt.from, until: dt.to };
+        try { await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`); }
+        catch (e) { throw new Error(e.message + '. Close this and press Save to try again.'); }
+        finally { sent[ec.archId] = ec.sentMeta; commit(); }
         hist.push(); blankEndcap(); commit(); draw(); fit();
         toast(`Sent to ${label} ✓ Saved in History. This is a fresh endcap for the next theme.`, 'ac');
       }
@@ -565,7 +569,7 @@ export function endcapScreen(node) {
 
   // paste: open on Paste rows
   function importDialog(paste) {
-    let rows = null, pasted = false, themes = [], from = new Date().toISOString().slice(0, 10);
+    let rows = null, pasted = false, themes = [], from = localDay();
     const connected = !!api();
     dialog(`<div><h2>Import from the Weekly Specials Form</h2><div class="mut" style="font-size:15px">Every row marked End Cap in column AE comes in (also “Flyer + End Cap”), for the theme you pick from column C. 1 facing each, spread over both endcaps.</div></div>
       <div class="tabs"><button class="chip on" data-t="sheet">${icon('sheet')} From the sheet</button><button class="chip" data-t="paste">${icon('clipboard-paste')} Paste rows</button><button class="chip" data-t="connect">${icon('link')} Connection</button></div>
@@ -647,11 +651,11 @@ export function endcapScreen(node) {
         // only promos that start on or after the date you are working from (today unless you change it)
         const coming = pasted ? themes : themes.filter(t => t.start && t.start >= from); // pasted rows were picked by hand: show them all
         const row = t => `<button class="srow" data-th="${esc(themeId(t))}"><span style="flex:1;font-size:15px"><b style="font-weight:600">${esc(t.name)}</b><br><span class="mut" style="font-size:13px">Promo ${fmtDate(t.start)} – ${fmtDate(t.end)}</span></span><span class="tag">${t.rows.length} items</span>${ec.feed && ec.feed.id === themeId(t) ? '<span class="tag" style="background:var(--acc-soft);color:var(--acc)">On the endcap now</span>' : ''}${icon('arrow-right')}</button>`;
-        pv.innerHTML = pasted ? `<div class="mut" style="font-size:14px;margin-bottom:8px">In the rows you pasted</div>${coming.map(row).join('')}` : `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><span class="mut" style="font-size:14px">Upcoming promos starting from</span><input class="field" type="date" data-from value="${from}" style="width:auto;padding:6px 10px">${from !== new Date().toISOString().slice(0, 10) ? '<button class="linkbtn" data-today>back to today</button>' : ''}</div>
+        pv.innerHTML = pasted ? `<div class="mut" style="font-size:14px;margin-bottom:8px">In the rows you pasted</div>${coming.map(row).join('')}` : `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><span class="mut" style="font-size:14px">Upcoming promos starting from</span><input class="field" type="date" data-from value="${from}" style="width:auto;padding:6px 10px">${from !== localDay() ? '<button class="linkbtn" data-today>back to today</button>' : ''}</div>
           ${coming.map(row).join('') || `<div class="mut">No promos with End Cap items start on or after ${fmtDate(from)}.</div>`}`;
         $$('[data-th]', pv).forEach(b => b.addEventListener('click', () => preview(themes.find(t => themeId(t) === b.dataset.th))));
         if (!pasted) $('[data-from]', pv).addEventListener('change', e => { if (e.target.value) { from = e.target.value; pickTheme(); } });
-        const td = $('[data-today]', pv); td && td.addEventListener('click', () => { from = new Date().toISOString().slice(0, 10); pickTheme(); });
+        const td = $('[data-today]', pv); td && td.addEventListener('click', () => { from = localDay(); pickTheme(); });
       }
       function preview(t) {
         const pv = $('[data-preview]', d);

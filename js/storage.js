@@ -3,6 +3,7 @@
 //   Each store and the endcap is one row in planogram_docs; only changed rows are written.
 // Local mode (config empty): this browser only (localStorage), like the old planner.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { localDay } from './util.js';
 
 const KEY = 'planogram.v1';
 let memory = null;          // fallback when localStorage is blocked
@@ -14,6 +15,8 @@ let status = 'idle';
 
 export const remote = !!(SUPABASE_URL && SUPABASE_KEY);
 export const onStatus = fn => { listeners.add(fn); fn(status); return () => listeners.delete(fn); };
+// The database gives keys back in another order, so rows are compared with their keys sorted.
+const sorted = doc => JSON.stringify(doc, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v));
 const setStatus = s => { status = s; listeners.forEach(fn => fn(s)); };
 
 function client() {
@@ -49,6 +52,7 @@ export async function isStaff() {
 const docsOf = s => {
   const d = { endcap: s.endcap };
   if (s.settings) d.settings = s.settings;
+  if (s.ideas) d.ideas = s.ideas;
   s.stores.forEach((st, i) => { d['store:' + st.id] = { ...st, order: i }; });
   return d;
 };
@@ -71,16 +75,17 @@ export async function loadState() {
   setStatus('saved');
   if (!data.length) return null; // first run: caller seeds and saves
   const stores = [];
-  let endcap = null, settings = null;
+  let endcap = null, settings = null, ideas = null;
   data.forEach(r => {
-    lastSaved[r.id] = JSON.stringify(r.data);
+    lastSaved[r.id] = sorted(r.data);
     if (r.id === 'endcap') endcap = r.data;
     else if (r.id === 'settings') settings = r.data;
+    else if (r.id === 'ideas') ideas = r.data;
     else if (r.id.startsWith('store:')) stores.push(r.data);
   });
   stores.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   stores.forEach(st => delete st.order);
-  return { v: 1, stores, endcap, settings, savedAt: null };
+  return { v: 1, stores, endcap, settings, ideas, savedAt: null };
 }
 
 // The item list (js/items.js). It holds sales figures, so staff read it from the database;
@@ -126,13 +131,13 @@ export function flush() {
   inflight = inflight.then(async () => {
     const rows = [];
     for (const [id, doc] of Object.entries(docsOf(s))) {
-      const json = JSON.stringify(doc);
+      const json = sorted(doc);
       if (lastSaved[id] !== json) rows.push({ id, data: JSON.parse(json), updated_at: new Date().toISOString(), updated_by: userEmail() });
     }
     if (!rows.length) { setStatus('saved'); return; }
     const { error } = await client().from('planogram_docs').upsert(rows);
     if (error) { console.error(error); pending = pending || s; setStatus('error'); return; }
-    rows.forEach(r => { lastSaved[r.id] = JSON.stringify(r.data); });
+    rows.forEach(r => { lastSaved[r.id] = sorted(r.data); });
     // One copy per store per day it was edited, for the History screen.
     rows.filter(r => r.id.startsWith('store:')).forEach(r => storeSnapshot(r.data));
     setStatus(pending ? 'saving' : 'saved');
@@ -152,9 +157,10 @@ export async function saveArchive(id, meta, data) {
   const { error } = await client().from('planogram_docs').upsert({ id, data: doc, updated_at: new Date().toISOString(), updated_by: userEmail() });
   if (error) throw error;
 }
+// Past endcaps. The daily store copies are left out: nothing lists them, and the database returns at most 1000 rows.
 export async function listArchive() {
   if (!remote) return Object.entries(readArch()).map(([id, d]) => ({ id, meta: d.meta }));
-  const { data, error } = await client().from('planogram_docs').select('id,meta:data->meta').like('id', 'archive:%');
+  const { data, error } = await client().from('planogram_docs').select('id,meta:data->meta').like('id', 'archive:endcap:%');
   if (error) throw error;
   return data;
 }
@@ -177,7 +183,7 @@ export async function hideArchive(id) {
 // Emails waiting for the Google script to send them ("outbox:<time>" rows).
 export async function queueMail(id, doc) {
   const { error } = await client().from('planogram_docs').insert({ id, data: { ...doc, by: userEmail() }, updated_at: new Date().toISOString(), updated_by: userEmail() });
-  if (error) throw error;
+  if (error && error.code !== '23505') throw error; // 23505: this id is already queued, only the answer got lost
 }
 export async function mailStatus(id) {
   if (!remote) return null;
@@ -194,7 +200,7 @@ export async function getFeedDoc() {
 }
 const snapped = {};
 function storeSnapshot(st) {
-  const day = new Date().toISOString().slice(0, 10), id = `archive:store:${st.id}:${day}`;
+  const day = localDay(), id = `archive:store:${st.id}:${day}`;
   // re-written through the day, so the copy is how the store looked at the end of that day
   clearTimeout(snapped[id]);
   snapped[id] = setTimeout(() => saveArchive(id, { kind: 'store', store: st.id, name: st.name, day }, st).catch(e => console.error(e)), 5000);

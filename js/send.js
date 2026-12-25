@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { remote, queueMail, mailStatus } from './storage.js';
 import { ecViewHTML, ecViewImage, isSign } from './ecview.js';
 import { state } from './data.js';
-import { esc, $, $$, toast, dialog } from './util.js';
+import { esc, $, $$, toast, dialog, localDay } from './util.js';
 
 const fmtDate = d => { if (!d) return ''; const t = new Date(d + 'T12:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 
@@ -16,8 +16,7 @@ export function sendEndcapDialog(ec, opts = {}) {
   const pick = new Set(all.map(s => s.id));
   const d0 = new Date(); d0.setDate(d0.getDate() + ((8 - d0.getDay()) % 7 || 7));
   const d1 = new Date(d0); d1.setDate(d1.getDate() + 27);
-  const iso = d => d.toISOString().slice(0, 10);
-  const from0 = opts.from || iso(d0), to0 = opts.to || iso(d1);
+  const from0 = opts.from || localDay(d0), to0 = opts.to || localDay(d1);
   const label = () => { const st = [...pick].filter(id => id !== 'ho').length; return `${st} store${st === 1 ? '' : 's'}${pick.has('ho') ? ' + Head Office' : ''}`; };
   dialog(`<h2>${esc(opts.title || 'Send ' + ec.title)}</h2><div class="mut" style="font-size:15px;margin-bottom:12px">Everyone ticked gets an email with this picture of both endcaps and the list of items, sent from your Google account.</div>
     <div class="send-grid"><div>
@@ -33,11 +32,14 @@ export function sendEndcapDialog(ec, opts = {}) {
     }));
     $('[data-x]', d).addEventListener('click', close);
     const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (from && to && to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };
+    let tried = {}; // pressing Send again after a lost connection uses the same id, so the email is queued once
     async function mail(to, test, dt) {
       const img = await ecViewImage(ec);
       const K = Object.fromEntries(ec.items.map(i => [i.key, i]));
       const items = [ec.shelves, ec.shelves2].flatMap((rows, c) => (rows || []).flatMap((row, ri) => row.filter(k => K[k] && !isSign(K[k])).map(k => { const it = K[k]; return { endcap: c + 1, shelf: ri + 1, brand: it.brand || '', name: it.name || '', size: it.size || '', plu: it.plu || '', f: it.f || 1, s: it.s || 1 }; })));
-      const id = `outbox:${Date.now()}`;
+      const what = JSON.stringify([to, test, dt]);
+      if (tried.what !== what) tried = { what, id: `outbox:${Date.now()}` };
+      const id = tried.id;
       await queueMail(id, { status: 'queued', test, to, title: ec.title, from: dt.from, until: dt.to, subject: `${test ? 'TEST · ' : ''}Endcap: ${ec.title} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, items, image: img.split(',')[1], at: new Date().toISOString() });
       watchMail(id, test ? 'The test email' : 'The endcap email');
       return id;
@@ -49,8 +51,9 @@ export function sendEndcapDialog(ec, opts = {}) {
       const names = all.filter(s => pick.has(s.id)).map(s => s.name), lab = label();
       try {
         if (remote) await mail([...pick], false, dt);
-        if (opts.onSent) await opts.onSent(dt, names, lab);
       } catch (err) { ok.disabled = false; note.textContent = 'Could not send: ' + err.message; return; }
+      try { if (opts.onSent) await opts.onSent(dt, names, lab); }
+      catch (err) { ok.remove(); $('[data-x]', d).textContent = 'Close'; note.textContent = 'The email is on its way, so there is no need to send it again. History could not be updated: ' + err.message; return; }
       close();
     });
   });
