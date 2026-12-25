@@ -34,6 +34,7 @@ input,select{font:inherit;color:inherit}
 .pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:9px 16px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.08);white-space:nowrap;transition:transform .15s,background .15s,opacity .15s}
 button.pill:hover{transform:translateY(-1px)}
 button.pill:active{transform:translateY(0) scale(.98)}
+a.pill{color:inherit;text-decoration:none}
 .pill.dk{background:var(--ink);color:#fff}
 .pill.ac{background:var(--acc);color:#fff}
 .pill.flat{box-shadow:none;background:var(--soft)}
@@ -720,3 +721,44 @@ h1{font-size:50px;color:var(--acc)}
 .lay-notes circle{fill:var(--acc);stroke:#fff;stroke-width:2;pointer-events:auto;cursor:move}
 .lay-notes rect{fill:rgba(138,42,42,.1);stroke:var(--acc);stroke-width:2;opacity:0}.lay-notes .on rect{opacity:1}.lay-notes .on line{stroke-width:2.6}
 .map-card .lay-pics svg{width:16px;height:16px}
+
+/* item list */
+.items{position:absolute;left:24px;right:24px;top:84px;bottom:22px;display:flex;flex-direction:column;overflow:hidden}
+.it-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 18px}
+.it-bar .pill .ic{width:14px;height:14px}.it-bar .pill.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.it-find{display:flex;align-items:center;gap:8px;width:300px;border:1px solid var(--line);border-radius:99px;padding:8px 14px}
+.it-find:focus-within{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc-soft)}
+.it-find input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:14px}
+.it-sum{display:flex;align-items:center;gap:14px;margin-left:8px;font-size:14px}
+.it-menu input[type=checkbox],.it-menu input[type=radio]{accent-color:var(--acc);width:15px;height:15px;flex:none}
+.it-link{display:inline-flex;align-items:center;gap:4px;color:var(--acc);font-size:13px;font-weight:500;padding:4px 0}
+.it-link:hover{text-decoration:underline}
+.it-link .ic{width:13px;height:13px}
+.it-wrap{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line);scrollbar-width:thin}
+.it-wrap table{width:100%;min-width:1330px;border-collapse:separate;border-spacing:0;font-size:14px}
+.it-wrap th{height:1px;position:sticky;top:0;z-index:2;background:var(--soft);padding:0;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.it-wrap th button{display:flex;align-items:flex-start;gap:5px;width:100%;height:100%;min-height:58px;padding:10px 12px;text-align:left;font-size:13px;font-weight:600;line-height:1.25}
+.it-wrap th button:hover{background:#e6dfd3}
+.it-wrap th span{flex:1}
+.it-wrap th small{display:block;font-weight:400;color:#6f645e;font-size:12px;margin-top:2px}
+.it-wrap th .ic{width:14px;height:14px;flex:none;margin-top:1px;color:#a0938a}
+.it-wrap th .on{background:var(--acc-soft);color:var(--acc)}.it-wrap th .on .ic{color:var(--acc)}
+.it-dir{font-style:normal;color:var(--acc)}
+.it-wrap td{padding:9px 12px;border-bottom:1px solid #f1ece3;vertical-align:top}
+.it-wrap tbody tr:hover td{background:var(--paper)}
+.it-wrap .c1{min-width:210px;font-weight:500}.it-wrap .c0{font-variant-numeric:tabular-nums;white-space:nowrap}
+.it-wrap td.c2,.it-wrap td.c3{color:#6f645e}
+.it-wrap .st{width:88px;border-left:1px solid #f1ece3}
+.it-wrap td.st{text-align:center;font-variant-numeric:tabular-nums}
+.it-wrap td.yes .ic{width:17px;height:17px;color:var(--green);stroke-width:3;vertical-align:-3px}
+.it-wrap td.no{color:#c4b9ab}
+.it-wrap th.st button{position:relative;padding:10px 6px 28px 8px;font-size:12.5px;letter-spacing:-.1px}.it-wrap th.st .ic{position:absolute;right:8px;bottom:8px}
+.it-wrap .sug{width:290px;border-left:1px solid #f1ece3}
+.it-wrap td.sug{font-size:13px;line-height:1.4}.it-wrap td.sug small{display:block;color:#6f645e;font-size:12.5px;margin-top:2px}
+.say0{color:#3f6b30}.say1{color:#8a5a00}.say2{color:#6f645e}
+.it-none{padding:40px;text-align:center}.it-none:empty{display:none}
+.it-menu{position:absolute;z-index:40;width:290px;padding:14px;display:flex;flex-direction:column;gap:8px;border-radius:14px;font-size:14px}
+.it-menu label{display:flex;align-items:center;gap:8px;cursor:pointer;padding:3px 0}
+.it-menu label span{flex:1}.it-menu em{font-style:normal;color:#6f645e;font-size:13px}
+.it-opts{max-height:300px;overflow:auto;scrollbar-width:thin;border-block:1px solid var(--line);padding:6px 4px 6px 0}
+.it-az{display:flex;gap:16px}
