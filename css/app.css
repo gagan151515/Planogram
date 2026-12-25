@@ -843,3 +843,11 @@ h1{font-size:50px;color:var(--acc)}
 .it-wrap.fix th{height:auto;padding:12px;font-size:13px;font-weight:600}
 .it-wrap.fix table{min-width:1000px}
 .fix-note{padding:10px 18px;border-top:1px solid var(--line);font-size:13px}
+/* what a store carries: the switch above the products, and the mark on the shelf */
+.tray-carry[hidden],.tray [data-reasons][hidden]{display:none}
+.tray-carry button{white-space:nowrap}
+.tray-carry em{font-style:normal;opacity:.6;margin-left:3px;font-size:12px}
+.ti .notc.say0{background:#3f6b30;color:#fff}.ti .notc.say1{background:#f6e3b8;color:#6b4500}
+.blk.newp::after{content:'';position:absolute;inset:0;border:2px dashed #c26a00;border-radius:4px;pointer-events:none;z-index:4}
+.selbar{flex-wrap:wrap}
+.selbar .why{flex:1 0 100%;contain:inline-size;white-space:normal;padding:4px 6px 2px;color:#6f645e}

@@ -30,6 +30,9 @@ const ICONS = {
 export const fits = (p, scope) => (scope === 'dry' ? !FITS.cold.includes(p.cat) : !FITS[scope] || FITS[scope].includes(p.cat));
 export const SCOPE_NAME = { cooler: 'cooler items', drinks: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items' };
 
+// A store carries an item if it sold any in the last 8 weeks. An item that isn't in the products list has no sales anywhere.
+export const carried = (p, store) => !!p.units && p.units[store] > 0;
+
 // Which part of the store a fixture is. kind: aisle, cooler, multideck, end or coldcap. A freezer is one by its look
 // or its name, a cooler door also by its temperature. zones: the temperature of each door.
 export function scopeOf({ kind, look = '', name = '', zones = [] }) {

@@ -22,6 +22,9 @@ const byText = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).c
 // Kept while the site is open, so coming back shows the same list. store: { 2: 'yes' } = carried by the third store, 'no' = not carried.
 const view = { q: '', text: {}, pick: {}, store: {}, sort: null };
 
+// Open the list on what one store doesn't carry in these categories, best chances first. Used by the shelf screens.
+export function showNotCarried(store, cats) { Object.assign(view, { q: '', text: {}, pick: { [CAT]: new Set(cats) }, store: { [store]: 'no' }, sort: { col: TIP, dir: -1 } }); }
+
 const carries = (r, i) => r[UNITS][i] > 0;
 const picked = v => Object.keys(view.store).filter(i => view.store[i] === v).map(Number);
 

@@ -3,7 +3,7 @@
 // The result is a starting point: everything stays editable, and Undo goes back in one step.
 import { icon } from './icons.js';
 import { P, PIDS, shelfUsed } from './data.js';
-import { choices, fits } from './goods.js';
+import { choices, fits, carried } from './goods.js';
 import { esc, $, $$, dialog, toast } from './util.js';
 import { stackFits } from './shelves.js';
 import { trimRows, cutRows, idsOn } from './flow.js';
@@ -164,7 +164,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], hist, on
   if (scope === 'drinks') cats.unshift({ key: 'Beverage', label: 'Beverage', icon: 'cup-soda', has: p => p.cat === 'Beverage' });
   const C = Object.fromEntries(cats.map(c => [c.key, c]));
   let mine = listed && store != null; // only what this store carries
-  const may = p => !mine || !p.units || p.units[store] > 0;
+  const may = p => !mine || carried(p, store);
   const free = k => offered.filter(p => C[k].has(p) && may(p) && !placed.has(p.id));
   const onAisle = new Set([...placed].map(id => P[id] && P[id].cat).filter(Boolean));
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
