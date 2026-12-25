@@ -69,6 +69,7 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   const groups = [];
   ids.forEach(id => { const p = P[id]; if (!p) return; const g = groups[groups.length - 1]; if (g && g.brand === (p.brand || p.name) && g.cat === p.cat) g.items.push(p); else groups.push({ brand: p.brand || p.name, cat: p.cat, items: [p] }); });
   const free = secs.filter(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
+  if (!free.length) return fillSecs(secs, ids);   // something on every section (always so on an endcap): fill the gaps instead
   // Small brands (fewer items than shelves) share a block with the next brand of the same category,
   // so every block reaches from the bottom shelf to the top one.
   const nSh = free.length ? free[0].shelves.length : 5;
