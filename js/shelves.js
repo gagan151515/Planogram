@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
 import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts } from './data.js';
-import { choices, fits } from './goods.js';
+import { choices, fits, unitsDeep } from './goods.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
 import { esc, $, $$, drag, makeGhost, el, toast, dialog } from './util.js';
@@ -53,6 +53,7 @@ function blockHTML(b, sec, sh, key, o) {
 // Interactive editor over a list of sections.
 // cfg.flow: the sections are one aisle side, products run on from one into the next
 // cfg.own: draw every shelf at its own height (--k = px per cm, set by the screen)
+// cfg.depth: how deep a shelf is (cm), to say how many units it holds. cfg.lies: products lie in it (a freezer), so height is no limit
 // cfg: { root, getSecs(), eye, hist, onChange(), shelfLabel(si, i) }
 export function shelfEditor(cfg) {
   let selected = null, dropKey = null;
@@ -135,6 +136,8 @@ export function shelfEditor(cfg) {
             let need = wOf(id);
             if (fromKey) { const [fsi, fi, fbi] = fromKey.split(':').map(Number); const mb = secs[fsi].shelves[fi].blocks[fbi]; need = (runOf(si).includes(fsi) && fi === i) ? 0 : wOf(mb.id) * mb.f; }
             if (need > roomLeft(si, i)) { full(); return false; }
+            const sh = secs[si].shelves[i], from = fromKey && fromKey.split(':').map(Number);
+            if (!stackFits(p, sh, 1) && !(cfg.lies && cfg.lies(i)) && !(from && from[1] === i && from[0] === si)) { toast(`Too tall: it is ${cmOf(p.h)} cm and this shelf has ${cmOf(sh.h || 34)} cm`, 'ac'); return false; }
           }
           cfg.hist.push();
           let f = 1, st = 1;
@@ -164,11 +167,12 @@ export function shelfEditor(cfg) {
     if (!node) return;
     const [si, i, bi] = selected.split(':').map(Number);
     const sh = cfg.getSecs()[si].shelves[i], b = sh.blocks[bi], p = P[b.id], st = b.s || 1;
-    const up = stackFits(p, sh, st + 1);
+    const up = stackFits(p, sh, st + 1), deep = unitsDeep(p, cfg.depth);
     const bar = el(`<div class="selbar card"><span class="nm">${esc(p.name)}</span>
       <span class="grp"><button data-a="f-1" aria-label="One less facing" ${b.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${b.f} facing${b.f > 1 ? 's' : ''}</b><button data-a="f1" aria-label="One more facing">${icon('plus')}</button></span>
       <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${st > 1 ? `Stacked ${st} high` : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
-      <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)} cm</button>
+      <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)}${p.d ? ` × ${cmOf(p.d)}` : ''} cm</button>
+      ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth)} cm deep">Holds ${p.est ? 'about ' : ''}${b.f * st * deep}</span>` : ''}
       <button data-a="del" aria-label="Delete">${icon('trash-2')}</button></div>`);
     document.body.appendChild(bar);
     const r = node.getBoundingClientRect(), bw = bar.offsetWidth;
@@ -249,12 +253,12 @@ export function shelfEditor(cfg) {
 const cmOf = v => Math.round(v * 10) / 10;
 function sizeDialog(p, done) {
   dialog(`<h2>Size on the shelf</h2><div class="mut" style="margin-top:4px">${esc(p.name)}${p.est ? '<br>Worked out from the pack size. Type the real size if you know it.' : ''}<br>The new size is used on every planogram and endcap.</div>
-    <div style="display:flex;gap:14px;margin-top:18px">${[['w', 'Width', 120], ['h', 'Height', 60]].map(([k, l, max]) => `<label style="flex:1"><div class="mut" style="font-size:13px">${l} (cm)</div><input class="field" type="number" min="1" max="${max}" step=".1" value="${cmOf(p[k])}" data-${k}></label>`).join('')}</div>
+    <div style="display:flex;gap:14px;margin-top:18px">${[['w', 'Width', 120], ['h', 'Height', 60], ['d', 'Depth', 120]].map(([k, l, max]) => `<label style="flex:1"><div class="mut" style="font-size:13px">${l} (cm)</div><input class="field" type="number" min="1" max="${max}" step=".1" value="${p[k] ? cmOf(p[k]) : ''}" data-${k}></label>`).join('')}</div>
     <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>Save</button></span></div>`, (d, close) => {
     const save = () => {
-      const w = +$('[data-w]', d).value, h = +$('[data-h]', d).value;
+      const w = +$('[data-w]', d).value, h = +$('[data-h]', d).value, deep = +$('[data-d]', d).value;
       if (!(w > 0 && h > 0)) return;
-      saveSize(p, w, h); syncProducts(); p.redraw && p.redraw();
+      saveSize(p, w, h, deep > 0 ? deep : 0); syncProducts(); p.redraw && p.redraw();
       close(); done();
     };
     $('[data-x]', d).addEventListener('click', close);

@@ -2,11 +2,12 @@ import { icon } from './icons.js';
 // Products: every item by PLU, with its category, which stores carry it, and whether the other stores should list it.
 // A store carries an item if it sold at least one in the last 8 weeks (the feed only holds items sold somewhere).
 // The rows never go in this public repository: see loadItems in js/storage.js.
-import { state } from './data.js';
+import { state, P } from './data.js';
 import { loadItems } from './storage.js';
 import { advisor, YES, MAYBE, NO } from './suggest.js';
-import { COOLER } from './goods.js';
-import { esc, $, $$ } from './util.js';
+import { COOLER, sizeOf, brandsOf, drawPack } from './goods.js';
+import { libFor, factsOf, typedSize } from './products.js';
+import { esc, $, $$, dialog } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
@@ -25,6 +26,29 @@ const carries = (r, i) => r[UNITS][i] > 0;
 const picked = v => Object.keys(view.store).filter(i => view.store[i] === v).map(Number);
 
 const cool = r => (COOLER.indexOf(r[CAT]) + 3) % 3; // cooler categories first: dairy 0, non-dairy 1, the rest 2
+
+// The item's photo and size. Without a photo: the pack that is drawn for the planograms.
+let brand = () => '';
+const drawn = new Map();
+function pictureOf(r) {
+  const lib = libFor(r[PLU]), f = factsOf(r[PLU]), on = lib && P[lib.id] || P['u' + r[PLU]], own = typedSize({ id: lib && lib.id, plu: r[PLU] });
+  const size = on || lib && lib.w && lib || sizeOf(r[PLU], r[NAME], r[CAT], r[SUB]);
+  const photo = lib && lib.photo || f && f.photo;
+  if (!photo && !drawn.has(r[PLU])) drawn.set(r[PLU], 'data:image/svg+xml,' + encodeURIComponent(drawPack({ ...sizeOf(r[PLU], r[NAME], r[CAT], r[SUB]), name: r[NAME], brand: brand(r[NAME]) })));
+  return { src: photo || drawn.get(r[PLU]), photo: !!photo, free: !(lib && lib.photo) && !!photo, w: size.w, h: size.h, d: size.d, est: !own && !!size.est, f: lib || own ? null : f, own: !!own };
+}
+const cm = v => (v ? `${Math.round(v * 10) / 10} cm` : 'Not known yet');
+function pictureDialog(r, stores) {
+  const p = pictureOf(r);
+  const how = p.own ? 'Size typed in by staff' : !p.est ? (p.f && p.f.how === 'r' ? 'Listed size of this pack' : 'Real size') : p.f && p.f.how === 'c' ? 'Usual size of this kind of container. Not measured yet' : 'Worked out from the pack size. Not measured yet';
+  dialog(`<div class="pd"><div class="pd-img"><img src="${p.src}" alt="${esc(r[NAME])}">${p.photo ? '' : '<span class="tag">No photo yet, this is a drawing</span>'}</div>
+    <div class="pd-txt"><h2>${esc(r[NAME])}</h2><div class="mut">PLU ${esc(r[PLU])} · ${esc(r[CAT])}${r[SUB] ? ' · ' + esc(r[SUB]) : ''}</div>
+      <dl>${[['Length (front to back)', p.d], ['Width', p.w], ['Height', p.h]].map(([l, v]) => `<dt>${l}</dt><dd>${cm(v)}</dd>`).join('')}</dl>
+      <div class="pd-how${p.est ? ' est' : ''}">${how}${p.f && p.f.source ? `. <a href="${esc(p.f.source[1])}" target="_blank" rel="noopener">${esc(p.f.source[0])}</a>` : ''}</div>
+      <div class="pd-st">${stores.length ? `Carried in ${esc(stores.join(', '))}` : 'Not carried in any store'}</div>
+      ${p.free ? `<div class="mut pd-by">Photo: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.en" target="_blank" rel="noopener">CC BY-SA 3.0</a>, background removed</div>` : ''}
+    </div></div><div class="foot"><span></span><button class="pill ac" data-x>Close</button></div>`, (d, close) => { d.classList.add('wide-pd'); const x = $('[data-x]', d); x.addEventListener('click', close); x.focus(); });
+}
 
 export function itemsScreen(node) {
   const stores = state().stores, names = stores.map(s => s.name.replace(/^LFM\s+/, ''));
@@ -45,6 +69,7 @@ export function itemsScreen(node) {
   loadItems().then(d => {
     if (!d) { none.textContent = 'The product list has not been loaded yet.'; return; }
     rows = d.items;
+    brand = brandsOf(rows.map(r => r[NAME]));
     const advise = advisor(rows, d.weeks);
     tips = new Map(rows.map(r => [r, stores.map((s, i) => (carries(r, i) ? null : advise(r, i)))]));
     draw();
@@ -78,7 +103,7 @@ export function itemsScreen(node) {
 
   function head() {
     const th = (key, cls, label, on, sub = '') => `<th class="${cls}"><button data-h="${key}" class="${on ? 'on' : ''}" aria-haspopup="dialog"><span>${esc(label)}${sub}</span>${view.sort && String(view.sort.col) === key ? `<i class="it-dir">${view.sort.dir < 0 ? '↓' : '↑'}</i>` : ''}${icon('list-filter')}</button></th>`;
-    $('thead', node).innerHTML = `<tr>${HEAD.map(([c, l]) => th(String(c), 'c' + c, l, view.text[c] || view.pick[c])).join('')}${
+    $('thead', node).innerHTML = `<tr><th class="pic"><span>Picture</span></th>${HEAD.map(([c, l]) => th(String(c), 'c' + c, l, view.text[c] || view.pick[c])).join('')}${
       names.map((n, i) => th('s' + i, 'st', n, view.store[i], `<small>${shown.filter(r => carries(r, i)).length.toLocaleString()} items</small>`)).join('')}${
       th(String(TIP), 'sug', 'Suggestion', view.pick[TIP], '<small>for stores that don\'t carry it</small>')}</tr>`;
     for (const [v, l] of [['yes', 'Carried by'], ['no', 'Not carried by']]) {
@@ -100,7 +125,7 @@ export function itemsScreen(node) {
   function more() {
     const part = shown.slice(drawn, drawn + PAGE);
     drawn += part.length;
-    body.insertAdjacentHTML('beforeend', part.map(r => `<tr><td class="c1">${esc(r[NAME])}</td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
+    body.insertAdjacentHTML('beforeend', part.map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1">${esc(r[NAME])}</td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
       stores.map((s, i) => (carries(r, i) ? `<td class="st yes" aria-label="Carried">${icon('check')}</td>` : '<td class="st no" aria-label="Not carried">–</td>')).join('')}<td class="sug">${tipCell(r)}</td></tr>`).join(''));
   }
   function draw() {
@@ -117,6 +142,8 @@ export function itemsScreen(node) {
   node.addEventListener('click', e => {
     if (!rows.length) return;
     if (e.target.closest('[data-clear]')) { closeMenu(); Object.assign(view, { q: '', text: {}, pick: {}, store: {} }); $('#it-q', node).value = ''; draw(); return; }
+    const pic = e.target.closest('[data-pic]');
+    if (pic) { closeMenu(); const r = rows.find(x => x[PLU] === pic.dataset.pic); if (r) pictureDialog(r, names.filter((n, i) => carries(r, i))); return; }
     const h = e.target.closest('[data-h]');
     if (h) { const same = menu && menu.key === h.dataset.h; closeMenu(); if (!same) openMenu(h); }
   });

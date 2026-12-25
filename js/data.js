@@ -1,11 +1,11 @@
 // Data: product library, seed layouts, and saved state.
 // Saving goes through storage.js so it can be swapped for a shared backend later.
 import { loadState, saveState, loadItems } from './storage.js';
-import { toProducts, packOf, drawPack, goodId, FROM_OLD } from './goods.js';
+import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown } from './plan.js';
 import { flowFill } from './flow.js';
 export { remote } from './storage.js';
-import { loadLibrary, libFor, useSizes, syncItem, keepTypedSizes, applyToProducts } from './products.js';
+import { loadLibrary, libFor, useSizes, factsOf, syncItem, keepTypedSizes, applyToProducts } from './products.js';
 
 export const STORE_SEED = [
   // Real Langley Farm Market stores: [name, aisle count]. No addresses on the site (Gagan's ask).
@@ -66,9 +66,9 @@ let goodsDone;
 export const goodsReady = new Promise(res => { goodsDone = res; });
 function addProduct(g) {
   if (P[g.id]) { Object.assign(P[g.id], g); return; }
-  const lib = libFor(g.plu), p = P[g.id] = { color: '#d9d2c5', est: true, ...g };
+  const lib = libFor(g.plu), facts = factsOf(g.plu), p = P[g.id] = { color: '#d9d2c5', est: true, ...g };
   let url = null; // drawn the first time it is on screen
-  Object.defineProperty(p, 'src', { get: () => lib && lib.photo || (url = url || URL.createObjectURL(new Blob([drawPack(p)], { type: 'image/svg+xml' }))) });
+  Object.defineProperty(p, 'src', { get: () => lib && lib.photo || facts && facts.front && facts.photo || (url = url || URL.createObjectURL(new Blob([drawPack(p)], { type: 'image/svg+xml' }))) });
   p.redraw = () => { url = null; };
 }
 export function addGoods(rows) {
@@ -84,7 +84,7 @@ export function keepGoods(st) {
   eachBlock(st, b => { const p = P[b.id]; if (p && b.id === goodId(p.plu)) used[b.id] = [p.name, p.brand, p.cat, p.sub]; else if (st.goods && st.goods[b.id]) used[b.id] = st.goods[b.id]; });
   if (Object.keys(used).length) st.goods = used; else delete st.goods;
 }
-function useKept(st) { Object.entries(st.goods || {}).forEach(([id, [name, brand, cat, sub]]) => P[id] || addProduct({ id, plu: id.slice(1), name, brand, cat, sub, ...packOf(name, cat, sub) })); }
+function useKept(st) { Object.entries(st.goods || {}).forEach(([id, [name, brand, cat, sub]]) => P[id] || addProduct({ id, plu: id.slice(1), name, brand, cat, sub, ...sizeOf(id.slice(1), name, cat, sub) })); }
 function loadGoods() {
   loadItems().then(d => { if (d) { addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
     .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
