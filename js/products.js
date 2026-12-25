@@ -9,7 +9,7 @@ export function setLibrary(list) {
   list.forEach(p => { BY_ID[p.id] = p; if (p.plu) { BY_PLU[p.plu] = p; BY_SHORT[p.plu.slice(0, -1)] = BY_SHORT[p.plu.slice(0, -1)] || p; } });
 }
 // data/goods.json: size and photo of the items on the products list, by PLU: [width, height, depth, how, photo, source]. Width 0: only a photo, no size.
-// photo: 1 = stands in for the product on the shelves and in the list, 2 = only in the list (a lid, a label, a loose shot), 0 = none, in img/goods/.
+// photo: 1 = the flat front, for shelves, endcaps and the list, 2 = only in the list (two sides, a lid, a label, a loose shot), 0 = none, in img/goods/.
 // how: 'r' = the size of this pack, 'c' = the usual size of this kind of container, 'e' = worked out from the photo and the pack size.
 let facts = { items: {}, sources: [] };
 export function setFacts(f) { facts = f; }
@@ -49,6 +49,12 @@ export function syncItem(it) {
   const before = JSON.stringify(it), lib = libOf(it), z = sizeFor(it);
   const was = lib && lib.was || {}; // an item already on an endcap keeps the size and photo it was planned with
   if (lib && lib.photo && !(it.lib && it.lib === was.photo)) it.lib = lib.photo;
+  if (!lib) { // not in the library: the checked front photo from data/goods.json
+    const f = factsOf(it.plu), mine = /^img\/goods\//;
+    if (f && f.front && (!it.lib || mine.test(it.lib))) it.lib = f.photo;
+    else if (mine.test(it.lib || '')) it.lib = '';
+    if (!z && f && f.w && it.est) { it.w = f.w; it.h = f.h; it.est = 3; }
+  }
   if (z && !(z.est && it.w === was.w && it.h === was.h) && !(z.est && it.w && it.h && !it.est)) { // a guess never replaces a real size
     it.w = z.w; it.h = z.h;
     if (z.est) it.est = z.est; else delete it.est;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { setFacts, setLibrary, factsOf, useSizes, saveSize, applyToProducts } from '../js/products.js';
+import { setFacts, setLibrary, factsOf, useSizes, saveSize, applyToProducts, syncItem } from '../js/products.js';
 import { sizeOf, unitsDeep, toProducts } from '../js/goods.js';
 import { P, addGoods } from '../js/data.js';
 
@@ -52,4 +52,12 @@ test('data/goods.json is complete: sane sizes, a file for every photo, no loose 
   });
   assert.deepEqual([...used].filter(x => !files.has(x)), []);
   assert.deepEqual([...files].filter(x => !used.has(x)), []);
+});
+test('an endcap item outside the library takes the front photo and size, and never a photo that is only for the list', () => {
+  setFacts(facts); setLibrary([]); useSizes({});
+  const a = { key: 'a', plu: '91', w: 5, h: 5, est: 1, lib: '' }, b = { key: 'b', plu: '92', w: 5, h: 5, est: 1, lib: 'img/goods/92.webp' }, typed = { key: 'c', plu: '91', w: 8, h: 20, lib: '' };
+  [a, b, typed].forEach(syncItem);
+  assert.deepEqual([a.lib, a.w, a.h, a.est], ['img/goods/91.webp', 9.8, 25.4, 3]);
+  assert.equal(b.lib, '');
+  assert.deepEqual([typed.lib, typed.w, typed.h], ['img/goods/91.webp', 8, 20]);
 });

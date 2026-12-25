@@ -1,7 +1,9 @@
+import { factsOf } from './products.js';
 // Product photos for items that came from the form.
 // 1. The LBoss file's image link (column V), fetched through the private Google script, because the
 //    image server is plain http and the website is https.
-// 2. If there is none, Open Food Facts by barcode (a free product photo database).
+// 2. If there is none, Open Food Facts by barcode (a free product photo database). Not for items in data/goods.json:
+//    those photos were already checked, and one that isn't a clean front stays off the endcap.
 // Photos are shrunk and kept in this browser (IndexedDB), so each one is fetched once per computer.
 
 const mem = new Map();      // plu -> object URL, or '' when nothing was found
@@ -42,6 +44,7 @@ export async function ensurePhotos(items, api, onReady) {
   // 1. this browser's copy
   const miss = [];
   await Promise.all(need.map(async it => {
+    if (factsOf(it.plu) && !(it.img && api && api.url)) { mem.set(it.plu, ''); return; } // an old copy may be an unchecked Open Food Facts photo
     const rec = await idb('readonly', st => st.get(it.plu));
     if (rec && rec.blob) { setPhoto(it.plu, rec.blob, rec.aspect); } else if (rec && rec.none && Date.now() - rec.at < 7 * 864e5) { mem.set(it.plu, ''); } else miss.push(it);
   }));
@@ -61,7 +64,7 @@ export async function ensurePhotos(items, api, onReady) {
   // 3. Open Food Facts
   const rest = miss.filter(it => !mem.get(it.plu));
   await Promise.all(rest.map(async it => {
-    const blob = await openFoodFacts(it.plu);
+    const blob = factsOf(it.plu) ? null : await openFoodFacts(it.plu);
     if (blob) await store(it.plu, blob);
     else { mem.set(it.plu, ''); idb('readwrite', st => st.put({ none: true, at: Date.now() }, it.plu)); }
   }));
