@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 // Aisle (one side), multideck and cooler editors.
-import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P } from './data.js';
+import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS } from './data.js';
+import { choices } from './goods.js';
 import { coverOf, overRows, cutRows, idsOn } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -150,6 +151,7 @@ export function aisleScreen(node, route) {
   const ed = shelfEditor({
     root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow,
     shelfLabel: (si, i) => `Drop on ${one ? U : `${U} ${si + 1}`} · ${ice && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
+    onSize: () => { base.markDirty(); ed.render(); sizeSecs(); },
     onChange: () => {
       const fcol = f => f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)';
       // aisles list each section's fill at the top; coolers and connected runs show it above each door or section
@@ -184,9 +186,9 @@ export function aisleScreen(node, route) {
   });
   node.addEventListener('change', e => {
     const all = e.target.closest('[data-zoneall]');
-    if (all) { base.hist.push(); secs().forEach(s => { s.zone = all.value; }); base.markDirty(); return; }
+    if (all) { base.hist.push(); secs().forEach(s => { s.zone = all.value; }); base.markDirty(); trayCtl.reset(); return; }
     const zs = e.target.closest('[data-zone]'); if (!zs) return;
-    base.hist.push(); secs()[+zs.dataset.zone].zone = zs.value; base.markDirty();
+    base.hist.push(); secs()[+zs.dataset.zone].zone = zs.value; base.markDirty(); trayCtl.reset();
   });
   $('.secfills', node).addEventListener('change', e => {
     if (!e.target.matches('[data-squeeze]')) return;
@@ -423,9 +425,13 @@ export function aisleScreen(node, route) {
   // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
   // An endcap hides only what is on it: its products usually have a home on an aisle too.
   const placedIds = () => new Set(one ? secs().flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (isCool ? st.cooler.doors.map(d => [d]) : st.aisles.flatMap(al => Object.values(al.sides))).flatMap(l => idsOn(l, widthOf)));
-  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), isMd ? {} : { placed: placedIds, ...(cold ? { cat: 'drinks' } : {}) });
+  // what this fixture offers: chilled products in anything that is cold, everything elsewhere. Doors set to Frozen wait
+  // until the freezers get their own rules.
+  const storeNo = state().stores.indexOf(st), scope = () => (cold ? 'drinks' : isMd || isCool && !secs().every(s => s.zone === 'Frozen') ? 'cooler' : undefined);
+  const fillCats = () => (cold ? ['Beverage', 'Chilled (Non-Dairy)|Beverage'] : isCool ? (trayCtl.cat !== 'all' ? [trayCtl.cat] : choices(PIDS.map(id => P[id]), 'cooler').map(c => c.key)) : one ? [] : undefined);
+  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, where: one ? 'on this endcap' : isCool ? 'in a cooler of this store' : undefined, ...(isMd ? {} : { placed: placedIds }), ...(cold ? { cat: 'drinks' } : {}) });
   keys(base, ed);
-  const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog(one ? { holder, side, label: 'this endcap', where: 'on this endcap', defCats: cold ? ['drinks'] : [], hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : isCool ? { flow, holder: { sides: { A: secs() } }, aisles: [{ sides: { A: st.cooler.doors.filter(d => !secs().includes(d)) } }], side: 'A', label: whatAll, where: 'in the cooler', defCats: ['drinks'], hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }));
+  const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(one ? { holder, side, label: 'this endcap', where: 'on this endcap', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : isCool ? { flow, holder: { sides: { A: secs() } }, aisles: [{ sides: { A: st.cooler.doors.filter(d => !secs().includes(d)) } }], side: 'A', label: whatAll, where: 'in the cooler', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
   if (one && !cold) {
@@ -450,70 +456,6 @@ export function aisleScreen(node, route) {
     if (one) { nav(`#/store/${st.id}`, toEnd(st, end.key)); return; }
     nav(`#/store/${st.id}`, { kind: 'zoom-out', focusFn: m => { const t = fx ? m.querySelector(`.zone[data-go="${fx.kind}"]${fx.no ? `[data-no="${fx.no}"]` : ''} rect`) : m.querySelector(`[data-aisle="${a.num}"] .hit[data-side="${side}"]`); return t && t.getBoundingClientRect(); } });
   };
-  $('[data-map]', node).addEventListener('click', backToMap);
-  $$(`[data-nav="#/store/${st.id}"]`, node).forEach(x => x.addEventListener('click', e => { e.stopImmediatePropagation(); backToMap(e); }, true));
-  return base;
-}
-
-export function coolerScreen(node, route) {
-  const st = findStore(route.store);
-  if (!st) return { redirect: true };
-  const doors = st.cooler.doors;
-  const PAGE = 5;
-  let page = 0, sel = 0;
-  const base = editorBase(node, st.cooler, 'Cooler wall', () => st.cooler.doors, v => { st.cooler.doors = v; });
-  node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Cooler wall']],
-    `<button class="pill" data-prev aria-label="Previous doors">${icon('arrow-left')}</button><button class="pill" data-next></button><button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
-  <div class="card cool-card">
-    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big">Cooler wall</span><span class="mut">Glass doors · 5 shelves each</span></div></div>
-    <div class="doors"></div>
-  </div>
-  <div class="card cool-side"></div>
-  <div class="card tray"></div>`;
-  bindNav(node, nav);
-  const secs = () => st.cooler.doors;
-  base.hist = history(() => st.cooler.doors, v => { st.cooler.doors = v; ed.render(); }, () => base.markDirty());
-  const drawDoors = () => {
-    const from = page * PAGE, to = Math.min(doors.length, from + PAGE);
-    $('.doors', node).innerHTML = Array.from({ length: PAGE }, (_, k) => {
-      const i = from + k;
-      if (i >= doors.length) return `<div style="flex:1"></div>`;
-      return `<div class="door${i === sel ? ' sel' : ''}" data-door="${i}"><div class="bay-slot" data-sec="${i}" style="flex:1;min-height:0;display:flex;flex-direction:column"></div><div class="handle"></div><div class="lbl">Door ${i + 1}</div></div>`;
-    }).join('');
-    $('[data-next]', node).innerHTML = `${icon('door-open')} Doors ${from + 1}–${to} of ${doors.length} ${icon('arrow-right')}`;
-    $('[data-prev]', node).disabled = page === 0;
-    $('[data-next]', node).disabled = to >= doors.length;
-    $$('.door', node).forEach(d => d.addEventListener('click', e => { if (e.target.closest('.blk')) return; sel = +d.dataset.door; $$('.door', node).forEach(x => x.classList.toggle('sel', x === d)); side(); }));
-    $$('.bay-slot .bay', node).forEach(b => b.style.flex = '1');
-  };
-  const side = () => {
-    const d = st.cooler.doors[sel];
-    const prods = d.shelves.reduce((t, sh) => t + sh.blocks.length, 0);
-    const f = secsFill([d]);
-    const recent = [...new Set(st.cooler.doors.flatMap(x => x.shelves.flatMap(sh => sh.blocks.map(b => b.id))))].slice(0, 9);
-    $('.cool-side', node).innerHTML = `<div class="mut" style="font-size:13px">Selected door</div><div style="font-size:24px;font-weight:600;margin:2px 0 16px">Door ${sel + 1}</div>
-      <div class="kv"><span class="mut">Shelves</span><b>${d.shelves.length}</b></div>
-      <div class="kv"><span class="mut">Products</span><b>${prods}</b></div>
-      <div class="kv"><span class="mut">Fill</span><b style="color:${fillColor(f)}">${f}%</b></div>
-      <div class="kv"><span class="mut">Temperature zone</span><select data-zone>${['Chilled', 'Dairy', 'Frozen', 'Produce'].map(z => `<option${z === d.zone ? ' selected' : ''}>${z}</option>`).join('')}</select></div>
-      <div class="kv"><span class="mut">Door width</span><b>${Math.round(d.w)} cm</b></div>
-      ${recent.length ? `<div class="mut" style="font-size:13px;margin:22px 0 10px">Used in this cooler</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${recent.map(id => `<div style="background:var(--paper);border-radius:12px;padding:6px" title="${esc(P[id].name)}"><img src="${P[id].src}" alt="" style="width:100%;height:60px;object-fit:contain"></div>`).join('')}</div>` : `<div class="mut" style="font-size:13px;margin-top:22px">This cooler is empty in the old planner export. Drag drinks or dairy from the tray onto a door.</div>`}`;
-    $('[data-zone]', node).addEventListener('change', e => { base.hist.push(); d.zone = e.target.value; base.markDirty(); });
-  };
-  const ed = shelfEditor({
-    root: node, getSecs: secs, eye: EYE, hist: base.hist,
-    shelfLabel: (si, i) => `Drop on Door ${si + 1} · Shelf ${i + 1}`,
-    onChange: () => { $$('.bay-slot .bay', node).forEach(b => b.style.flex = '1'); side(); },
-  });
-  const show = stagger => { drawDoors(); ed.render(stagger); };
-  show(true);
-  tray($('.tray', node), id => ed.dragProduct(id, null));
-  keys(base, ed);
-  $('[data-prev]', node).addEventListener('click', () => { page = Math.max(0, page - 1); sel = page * PAGE; show(true); });
-  $('[data-next]', node).addEventListener('click', () => { page++; sel = page * PAGE; show(true); });
-  $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
-  $('[data-save]', node).addEventListener('click', () => base.save());
-  const backToMap = e => { e && e.preventDefault(); nav(`#/store/${st.id}`, { kind: 'zoom-out', focusFn: m => { const t = m.querySelector('[data-go="cooler"] rect'); return t && t.getBoundingClientRect(); } }); };
   $('[data-map]', node).addEventListener('click', backToMap);
   $$(`[data-nav="#/store/${st.id}"]`, node).forEach(x => x.addEventListener('click', e => { e.stopImmediatePropagation(); backToMap(e); }, true));
   return base;

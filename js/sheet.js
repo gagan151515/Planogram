@@ -2,10 +2,9 @@
 
 // CSV or tab-separated (pasting from Google Sheets gives tabs).
 export function parseCSV(text) {
-  text = String(text || '').replace(/\r\n?/g, '\n').trim();
-  if (!text) return [];
-  const first = text.split('\n')[0];
-  const sep = first.includes('\t') ? '\t' : ',';
+  text = String(text || '').replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, ''); // keep tabs at the start: they are empty first columns
+  if (!text.trim()) return [];
+  const sep = text.includes('\t') ? '\t' : ',';
   const rows = [];
   let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) {

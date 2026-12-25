@@ -1,12 +1,12 @@
 // One place for product data: data/library.json (name, photo, size), plus the sizes staff type on the site.
 // Planograms and endcaps both read from here, so a change to a product shows on both.
 
-let BY_PLU = {}, BY_ID = {};
+let BY_PLU = {}, BY_ID = {}, BY_SHORT = {}; // short: the PLU without its last (check) digit
 let sizes = {}; // product key -> { w, h, was } typed by staff. was = the library's size at that moment.
 
 export function setLibrary(list) {
-  BY_PLU = {}; BY_ID = {};
-  list.forEach(p => { BY_ID[p.id] = p; if (p.plu) BY_PLU[p.plu] = p; });
+  BY_PLU = {}; BY_ID = {}; BY_SHORT = {};
+  list.forEach(p => { BY_ID[p.id] = p; if (p.plu) { BY_PLU[p.plu] = p; BY_SHORT[p.plu.slice(0, -1)] = BY_SHORT[p.plu.slice(0, -1)] || p; } });
 }
 let loading = null;
 export function loadLibrary() {
@@ -15,7 +15,7 @@ export function loadLibrary() {
 }
 export function libFor(plu) {
   if (!plu) return null;
-  return BY_PLU[plu] || BY_PLU[plu.slice(0, -1)] || Object.values(BY_PLU).find(p => p.plu.slice(0, -1) === plu) || null;
+  return BY_PLU[plu] || BY_PLU[plu.slice(0, -1)] || BY_SHORT[plu] || null;
 }
 // The typed sizes live in the shared settings, so every store gets them.
 export function useSizes(s) { sizes = s; }
@@ -75,5 +75,5 @@ export function keepTypedSizes(items) {
 
 // Bring the planogram products (P) up to date.
 export function applyToProducts(P) {
-  Object.values(P).forEach(p => { const z = sizeFor(p); if (z) { p.w = z.w; p.h = z.h; } });
+  Object.values(P).forEach(p => { const z = sizeFor(p); if (z) { p.w = z.w; p.h = z.h; p.est = !!z.est; } });
 }
