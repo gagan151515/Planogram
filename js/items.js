@@ -33,8 +33,9 @@ function filtered(rows, skip) {
     return true;
   });
 }
+const cool = r => (COOLER.indexOf(r[CAT]) + 3) % 3; // cooler categories first: dairy 0, non-dairy 1, the rest 2
 function sorted(rows) {
-  const s = view.sort, tie = (a, b) => byText(a[CAT], b[CAT]) || byText(a[SUB], b[SUB]) || byText(a[NAME], b[NAME]);
+  const s = view.sort, tie = (a, b) => cool(a) - cool(b) || byText(a[CAT], b[CAT]) || byText(a[SUB], b[SUB]) || byText(a[NAME], b[NAME]);
   if (!s) return rows.sort(tie);
   if (s.store != null) return rows.sort((a, b) => (view.show === 'sales' ? sales(b)[s.store] - sales(a)[s.store] : units(b)[s.store] - units(a)[s.store]) || tie(a, b));
   return rows.sort((a, b) => s.dir * byText(a[s.col], b[s.col]) || tie(a, b));
