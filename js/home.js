@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { state, storeFill, persist, findStore } from './data.js';
-import { remote, userEmail, signOut, flush, loadItems } from './storage.js';
+import { remote, userEmail, signOut, flush, countItems } from './storage.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
@@ -47,7 +47,7 @@ export function homeScreen(node, route = {}) {
   </div>
   <div class="home-note mut">Aisle counts and floor layouts are samples until the real store plans arrive. Click the pencil to rename a store.</div>`;
   bindNav(node, nav);
-  loadItems().then(d => { if (d) $('[data-count]', node).textContent = ` · ${d.items.length.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
+  countItems().then(n => { if (n) $('[data-count]', node).textContent = ` · ${n.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
   so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });

@@ -90,6 +90,13 @@ export function loadItems() {
   items = items || fetchItems().catch(e => { items = null; throw e; });
   return items;
 }
+// How many products there are, without reading the whole list (for the home page).
+export async function countItems() {
+  if (!remote) { const d = await loadItems(); return d ? d.items.length : 0; }
+  const { data, error } = await client().from('planogram_docs').select('count:data->count').eq('id', 'feed:items').maybeSingle();
+  if (error) throw error;
+  return data ? data.count : 0;
+}
 async function fetchItems() {
   if (!remote) { const r = await fetch('data/items.json'); return r.ok ? r.json() : null; }
   const { data, error } = await client().from('planogram_docs').select('data').eq('id', 'feed:items').maybeSingle();
