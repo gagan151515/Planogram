@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // Aisle (one side), multideck and cooler editors.
 import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS } from './data.js';
-import { choices } from './goods.js';
+import { choices, scopeOf } from './goods.js';
 import { coverOf, overRows, cutRows, idsOn } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -425,10 +425,10 @@ export function aisleScreen(node, route) {
   // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
   // An endcap hides only what is on it: its products usually have a home on an aisle too.
   const placedIds = () => new Set(one ? secs().flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (isCool ? st.cooler.doors.map(d => [d]) : st.aisles.flatMap(al => Object.values(al.sides))).flatMap(l => idsOn(l, widthOf)));
-  // what this fixture offers: chilled products in anything that is cold, everything elsewhere. Doors set to Frozen wait
-  // until the freezers get their own rules.
-  const storeNo = state().stores.indexOf(st), scope = () => (cold ? 'drinks' : isMd || isCool && !secs().every(s => s.zone === 'Frozen') ? 'cooler' : undefined);
-  const fillCats = () => (cold ? ['Beverage', 'Chilled (Non-Dairy)|Beverage'] : isCool ? (trayCtl.cat !== 'all' ? [trayCtl.cat] : choices(PIDS.map(id => P[id]), 'cooler').map(c => c.key)) : one ? [] : undefined);
+  // what this fixture offers: chilled products in a cooler or fridge, frozen ones in a freezer, dry ones on every other shelf
+  const storeNo = state().stores.indexOf(st), scope = () => scopeOf({ kind: cold ? 'coldcap' : one ? 'end' : isMd ? 'multideck' : isCool ? 'cooler' : 'aisle', name: fx ? fx.title : a ? a.name : '',
+    look: item ? item.look || lookOf(item) === 'freezer' && 'freezer' || '' : '', zones: isCool ? secs().map(s => s.zone) : [] });
+  const fillCats = () => (cold ? ['Beverage', 'Chilled (Non-Dairy)|Beverage'] : scope() !== 'dry' ? (trayCtl.cat !== 'all' ? [trayCtl.cat] : choices(PIDS.map(id => P[id]), scope()).map(c => c.key)) : one ? [] : undefined);
   trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, where: one ? 'on this endcap' : isCool ? 'in a cooler of this store' : undefined, ...(isMd ? {} : { placed: placedIds }), ...(cold ? { cat: 'drinks' } : {}) });
   keys(base, ed);
   const afb = $('[data-autofill]', node); if (afb) afb.addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(one ? { holder, side, label: 'this endcap', where: 'on this endcap', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : isCool ? { flow, holder: { sides: { A: secs() } }, aisles: [{ sides: { A: st.cooler.doors.filter(d => !secs().includes(d)) } }], side: 'A', label: whatAll, where: 'in the cooler', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));

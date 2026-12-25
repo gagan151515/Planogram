@@ -5,6 +5,7 @@ import { choices, fits } from './goods.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
 import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog } from './util.js';
+import { SCOPE_NAME } from './goods.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
@@ -265,7 +266,7 @@ function sizeDialog(p, done) {
 }
 
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
-// opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler;
+// opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler, a freezer frozen items, an aisle dry items;
 //   a search says how many more there are outside it.
 // opts.cat: the choice it starts on.
 // opts.store: the store's place in the list. What it sells most of comes first, what it doesn't carry last.
@@ -284,7 +285,7 @@ export function tray(node, onDrag, opts = {}) {
     list = all.filter(p => fits(p, scope())).map((p, i) => ({ p, i, text: plain(`${p.name} ${p.brand} ${p.sub || ''} ${p.cat} ${p.plu || ''}`) }));
     if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
     pickCat(cat);
-    $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${scope() === 'cooler' ? 'cooler items' : 'products'}`;
+    $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${SCOPE_NAME[scope()] || 'products'}`;
   };
   // the arrow after the choices: on to the next ones, and back to the start from the last
   const next = $('[data-chipsmore]', node), atEnd = () => chips.scrollLeft + chips.clientWidth > chips.scrollWidth - 4;
@@ -332,7 +333,7 @@ export function tray(node, onDrag, opts = {}) {
       else if (words.length) say(`No products match “${esc(q)}”${cat === 'all' ? '' : ' here'}.`);
       else say(goodsState === 'ready' ? 'No products here.' : goodsState === 'error' ? 'The products list could not be loaded. Reload the page to try again.' : 'The products list has not been sent to the site yet.');
     }
-    if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the cooler items. Show them</button>`);
+    if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the ${SCOPE_NAME[scope()]}. Show them</button>`);
     items.scrollLeft = at;
   };
   items.addEventListener('scroll', () => { if (drawn < ids.length && items.scrollLeft + items.clientWidth > items.scrollWidth - 1200) more(); });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProducts, choices, fits, packOf, brandsOf, drawPack } from '../js/goods.js';
+import { toProducts, choices, fits, scopeOf, packOf, brandsOf, drawPack } from '../js/goods.js';
 import { P, PIDS, addGoods, keepGoods } from '../js/data.js';
 import { pickForShelves, fillRetail } from '../js/autofill.js';
 
@@ -26,11 +26,31 @@ test('a cooler endcap adds the drinks from the aisles', () => {
 test('an aisle offers everything, main categories first, chilled last', () => {
   assert.deepEqual(choices(toProducts(rows)).map(c => c.key), ['all', 'Beverage', 'Condiment', 'Chilled Dairy', 'Chilled (Non-Dairy)']);
 });
+test('chilled, frozen and dry items each stay in their own part of the store', () => {
+  const all = toProducts([...rows, ['8', 'Peas (500 g)', 'Frozen', 'Vegetable & Fruit', u(3)], ['9', 'Brand new', 'A new category', 'X', u()]]), at = s => all.filter(p => fits(p, s)).map(p => p.plu);
+  assert.deepEqual([at('cooler'), at('frozen'), at('cold'), at('dry')], [['1', '2', '3'], ['8'], ['1', '2', '3', '8'], ['4', '5', '9']]);
+  assert.deepEqual(choices(all, 'frozen').map(c => c.label), ['All freezer items', 'Vegetable & Fruit']);
+});
+test('which part of the store a fixture is', () => {
+  const s = (kind, o) => scopeOf({ kind, ...o });
+  assert.equal(s('aisle', { name: 'Snacks' }), 'dry');
+  assert.equal(s('aisle', { name: 'Frozen foods' }), 'frozen');
+  assert.equal(s('aisle', { name: 'Frozen foods', look: 'shelves' }), 'dry'); // picked by hand
+  assert.equal(s('aisle', { look: 'freezer' }), 'frozen');
+  assert.equal(s('end'), 'dry');
+  assert.equal(s('coldcap'), 'drinks');
+  assert.equal(s('multideck', { name: 'Deli counter' }), 'cooler');
+  assert.equal(s('cooler', { zones: ['Chilled', 'Dairy'] }), 'cooler');
+  assert.equal(s('cooler', { zones: ['Frozen', 'Frozen'] }), 'frozen');
+  assert.equal(s('cooler', { zones: ['Chilled', 'Frozen'] }), 'cold');
+  assert.equal(s('cooler', { name: 'Ice cream freezer', zones: ['Chilled'] }), 'frozen');
+});
 test('sizes follow the pack size and the kind of product', () => {
   const at = (n, c, s) => packOf(n, c, s);
   assert.equal(at('X Milk (4 L)', 'Chilled Dairy', 'Milk & Cream').kind, 'jug');
   assert.ok(at('X Milk (1 L)', 'Chilled Dairy', 'Milk & Cream').w < at('X Milk (2 L)', 'Chilled Dairy', 'Milk & Cream').w);
   assert.equal(at('X Greek Yogurt (100 g x 4 ct)', 'Chilled Dairy', 'Yogurt & Yogurt Drinks').kind, 'cups');
+  assert.equal(at('X Vanilla Ice Cream (500 ml)', 'Frozen', 'Dessert').kind, 'tub');
   assert.equal(at('X Large Eggs (12 ct)', 'Chilled (Non-Dairy)', 'Eggs').w, 30);
   for (const n of ['No size', 'Odd (1.2.3 kg)', '(x)', 'Pack (6 ct)']) for (const c of ['Chilled Dairy', 'Beverage', 'Frozen', 'Bulk']) { const z = at(n, c, ''); assert.ok(z.w > 0 && z.h > 0, `${n} ${c}`); }
 });
