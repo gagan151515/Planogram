@@ -1,6 +1,7 @@
 // Icons: Lucide v1.94.0 (ISC license, https://lucide.dev/license), the set used on the
 // "Icons in motion" page. Shapes are unchanged; light hover motion is in css/app.css.
 const I = {
+"move-diagonal": "<path d=\"M11 19H5v-6\"/> <path d=\"M13 5h6v6\"/> <path d=\"M19 5 5 19\"/>",
 "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>",
 "move-vertical": "<path d=\"M12 2v20\"/> <path d=\"m8 18 4 4 4-4\"/> <path d=\"m8 6 4-4 4 4\"/>",
 "wand-sparkles": "<path d=\"m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72\"/> <path d=\"m14 7 3 3\"/> <path d=\"M5 6v4\"/> <path d=\"M19 14v4\"/> <path d=\"M10 2v2\"/> <path d=\"M7 8H3\"/> <path d=\"M21 16h-4\"/> <path d=\"M11 3H9\"/>",

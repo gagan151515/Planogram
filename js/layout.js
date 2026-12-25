@@ -9,9 +9,11 @@ import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
-import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf } from './plan.js';
+import { loadItemPics } from './itempics.js';
+import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
+import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
-const UKEY = 'planogram.unit';
+const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
 const ADD = [['aisle', 'Aisle'], ['wall', 'Wall shelf'], ['cooler', 'Cooler'], ['multideck', 'Multideck'], ['endcap', 'Endcap'], ['checkout', 'Checkout'], ['entrance', 'Entrance'], ['box', 'Other']];
 
@@ -22,19 +24,23 @@ export function layoutScreen(node, route) {
   let sel = null, unit = 'ft', recent = { id: null, f: [] }; // recent: the run sizes typed last for this fixture
   try { unit = localStorage.getItem(UKEY) || 'ft'; } catch (e) { /* private mode */ }
   const item = () => plan.items.find(i => i.id === sel);
+  let dsel = null, drawing = null;       // the selected drawn line; what is being drawn: { type, kind }
+  let shaping = null, corner = 0;        // whose outline is being changed: a fixture id or 'store'; the corner picked in it
+  const line = () => (plan.draws || []).find(d => d.id === dsel);
   const L = (cm, small) => fmtLen(cm, unit, small);
 
   const base = editorBase(node, null, `${st.name} layout`, () => plan, v => { plan = v; });
   const saveBase = base.save;
   base.save = quiet => { st.planDraft = clone(plan); saveBase(true); if (!quiet) toast('Draft saved ✓'); status(); };
-  base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; drawNotes(); draw(); panel(); }, () => base.markDirty());
+  base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; if (!line()) dsel = null; if (shaping && shaping !== 'store' && shaping !== sel) shaping = null; corner = 0; drawNotes(); draw(); panel(); }, () => base.markDirty());
 
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
     `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
-    <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-notebtn" data-note>${icon('pencil')} Write a note</button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
+    <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-drawbtn" data-draw-on>${icon('pencil')} Draw</button><button class="chip lay-notebtn" data-note>${icon('clipboard-paste')} Write a note</button><button class="chip" data-comments hidden></button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
+    <div class="lay-drawbar" hidden><div class="seg-tg" role="group" aria-label="Line">${Object.entries(DRAW_TYPES).map(([k, l]) => `<button data-dt="${k}">${l}</button>`).join('')}</div><div class="seg-tg" role="group" aria-label="What it is">${Object.entries(DRAW_KINDS).map(([k, o]) => `<button data-dk="${k}">${o.label}</button>`).join('')}</div><span class="mut" data-dhint></span><button class="pill flat sm" data-draw-off>Done</button></div>
     <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div>
-      <div class="lay-tools" hidden><button data-t="turn" title="Turn it 90 degrees (R)">${icon('refresh-cw')} Turn 90°</button><button data-t="copy" title="Add another one next to it (Ctrl or Cmd + C, then V)">${icon('copy')} Copy</button><button data-t="del" title="Remove (Delete)" aria-label="Remove">${icon('trash-2')}</button></div></div>
+      <div class="lay-tools" hidden><button data-t="turn" title="Turn it 90 degrees (R)">${icon('refresh-cw')} Turn 90°</button><button data-t="shape" title="Move, round or cut its corners">${icon('move-diagonal')} Shape</button><button data-t="copy" title="Add another one next to it (Ctrl or Cmd + C, then V)">${icon('copy')} Copy</button><button data-t="del" title="Remove (Delete)" aria-label="Remove">${icon('trash-2')}</button></div></div>
     <div class="lay-pics" hidden></div>
   </div>
   <div class="card side-panel lay-panel"></div>`;
@@ -63,9 +69,11 @@ export function layoutScreen(node, route) {
         busy.push([cx - w / 2, cy - 9, w, 18]);
         s += `<line class="lay-gap" x1="${X(g.x1)}" x2="${X(g.x2)}" y1="${Y(g.y1)}" y2="${Y(g.y2)}"/><rect x="${cx - w / 2}" y="${cy - 9}" width="${w}" height="18" rx="9" fill="#8a2a2a" pointer-events="none"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" fill="#fff" pointer-events="none">${t}</text>`;
       });
+      if (shaping) s = ''; // only the corners then
       const hx = it.v ? X(b.x + b.w / 2) : X(b.x + b.w) + 3, hy = it.v ? Y(b.y + b.h) + 3 : Y(b.y + b.h / 2);
-      s += `<rect class="lay-grip" data-grip x="${hx - (it.v ? 14 : 6)}" y="${hy - (it.v ? 6 : 14)}" width="${it.v ? 28 : 12}" height="${it.v ? 12 : 28}" rx="6" style="cursor:${it.v ? 'ns' : 'ew'}-resize"><title>Drag to make it longer or shorter</title></rect>`;
+      if (!shaping) s += `<rect class="lay-grip" data-grip x="${hx - (it.v ? 14 : 6)}" y="${hy - (it.v ? 6 : 14)}" width="${it.v ? 28 : 12}" height="${it.v ? 12 : 28}" rx="6" style="cursor:${it.v ? 'ns' : 'ew'}-resize"><title>Drag to make it longer or shorter</title></rect>`;
     }
+    s += drawMarks(X, Y) + shapeMarks(X, Y);
     svg.insertAdjacentHTML('beforeend', s);
     const lab = it && $(`[data-lab="${it.id}"]`, art);
     if (lab) { const r = lab.getBoundingClientRect(), o = box.getBoundingClientRect(); busy.push([r.left - o.left, r.top - o.top, r.width, r.height]); }
@@ -82,7 +90,9 @@ export function layoutScreen(node, route) {
   const tools = $('.lay-tools', node);
   function placeTools(busy) {
     const it = item();
-    tools.hidden = !it || !!editing;
+    layer.classList.toggle('off', !!shaping || !!drawing); // no pins over the corners or the line being drawn
+    tools.hidden = !it || !!editing || !!shaping;
+    $('[data-t="shape"]', tools).hidden = !it || !shapeable(it);
     if (tools.hidden) return;
     const b = bounds(it), { k, ox, oy } = fitNow, w = tools.offsetWidth, h = tools.offsetHeight, G = 14;
     const x = ox + b.x * k, y = oy + b.y * k, bw = b.w * k, bh = b.h * k, mid = x + bw / 2 - w / 2, up = y - h - G, down = y + bh + G;
@@ -92,14 +102,108 @@ export function layoutScreen(node, route) {
     const [l, t] = spots.reduce((best, p) => covers(p) < covers(best) ? p : best);
     tools.style.left = l + 'px'; tools.style.top = t + 'px';
   }
-  $$('[data-t]', tools).forEach(b => b.addEventListener('click', () => ({ turn, copy: () => duplicate(), del: remove })[b.dataset.t]()));
+  $$('[data-t]', tools).forEach(b => b.addEventListener('click', () => ({ turn, copy: () => duplicate(), del: remove, shape: () => shapeOn(sel) })[b.dataset.t]()));
+
+  // ---------- drawn walls and shelves ----------
+  // A wide see-through line to grab each one, and dots to bend or stretch the selected one.
+  function drawMarks(X, Y) {
+    const { k } = fitNow, d = line();
+    let s = (plan.draws || []).map(o => `<path class="lay-dhit${o.id === dsel ? ' on' : ''}" data-draw="${o.id}" d="${drawPath(o, X, Y)}" stroke-width="${Math.max(14, o.dep * k + 6)}"/>`).join('');
+    if (d) {
+      const p = d.type === 'pen' ? [d.p[0], d.p[d.p.length - 1]] : d.p, m = drawPoints(d)[Math.floor(drawPoints(d).length / 2)], t = L(Math.round(drawLen(d) / 2.54) * 2.54), w = t.length * 6.4 + 10, off = Math.max(20, d.dep * k / 2 + 16);
+      s += `<rect x="${X(m[0]) - w / 2}" y="${Y(m[1]) + off - 9}" width="${w}" height="18" rx="9" fill="#8a2a2a" pointer-events="none"/><text x="${X(m[0])}" y="${Y(m[1]) + off + 4}" text-anchor="middle" font-size="11" fill="#fff" pointer-events="none">${t}</text>`;
+      if (d.type !== 'pen') s += p.map((q, i) => `<circle class="lay-dot" data-dot="${i}" cx="${X(q[0])}" cy="${Y(q[1])}" r="7"><title>${d.type === 'curve' && i === 1 ? 'Drag to bend it more or less' : 'Drag this end'}</title></circle>`).join('');
+    }
+    return s;
+  }
+  const bar = $('.lay-drawbar', node);
+  function setDrawing(d) {
+    drawing = d; bar.hidden = !d; box.classList.toggle('drawing', !!d); $('[data-draw-on]', node).classList.toggle('on', !!d);
+    if (!d) return;
+    setPlacing(false); shaping = null; sel = null; dsel = null; closeNote();
+    $$('[data-dt]', bar).forEach(b => b.classList.toggle('on', b.dataset.dt === d.type));
+    $$('[data-dk]', bar).forEach(b => b.classList.toggle('on', b.dataset.dk === d.kind));
+    $('[data-dhint]', bar).textContent = d.type === 'pen' ? 'Hold the button down and draw.' : d.type === 'curve' ? 'Drag from one end to the other, then drag the middle dot to bend it.' : 'Drag from one end to the other.';
+    draw(); panel();
+  }
+  let lastDraw = { type: 'curve', kind: 'shelf' };
+  $('[data-draw-on]', node).addEventListener('click', () => setDrawing(drawing ? null : { ...lastDraw }));
+  $('[data-draw-off]', node).addEventListener('click', () => setDrawing(null));
+  $$('[data-dt],[data-dk]', bar).forEach(b => b.addEventListener('click', () => { lastDraw = { ...drawing, ...(b.dataset.dt ? { type: b.dataset.dt } : { kind: b.dataset.dk }) }; setDrawing({ ...lastDraw }); }));
+  // Pull a point onto a nearby wall or fixture edge, and keep a nearly level or upright line level or upright.
+  function pullIn([x, y], from, skip) {
+    const reach = 7 / fitNow.k, bs = plan.items.filter(o => o !== skip).map(bounds);
+    const near = (v, edges) => { let best = v, d = reach; edges.forEach(e => { if (Math.abs(e - v) < d) { d = Math.abs(e - v); best = e; } }); return best; };
+    const nx = near(x, [0, plan.w, ...(from ? from.map(p => p[0]) : []), ...bs.flatMap(o => [o.x, o.x + o.w])]), ny = near(y, [0, plan.d, ...(from ? from.map(p => p[1]) : []), ...bs.flatMap(o => [o.y, o.y + o.h])]);
+    return [Math.max(0, Math.min(plan.w, nx)), Math.max(0, Math.min(plan.d, ny))];
+  }
+  function startDraw(e) {
+    const a = drawing.type === 'pen' ? floorAt(e) : pullIn(floorAt(e)), how = drawing, tmp = { id: 'tmp', kind: how.kind, type: how.type, dep: DRAW_KINDS[how.kind].dep, name: '', p: [a, a] };
+    base.hist.push();
+    const before = plan.draws || [];
+    const move = ev => {
+      if (how.type === 'pen') { const q = floorAt(ev), z = tmp.p[tmp.p.length - 1]; if (Math.hypot(q[0] - z[0], q[1] - z[1]) * fitNow.k > 3) tmp.p.push(q); }
+      else { const b = pullIn(floorAt(ev), [a]); tmp.p = how.type === 'curve' ? bulge(a, b) : [a, b]; }
+      plan.draws = [...before, tmp]; draw();
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (drawLen(tmp) * fitNow.k < 12) { if (before.length) plan.draws = before; else delete plan.draws; draw(); toast('Hold the button down and drag to draw'); return; }
+      if (how.type === 'pen') tmp.p = thin(tmp.p, 2.5 / fitNow.k);
+      tmp.id = 'd' + (Math.max(0, ...before.map(o => +o.id.slice(1) || 0)) + 1);
+      plan.draws = [...before, tmp];
+      setDrawing(null); dsel = tmp.id; draw(); panel();
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+
+  // ---------- the outline of an area or of the store ----------
+  const shapeBox = () => shaping === 'store' ? { x: 0, y: 0, w: plan.w, h: plan.d } : body(plan.items.find(i => i.id === shaping));
+  const shapePts = () => cornersOf(shaping === 'store' ? plan.shape : plan.items.find(i => i.id === shaping).shape, shapeBox());
+  function setPts(pts) {
+    pts = pts.map(p => ({ ...p, x: Math.max(0, Math.min(plan.w, p.x)), y: Math.max(0, Math.min(plan.d, p.y)) }));
+    if (shaping === 'store') { const s = shapeIn(pts, shapeBox()); if (s) plan.shape = s; else delete plan.shape; return; }
+    const it = item(), b = boxOf(pts);
+    if (b.w < 30 || b.h < 10 || (it.v ? b.h : b.w) < 30) return; // too small to be an area
+    it.x = b.x; it.y = b.y; it.len = it.v ? b.h : b.w; it.dep = it.v ? b.w : b.h;
+    const s = shapeIn(pts, b); if (s) it.shape = s; else delete it.shape;
+  }
+  function shapeOn(id) { closeNote(); shaping = id; corner = 0; if (id === 'store') sel = null; dsel = null; draw(); panel(); }
+  function shapeOff() { shaping = null; draw(); panel(); }
+  function shapeMarks(X, Y) {
+    if (!shaping) return '';
+    const pts = shapePts();
+    if (corner >= pts.length) corner = 0;
+    let s = `<path class="lay-outline" d="${outlinePath(pts, X, Y)}"/>`;
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], flat = Math.abs(p.y - q.y) < 1, up = Math.abs(p.x - q.x) < 1; s += `<line class="lay-side" data-side-i="${i}" x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(q.x)}" y2="${Y(q.y)}" style="cursor:${flat ? 'ns-resize' : up ? 'ew-resize' : 'move'}"><title>Drag to move this side</title></line>`; });
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; if (Math.hypot(p.x - q.x, p.y - q.y) * fitNow.k > 44) { const x = X((p.x + q.x) / 2), y = Y((p.y + q.y) / 2); s += `<g class="lay-more" data-more="${i}"><title>Drag to add a corner here</title><circle cx="${x}" cy="${y}" r="7"/><path d="M${x - 3.5} ${y}h7M${x} ${y - 3.5}v7"/></g>`; } });
+    pts.forEach((p, i) => { s += `<rect class="lay-corner${i === corner ? ' on' : ''}" data-corner="${i}" x="${X(p.x) - 6}" y="${Y(p.y) - 6}" width="12" height="12" rx="${p.r ? 6 : 2}"><title>Drag this corner</title></rect>`; });
+    return s;
+  }
 
   // ---------- notes: click anywhere, type anything ----------
+  // A note stays a small numbered pin, so nothing on the map is covered. A click opens it, a click elsewhere closes it.
   const layer = $('.lay-notes', node);
   let pics = null; // the photo strip under the map
+  let itemPics = null; // the photos of every fixture
+  let openNote = null, showNotes = true; // the note that is open; whether the pins show
+  try { showNotes = localStorage.getItem(NKEY) !== 'off'; } catch (e) { /* private mode */ }
+  const cmBtn = $('[data-comments]', node);
+  function closeNote() { if (openNote == null) return; openNote = null; drawNotes(); }
+  function showNote(id) { if (writing) writing.finish(); openNote = id; drawNotes(); }
+  cmBtn.addEventListener('click', () => { showNotes = !showNotes; try { localStorage.setItem(NKEY, showNotes ? 'on' : 'off'); } catch (e) { /* private mode */ } if (writing) writing.finish(); openNote = null; drawNotes(); });
   let placing = false, writing = null; // writing = { finish } while a note is being typed
   const setPlacing = on => { placing = on; box.classList.toggle('placing', on); $('[data-note]', node).classList.toggle('on', on); };
   function placeNotes() {
+    const used = [];
+    $$('.lay-pin', layer).forEach(p => {
+      // on the top right corner of its fixture, or on its spot; pins that would touch move over
+      const s = spot(p.pos), { k, ox, oy } = fitNow, b = s && s.it && body(s.it);
+      let x = b ? ox + (b.x + b.w) * k : ox + (s ? s.x : p.pos.x) * k; const y = Math.max(9, Math.min(box.clientHeight - 9, b ? oy + b.y * k : oy + (s ? s.y : p.pos.y) * k));
+      x = Math.max(9, Math.min(box.clientWidth - 9, x));
+      while (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 19)) x -= 20;
+      used.push([x, y]); p.style.left = x - 9 + 'px'; p.style.top = y - 9 + 'px';
+    });
     $$('.lay-n', layer).forEach(n => {
       const x = fitNow.ox + n.pos.x * fitNow.k, y = fitNow.oy + n.pos.y * fitNow.k;
       n.style.left = Math.max(0, Math.min(box.clientWidth - n.offsetWidth, x)) + 'px';
@@ -143,7 +247,16 @@ export function layoutScreen(node, route) {
   };
   function drawNotes() {
     layer.innerHTML = '<svg></svg>';
-    (plan.notes || []).forEach(n => layer.append(noteNode(n)));
+    const all = plan.notes || [];
+    cmBtn.hidden = !all.length; cmBtn.classList.toggle('on', showNotes);
+    cmBtn.textContent = `${showNotes ? 'Hide' : 'Show'} comments (${all.length})`;
+    all.forEach((n, i) => {
+      if (n.id === openNote) { layer.append(noteNode(n)); return; }
+      if (!showNotes) return;
+      const p = el(`<button class="lay-pin" title="${esc(n.text)}" aria-label="Comment ${i + 1}: ${esc(n.text)}">${i + 1}</button>`);
+      p.pos = n; p.addEventListener('click', () => showNote(n.id)); p.addEventListener('pointerdown', e => e.stopPropagation());
+      layer.append(p);
+    });
     if (fitNow) placeNotes();
   }
   function noteNode(n) {
@@ -152,13 +265,13 @@ export function layoutScreen(node, route) {
     d.ptr = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     d.ptr.innerHTML = '<rect rx="5"/><line/><circle r="5.5"><title>Drag to point at something else</title></circle>';
     $('svg', layer).append(d.ptr);
+    d.ptr.classList.add('on');
     const lit = on => () => d.ptr.classList.toggle('on', on);
-    d.addEventListener('pointerenter', lit(true)); d.addEventListener('pointerleave', lit(false));
     drag($('circle', d.ptr), {
       threshold: 3,
       onStart() { if (writing) writing.finish(); base.hist.push(); lit(true)(); },
       onMove(e) { n.to = floorAt(e); point(d); },
-      onEnd() { n.to = about(n.to); lit(false)(); point(d); },
+      onEnd() { n.to = about(n.to); point(d); },
     });
     const p = pics ? pics.find(n) : -1;
     if (p >= 0) {
@@ -192,7 +305,7 @@ export function layoutScreen(node, route) {
       if (text !== n.text) {
         base.hist.push();
         if (!text) plan.notes = plan.notes.filter(o => o.id !== n.id);
-        else { n.text = text; if (fresh) plan.notes = [...(plan.notes || []), n]; }
+        else { n.text = text; if (fresh) { plan.notes = [...(plan.notes || []), n]; openNote = n.id; } }
       }
       drawNotes();
     };
@@ -207,18 +320,20 @@ export function layoutScreen(node, route) {
     grow(); ta.focus();
   }
   function noteAt(e) {
+    closeNote();
     const p = floorAt(e), up = 58 / fitNow.k; // the note goes above what it points at, so that stays in view
     const n = { id: 'n' + (Math.max(0, ...(plan.notes || []).map(o => +o.id.slice(1) || 0)) + 1), x: Math.min(plan.w, p[0] + 22 / fitNow.k), y: p[1] > up ? p[1] - up : p[1] + 30 / fitNow.k, to: about(p), text: '' };
     const d = noteNode(n);
     layer.append(d); placeNotes(); write(n, d, true);
   }
-  $('[data-note]', node).addEventListener('click', () => { setPlacing(!placing); if (placing) toast('Click the spot or fixture you want to write about'); });
+  $('[data-note]', node).addEventListener('click', () => { setDrawing(null); setPlacing(!placing); if (placing) toast('Click the spot or fixture you want to write about'); });
   box.addEventListener('pointerdown', e => {
+    if (drawing && e.button === 0) { e.preventDefault(); e.stopPropagation(); startDraw(e); return; }
     if (!placing || e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
     setPlacing(false); noteAt(e);
   }, true);
-  box.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],[data-grip],[data-lab],.lay-n,.lay-tools,.lay-edit')) noteAt(e); });
+  box.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],[data-grip],[data-lab],[data-draw],[data-dot],[data-corner],[data-more],[data-side-i],.lay-n,.lay-pin,.lay-tools,.lay-edit')) noteAt(e); });
 
   // Pull an edge onto a nearby wall or fixture edge, else to whole inches (or cm).
   function snap(it) {
@@ -261,7 +376,7 @@ export function layoutScreen(node, route) {
   // on pointerup, not click: closing the box that was open redraws the label in between
   box.addEventListener('pointerup', () => { const h = labHit; labHit = null; if (h && plan.items.some(i => i.id === h.id)) editLabel(h.id, h.f); });
   box.addEventListener('dblclick', e => {
-    const g = e.target.closest('[data-item]'), it = g && plan.items.find(i => i.id === g.dataset.item);
+    const g = !shaping && e.target.closest('[data-item]'), it = g && plan.items.find(i => i.id === g.dataset.item);
     if (it && !['entrance', 'checkout', 'endcap', 'corner'].includes(it.kind)) editLabel(it.id, 'name');
   });
 
@@ -273,6 +388,17 @@ export function layoutScreen(node, route) {
       labHit = null;
       if (e.target.closest('.lay-tools,.lay-edit')) return false;
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // commit a value being typed, while its fixture is still selected
+      closeNote();
+      const at = q => e.target.closest(`[data-${q}]`), num = (q, a) => +at(q).dataset[a];
+      if (shaping) {
+        act = at('corner') ? { how: 'corner', i: num('corner', 'corner') } : at('more') ? { how: 'more', i: num('more', 'more') } : at('side-i') ? { how: 'side', i: num('side-i', 'sideI') } : null;
+        if (act) { if (act.how === 'corner' && corner !== act.i) { corner = act.i; draw(); panel(); } return true; }
+        if (at('item') && at('item').dataset.item === shaping) return false;
+        shaping = null; sel = null; draw(); panel();
+      }
+      if (at('dot')) { act = { how: 'dot', i: num('dot', 'dot') }; return true; }
+      if (at('draw')) { act = { how: 'line' }; if (dsel !== at('draw').dataset.draw || sel) { dsel = at('draw').dataset.draw; sel = null; draw(); panel(); } return true; }
+      if (dsel) { dsel = null; draw(); panel(); }
       const lab = e.target.closest('[data-lab]');
       if (lab) { labHit = { id: lab.dataset.lab, f: e.target.dataset.f || 'name' }; return false; }
       const g = e.target.closest('[data-item]');
@@ -281,9 +407,32 @@ export function layoutScreen(node, route) {
       if (!act && sel) { sel = null; draw(); panel(); }
       return !!act;
     },
-    onStart() { base.hist.push(); const it = item(); act = { how: act, x: it.x, y: it.y, len: runLen(it) }; },
+    onStart() {
+      base.hist.push(); layer.classList.add('away');
+      const it = item();
+      if (act.how === 'more') { const p = shapePts(), q = p[(act.i + 1) % p.length], a = p[act.i]; p.splice(act.i + 1, 0, { x: (a.x + q.x) / 2, y: (a.y + q.y) / 2 }); corner = act.i + 1; act = { how: 'corner', i: corner, pts: p }; return; }
+      if (act.how === 'corner' || act.how === 'side') { act.pts = shapePts(); return; }
+      if (act.how) { act.p = clone(line().p); return; }
+      act = { how: act, x: it.x, y: it.y, len: runLen(it) };
+    },
+    onEnd() { layer.classList.remove('away'); placeNotes(); if (shaping || dsel) panel(); },
+    onClick() { act = null; },
     onMove(e, dx, dy) {
       const it = item(), k = fitNow.k;
+      if (act.how === 'corner') {
+        const p = act.pts[act.i], [x, y] = pullIn([p.x + dx / k, p.y + dy / k], act.pts.filter(q => q !== p).map(q => [q.x, q.y]), it);
+        setPts(act.pts.map(q => q === p ? { ...p, x, y } : q)); draw(); values(); return;
+      }
+      if (act.how === 'side') {
+        const p = act.pts[act.i], q = act.pts[(act.i + 1) % act.pts.length], flat = Math.abs(p.y - q.y) < 1, up = !flat && Math.abs(p.x - q.x) < 1;
+        const [x, y] = pullIn([p.x + (flat ? 0 : dx / k), p.y + (up ? 0 : dy / k)], act.pts.filter(o => o !== p && o !== q).map(o => [o.x, o.y]), it), mx = flat ? 0 : x - p.x, my = up ? 0 : y - p.y;
+        setPts(act.pts.map(o => o === p || o === q ? { ...o, x: o.x + mx, y: o.y + my } : o)); draw(); values(); return;
+      }
+      if (act.how === 'dot') { const d = line(), other = act.p.filter((_, i) => i !== act.i); d.p = act.p.map((q, i) => i === act.i ? (d.type === 'curve' && i === 1 ? floorAt(e) : pullIn([q[0] + dx / k, q[1] + dy / k], other)) : q); draw(); return; }
+      if (act.how === 'line') {
+        const xs = act.p.map(q => q[0]), ys = act.p.map(q => q[1]), mx = Math.max(-Math.min(...xs), Math.min(plan.w - Math.max(...xs), dx / k)), my = Math.max(-Math.min(...ys), Math.min(plan.d - Math.max(...ys), dy / k));
+        line().p = act.p.map(([x, y]) => [x + mx, y + my]); draw(); return;
+      }
       if (!it) return;
       if (act.how === 'move') { it.x = act.x + dx / k; it.y = act.y + dy / k; snap(it); clampItem(plan, it); }
       else {
@@ -301,21 +450,62 @@ export function layoutScreen(node, route) {
   const pick = (f, label, list, on) => `<label class="lay-f"><span>${label}</span><select class="field" data-pick="${f}">${Object.entries(list).map(([v, l]) => `<option value="${v}"${v === on ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const check = (f, label) => `<label class="lay-c"><input type="checkbox" data-c="${f}"> ${label}</label>`;
 
+  const corner3 = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`, act2 = { size: 0 }, near2 = (a, b) => Math.abs(a - b) < .1; // act2.size = the corner size typed last
   function panel() {
     const it = item();
     const units = `<div class="seg-tg" role="group" aria-label="Units"><button data-unit="ft">ft / in</button><button data-unit="cm">cm</button></div>`;
-    if (!it) {
+    const d = line(), sb = shaping && shapeBox(), size = sb && Math.min(unit === 'cm' ? 120 : 121.92, Math.round(Math.min(sb.w, sb.h) / 2));
+    if (shaping) {
+      const pts = shapePts(), p = pts[Math.min(corner, pts.length - 1)];
+      side.innerHTML = `<div class="lay-h"><button class="pill ac sm" data-shape-off>${icon('check')} Done</button>${units}</div>
+        <div class="ttl lay-ttl">Shape: ${esc(shaping === 'store' ? 'the store' : titleOf(plan, it))}</div>
+        <ul class="lay-how"><li><b>Drag a square</b> to move a corner</li><li><b>Drag a side</b> to make the area bigger or smaller</li><li><b>Drag a plus</b> to add a corner</li></ul>
+        <div class="lay-sub">The dark corner</div>
+        <div class="lay-kinds"><button data-how="square">${corner3('M3 21V3h18')} Square</button><button data-how="round">${corner3('M3 21V15A12 12 0 0 1 15 3h6')} Curved</button><button data-how="cut">${corner3('M3 21V14L14 3h7')} Slanted</button><button data-how="step">${corner3('M3 21V13h10V3h8')} Step in</button></div>
+        <div class="lay-g"><label class="lay-f"><span>Size of it</span><input class="field" data-size autocomplete="off" value="${L(p.r || act2.size || size)}"></label></div>
+        <div class="row lay-acts"><button class="pill flat sm" data-corner-del${pts.length < 4 ? ' disabled' : ''}>${icon('trash-2')} Remove corner</button><button class="pill flat sm" data-plain>Plain rectangle</button></div>
+        <div class="lay-warn"></div>`;
+      $$('[data-how]', side).forEach(b => b.classList.toggle('on', b.dataset.how === (p.r ? 'round' : 'square')));
+      const read = () => { const v = parseLen($('[data-size]', side).value, unit); if (v == null || v < 2 || v > 3000) { toast('Type a size like 2 ft or 60 cm', 'ac'); return null; } act2.size = v; return v; };
+      const set = next => { base.hist.push(); setPts(next); draw(); panel(); };
+      $$('[data-how]', side).forEach(b => b.addEventListener('click', () => { const v = read(); if (v) set(changeCorner(shapePts(), corner, b.dataset.how, v)); }));
+      $('[data-size]', side).addEventListener('change', () => { const v = read(), q = shapePts(); if (v && q[corner].r) set(changeCorner(q, corner, 'round', v)); });
+      $('[data-corner-del]', side).addEventListener('click', () => { const q = shapePts(); q.splice(corner, 1); corner = Math.max(0, corner - 1); set(q); });
+      $('[data-plain]', side).addEventListener('click', () => { base.hist.push(); if (shaping === 'store') delete plan.shape; else delete item().shape; corner = 0; draw(); panel(); });
+      $('[data-shape-off]', side).addEventListener('click', shapeOff);
+    } else if (d) {
+      side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
+        <div class="ttl lay-ttl">Drawn ${DRAW_KINDS[d.kind].label.toLowerCase()}</div>
+        <div class="row lay-acts"><button class="pill flat sm" data-del-line>${icon('trash-2')} Remove</button></div>
+        <label class="lay-f"><span>What is it?<small class="mut">optional</small></span><input class="field" data-l="name" autocomplete="off" value="${esc(d.name)}" placeholder="Curved bread shelf"></label>
+        <label class="lay-f"><span>It is a</span><select class="field" data-l="kind">${Object.entries(DRAW_KINDS).map(([k, o]) => `<option value="${k}"${k === d.kind ? ' selected' : ''}>${o.label}</option>`).join('')}</select></label>
+        <label class="lay-f"><span>${d.kind === 'wall' ? 'Thickness' : 'Depth'}</span><input class="field" data-l="dep" autocomplete="off" value="${L(d.dep)}"></label>
+        <div class="mut lay-note">${L(Math.round(drawLen(d) / 2.54) * 2.54)} long. ${d.type === 'pen' ? 'Drag it to move it.' : `Drag the dots to change it${d.type === 'curve' ? '; the middle one bends it' : ''}. Drag the line to move it.`}</div>`;
+      $$('[data-l]', side).forEach(i => i.addEventListener('change', () => {
+        const o = line(), f = i.dataset.l;
+        let v = f === 'name' ? i.value.trim().slice(0, 40) : i.value;
+        if (f === 'dep') { v = parseLen(i.value, unit); if (v == null || v < 2 || v > 300) { toast('Type a size like 2 ft or 60 cm', 'ac'); i.value = L(o.dep); return; } }
+        base.hist.push();
+        if (f === 'kind' && near2(o.dep, DRAW_KINDS[o.kind].dep)) o.dep = DRAW_KINDS[v].dep;
+        o[f] = v; draw(); panel();
+      }));
+      $('[data-del-line]', side).addEventListener('click', removeLine);
+    } else if (!it) {
       side.innerHTML = `<div class="lay-h"><div class="ttl">Store size</div>${units}</div>
         <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'top to bottom')}</div>
+        <button class="pill flat sm lay-storeshape" data-shape-store>${icon('move-diagonal')} Change the store's shape</button>
         <div class="lay-warn"></div>
-        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. Click a name or size on the drawing to type over it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
-        <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${L(runLen(i))}</span></button>`).join('')}</div>
+        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. Click a name or size on the drawing to type over it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere. <b>Draw</b> adds curved or straight walls and shelves.</div>
+        ${(plan.notes || []).length ? `<div class="lay-sub">Comments</div><div class="alist">${plan.notes.map((n, i) => `<button class="arow lay-cm" data-cm="${esc(n.id)}"><span class="lay-num">${i + 1}</span><span>${esc(n.text)}</span></button>`).join('')}</div>` : ''}
+        <div class="lay-sub">On this layout</div>
+        <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
     } else {
       const S = isShelving(it), k = KINDS[it.kind], aisle = it.kind === 'aisle';
       side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
         <div class="ttl lay-ttl"></div>
-        <div class="row lay-acts"><button class="pill flat sm" data-turn>${icon('refresh-cw')} Turn 90°</button><button class="pill flat sm" data-dup>${icon('copy')} Copy</button><button class="pill flat sm" data-del>${icon('trash-2')} Remove</button></div>
+        <div class="row lay-acts"><button class="pill flat sm" data-turn>${icon('refresh-cw')} Turn 90°</button><button class="pill flat sm" data-dup>${icon('copy')} Copy</button>${shapeable(it) ? `<button class="pill flat sm" data-shape>${icon('move-diagonal')} Shape</button>` : ''}<button class="pill flat sm" data-del>${icon('trash-2')} Remove</button></div>
+        <div class="ip" hidden></div>
         <div class="lay-warn"></div>
         ${it.kind === 'entrance' || it.kind === 'checkout' ? '' : field('name', 'Name', S ? 'optional' : '')}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
@@ -345,9 +535,23 @@ export function layoutScreen(node, route) {
       clampItem(plan, x); draw(); panel();
     }));
     $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { base.hist.push(); item()[s.dataset.pick] = s.value; draw(); }));
+    if (it && !shaping) showPics();
+    $$('[data-cm]', side).forEach(b => b.addEventListener('click', () => showNote(b.dataset.cm)));
+    $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); }));
+    const ss = $('[data-shape-store]', side), sh = $('[data-shape]', side);
+    if (ss) ss.addEventListener('click', () => shapeOn('store'));
+    if (sh) sh.addEventListener('click', () => shapeOn(sel));
     const lk = $('[data-look]', side);
     if (lk) lk.addEventListener('change', () => { base.hist.push(); item().look = lk.value; draw(); });
     values(); status(); draw();
+  }
+
+  // The photos of the selected fixture, at the top of the side panel.
+  function showPics() {
+    const it = item(), n = $('.ip', side);
+    if (!itemPics || !it || !n) return;
+    n.hidden = false;
+    itemPics.panel(n, it, titleOf(plan, it), list => { base.hist.push(); it.pics = list; showPics(); });
   }
 
   // Put the current numbers in the boxes without rebuilding them, so Tab moves on to the next box.
@@ -355,7 +559,7 @@ export function layoutScreen(node, route) {
     const it = item(), b = it && bounds(it);
     const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
     $$('[data-f]', side).forEach(i => { i.value = v[i.dataset.f] ?? ''; });
-    if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); $('.lay-ttl', side).textContent = titleOf(plan, it); }
+    if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); if (!shaping) $('.lay-ttl', side).textContent = titleOf(plan, it); }
   }
   function status() {
     const s = $('.lay-state', side);
@@ -403,12 +607,14 @@ export function layoutScreen(node, route) {
   function duplicate(it = item()) {
     base.hist.push();
     const c = { ...clone(it), id: newId(plan), ...(isShelving(it) ? { from: null } : {}) };
-    delete c.had; if (isShelving(c)) c.name = '';
+    delete c.had; delete c.pics; if (isShelving(c)) c.name = '';
     placeNext(plan, c, it); put(c);
     toast(isShelving(c) ? `${titleOf(plan, c)} added with empty shelves` : `${titleOf(plan, c)} copied. Drag it where it goes.`);
   }
+  function removeLine() { base.hist.push(); plan.draws = plan.draws.filter(o => o.id !== dsel); if (!plan.draws.length) delete plan.draws; dsel = null; draw(); panel(); toast('Removed. Undo brings it back.'); }
   function remove() { base.hist.push(); plan.items = plan.items.filter(i => i.id !== sel); sel = null; draw(); panel(); toast('Removed. Undo brings it back.'); }
   $$('[data-add]', node).forEach(b => b.addEventListener('click', () => {
+    setDrawing(null); shaping = null; dsel = null;
     base.hist.push();
     const wall = b.dataset.add === 'wall', it = newItem(plan, wall ? 'aisle' : b.dataset.add);
     if (wall) Object.assign(it, { sides: 1, capA: false, capB: false, dep: 60.96, name: 'Wall shelf' });
@@ -423,7 +629,7 @@ export function layoutScreen(node, route) {
   $('[data-save]', node).addEventListener('click', () => base.save());
 
   // ---------- open a layout: from a file, or from a link ----------
-  function open(next) { entranceDown(next); base.hist.push(); plan = next; sel = null; drawNotes(); draw(); panel(); }
+  function open(next) { entranceDown(next); base.hist.push(); plan = next; sel = null; dsel = null; shaping = null; openNote = null; drawNotes(); draw(); panel(); }
   const file = $('[data-open]', node);
   file.addEventListener('change', async () => {
     try { open(readPlan(await file.files[0].text(), st)); toast('Layout opened. Undo brings the old one back.'); }
@@ -461,10 +667,12 @@ export function layoutScreen(node, route) {
     if (!node.isConnected) return;
     if (link && st.photos !== code) { st.photos = code; persist(); }
     if (pics) pics.destroy();
-    pics = picsStrip($('.lay-pics', node), code, list, () => plan, () => { picBtn.classList.toggle('on', pics.open); $$('.lay-n', layer).forEach(d => d.classList.toggle('hl', pics.isFor(d.pos))); });
+    pics = picsStrip($('.lay-pics', node), code, list, () => plan, () => { picBtn.classList.toggle('on', pics.open); $$('.lay-n,.lay-pin', layer).forEach(d => d.classList.toggle('hl', pics.isFor(d.pos))); });
     picBtn.hidden = false;
     if (!writing) drawNotes();
     if (link) pics.show(0);
+    try { const got = await loadItemPics(code, plan); if (!node.isConnected) { got.destroy(); return; } if (itemPics) itemPics.destroy(); itemPics = got; if (item()) showPics(); else if (!shaping && !dsel) panel(); }
+    catch (e) { /* a set from before photos were linked to fixtures */ }
   }
   picBtn.addEventListener('click', () => { if (pics.open) pics.hide(); else pics.show(0); });
 
@@ -502,8 +710,13 @@ export function layoutScreen(node, route) {
     else if (ctrl && key.toLowerCase() === 's') { e.preventDefault(); base.save(); }
     else if (ctrl && it && key.toLowerCase() === 'c' && !String(getSelection())) { e.preventDefault(); clip = it.id; toast(`${titleOf(plan, it)} copied. Paste to add it.`); }
     else if (ctrl && key.toLowerCase() === 'v' && plan.items.some(i => i.id === clip)) { e.preventDefault(); duplicate(plan.items.find(i => i.id === clip)); }
-    else if (it && !ctrl && !e.altKey && !e.repeat && key.toLowerCase() === 'r') { e.preventDefault(); turn(); }
-    else if (it && (key === 'Delete' || key === 'Backspace')) { e.preventDefault(); remove(); }
+    else if (it && !shaping && !ctrl && !e.altKey && !e.repeat && key.toLowerCase() === 'r') { e.preventDefault(); turn(); }
+    else if (it && !shaping && (key === 'Delete' || key === 'Backspace')) { e.preventDefault(); remove(); }
+    else if (key === 'Escape' && drawing) setDrawing(null);
+    else if (key === 'Escape' && shaping) shapeOff();
+    else if (key === 'Escape' && openNote != null) closeNote();
+    else if (key === 'Escape' && dsel) { dsel = null; draw(); panel(); }
+    else if (dsel && (key === 'Delete' || key === 'Backspace')) { e.preventDefault(); removeLine(); }
     else if (placing && key === 'Escape') setPlacing(false);
     else if (it && key === 'Escape') { sel = null; draw(); panel(); }
     else if (it && /^Arrow/.test(key)) {
@@ -517,7 +730,7 @@ export function layoutScreen(node, route) {
   addEventListener('keydown', base.key);
   const ro = new ResizeObserver(draw); ro.observe(box);
   const leave0 = base.leave;
-  base.leave = () => { if (writing) writing.finish(); ro.disconnect(); if (pics) pics.destroy(); leave0(); };
+  base.leave = () => { if (writing) writing.finish(); ro.disconnect(); if (pics) pics.destroy(); if (itemPics) itemPics.destroy(); leave0(); };
   drawNotes(); panel();
   if (route.photos || st.photos) usePics(route.photos || st.photos, !!route.photos);
   if (route.open) setTimeout(() => openLink(route.open));
