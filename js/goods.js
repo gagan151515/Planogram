@@ -4,10 +4,13 @@
 import { estimateDims } from './formsheet.js';
 
 export const COOLER = ['Chilled Dairy', 'Chilled (Non-Dairy)'];
-// What each kind of fixture offers in its product list. A fixture that isn't here offers everything.
-// Freezers and dry goods aisles come later: add their categories here.
+const FROZEN = ['Frozen'];
+// What each part of the store offers in its product list. Dry shelves (DRY) take every category that isn't cold,
+// so a new category in the list shows up there.
 export const FITS = {
   cooler: COOLER,
+  frozen: FROZEN,
+  cold: [...COOLER, ...FROZEN], // one wall with both chilled and frozen doors
   drinks: [...COOLER, 'Beverage'], // cooler endcaps: also the drinks that are on the shelves in the aisles
 };
 const LAST = [...COOLER, 'Frozen', 'Uncategorized']; // after the dry categories on an aisle
@@ -23,17 +26,28 @@ const ICONS = {
   Breakfast: 'croissant', 'Snacks Plain & Salty': 'popcorn', 'Snacks Sweet': 'cookie', Beverage: 'cup-soda', Frozen: 'snowflake', 'Chilled Dairy': 'snowflake', 'Chilled (Non-Dairy)': 'snowflake',
 };
 
-export const fits = (p, scope) => !FITS[scope] || FITS[scope].includes(p.cat);
+export const fits = (p, scope) => (scope === 'dry' ? !FITS.cold.includes(p.cat) : !FITS[scope] || FITS[scope].includes(p.cat));
+export const SCOPE_NAME = { cooler: 'cooler items', drinks: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items' };
 
-// The choices above the product list. A cooler shows its subcategories straight away; an aisle shows the main
+// Which part of the store a fixture is. kind: aisle, cooler, multideck, end or coldcap. A freezer is one by its look
+// or its name, a cooler door also by its temperature. zones: the temperature of each door.
+export function scopeOf({ kind, look = '', name = '', zones = [] }) {
+  if (kind === 'coldcap') return 'drinks';
+  if (look === 'freezer' || kind !== 'end' && look !== 'shelves' && /freezer|frozen/i.test(name)) return 'frozen';
+  if (kind !== 'cooler') return kind === 'multideck' ? 'cooler' : 'dry';
+  const iced = zones.filter(z => z === 'Frozen').length;
+  return !iced ? 'cooler' : iced === zones.length ? 'frozen' : 'cold';
+}
+
+// The choices above the product list. A cooler or freezer shows its subcategories straight away; an aisle shows the main
 // categories, and the subcategories of the one that is picked. [{ key, label, icon, n, has(p) }]
 export function choices(products, scope, cat) {
   const list = products.filter(p => fits(p, scope)), count = (key, of) => { const m = new Map(); of.forEach(p => { const k = key(p); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m]; };
   const subs = (of, c) => count(p => p.sub, of.filter(p => p.cat === c)).sort((a, b) => /^Other/.test(a[0]) - /^Other/.test(b[0]) || b[1] - a[1])
     .map(([s, n]) => ({ key: `${c}|${s}`, label: s === 'Beverage' && c !== s ? 'Chilled drinks' : s, icon: '', n, has: p => p.cat === c && p.sub === s }));
   const main = (c, n) => ({ key: c, label: c, icon: ICONS[c] || 'shopping-bag', n, has: p => p.cat === c });
-  const all = { key: 'all', label: scope === 'cooler' ? 'All cooler items' : 'All', icon: scope ? 'snowflake' : 'shopping-bag', n: list.length, has: () => true };
-  if (scope === 'cooler') return [all, ...FITS.cooler.flatMap(c => subs(list, c))];
+  const all = { key: 'all', label: scope && scope !== 'drinks' ? `All ${SCOPE_NAME[scope]}` : 'All', icon: FITS[scope] ? 'snowflake' : 'shopping-bag', n: list.length, has: () => true };
+  if (['cooler', 'frozen', 'cold'].includes(scope)) return [all, ...FITS[scope].flatMap(c => subs(list, c))];
   if (scope === 'drinks') {
     const isDrink = p => p.cat === 'Beverage' || p.cat === COOLER[1] && /^(Beverage|Juice)/.test(p.sub || '');
     return [all, { key: 'drinks', label: 'Drinks', icon: 'cup-soda', n: list.filter(isDrink).length, has: isDrink }, ...FITS.cooler.flatMap(c => subs(list, c)).sort((a, b) => /Beverage|Juice/.test(b.key) - /Beverage|Juice/.test(a.key))];
