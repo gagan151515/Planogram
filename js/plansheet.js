@@ -6,6 +6,7 @@ import { fillHex } from './data.js';
 import { esc } from './util.js';
 import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapsOf, firstNo, lookOf, cornerPath, sideAt, endAt, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
+import { cornersOf, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
 const INK = '#2a1f1c', RED = '#8a2a2a', COLD = '#e6eceb', LETTER = { cooler: 'C', multideck: 'F' };
 const two = n => String(n).padStart(2, '0');
@@ -19,9 +20,19 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     const turn = r.h > r.w * 1.15, size = Math.min(max, (turn ? r.w : r.h) * .72, ((turn ? r.h : r.w) - 3) / (t.length * wide));
     return size < min ? '' : `<text transform="translate(${r.x + r.w / 2},${r.y + r.h / 2})${turn ? ' rotate(-90)' : ''}" y="${size * .35}" text-anchor="middle" font-size="${size}" fill="${INK}" pointer-events="none" ${attr}>${esc(t)}</text>`;
   };
+  // the part of an outline where its name fits, as large as possible
+  const shapeLabel = (it, t) => {
+    const b = body(it), poly = outlinePoly(cornersOf(it.shape, b)), long = t.length * 7.2 + 4;
+    for (const f of [1, .8, .6, .45]) for (const turn of b.h > b.w ? [1, 0] : [0, 1]) {
+      const w = (turn ? 14 : long) * f / k, h = (turn ? long : 14) * f / k, at = labelSpot(poly, b, w, h);
+      if (at) return px({ x: at[0] - w / 2, y: at[1] - h / 2, w, h });
+    }
+    return px(b);
+  };
   const taken = plan.items.map(it => px(bounds(it))), names = [];
   let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan of ${esc(name)}">`;
-  s += rect(px({ x: 0, y: 0, w: plan.w, h: plan.d }), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
+  const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
+  s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
   plan.items.forEach(it => {
     const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = LETTER[it.kind] ? it.kind : '';
     const cold = goes || (o.real && no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
@@ -34,6 +45,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     caps(it).forEach(c => end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
     if (it.kind === 'endcap') { const i = endcapsOf(plan).indexOf(it) + 1; end(b, 'E' + i, 'E' + i); s += '</g>'; return; }
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, b.x, b.y, b.w, b.h)}" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="fx"/>`;
+    else if (it.shape) s += path(it.shape, body(it), `fill="${fill}" stroke="#a39a8c" stroke-width=".8" class="fx"`);
     else s += rect(b, `fill="${fill}" stroke="${isShelving(it) ? INK : '#a39a8c'}" stroke-width="${isShelving(it) ? 1.1 : .8}" ${no ? `class="aisle-body" data-fill="${fill}" data-line="${INK}"` : 'class="fx"'}`);
     if (isShelving(it)) {
       const sides = no && it.sides !== 1 ? 2 : 1, step = (it.v ? b.h : b.w) / it.n, deep = (it.v ? b.w : b.h) / sides;
@@ -61,8 +73,12 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${live ? '' : `<g data-lab="${esc(it.id)}"><title>Click to change the name or the size</title><rect data-f="name" x="${-w / 2}" y="-9.5" width="${w}" height="11"/><rect data-f="len" x="${-w / 2}" y="1.5" width="${w}" height="8"/></g>`}${t ? `<text y="0" font-size="9" font-weight="700"${own ? '' : ' fill="#a39a8c"'}>${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);
       }
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
-    else s += label(b, titleOf(plan, it).toUpperCase(), it.kind === 'entrance' ? 9 : 10, it.kind === 'entrance' ? 'font-weight="700" style="fill:#fff"' : 'font-weight="600"', 4, .72);
+    else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), it.kind === 'entrance' ? 9 : 10, it.kind === 'entrance' ? 'font-weight="700" style="fill:#fff"' : 'font-weight="600"', 4, .72);
     s += '</g>';
+  });
+  (plan.draws || []).forEach(o => {
+    const line = drawPath(o, X, Y), w = Math.max(2.5, o.dep * k), m = drawMiddle(o), p = (width, stroke) => `<path d="${line}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
+    s += `<g data-draw="${esc(o.id)}">${p(w, INK)}${o.kind === 'shelf' ? p(Math.max(.8, w - 2.2), '#fff') : ''}${o.name ? `<text x="${X(m[0])}" y="${Y(m[1]) + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="${INK}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${esc(o.name.toUpperCase())}</text>` : ''}</g>`;
   });
   s += names.join('');
   if (live) {

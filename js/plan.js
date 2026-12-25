@@ -2,11 +2,13 @@
 // st.planDraft = the layout being worked on. st.plan = the final one, shown on the store map.
 // plan.notes = text typed on the layout, [{ id, x, y, text, to }]. Only the editor shows them.
 //   to = what the note is about: the id of a fixture, or a spot [x, y]. Without it, the nearest fixture (spotOf).
+// plan.shape = the outline of the store, else a rectangle. plan.draws = walls and shelves drawn by hand (js/shapes.js).
 // A plan is { w, d, items }. Each item has its top-left corner (x, y), measured from the left and top walls
 // (top = top of the plan). The entrance belongs at the bottom: entranceDown() turns a layout that has it elsewhere.
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
 //   Everything else: `len` × `dep`. A corner shelf also has `at` (the corner it fills: tl, tr, bl, br) and `front`.
-//   v = it runs front to back on the plan (vertical).
+//   v = it runs front to back on the plan (vertical). shape = its own outline, else a rectangle (js/shapes.js).
+//   pics = photos picked by hand for this fixture, instead of the ones that came with the set (js/itempics.js).
 //   Side A of an aisle is its left (or top) side and end A its top (or left) end. After the layout was turned it can be
 //   the other way round: flipS = side A is right (or bottom), flipE = end A is bottom (or right).
 // Links to the saved planograms, so products stay where they are:
@@ -14,6 +16,7 @@
 //   aisle.from = aisle number now (null = new). cooler/multideck: from = first door now, had = how many.
 
 import { overRows } from './flow.js';
+import { cornersOf, outlinePoly, inside, turnShape, readShape, readDraws, drawLen, DRAW_KINDS, DRAW_TYPES } from './shapes.js';
 const FT = 30.48;
 export const CAP = 2 * FT; // GUESS: how far an endcap sticks out past the end of an aisle
 
@@ -59,6 +62,8 @@ export function cornerPath(it, x, y, w, h) {
   return it.front === 'curved' ? `M${p(0, 0)} L${p(w, 0)} L${p(w, t)} Q${p(t, t)} ${p(t, h)} L${p(0, h)} Z` : `M${p(0, 0)} L${p(w, 0)} L${p(0, h)} Z`;
 }
 export const isShelving = it => it.n != null;
+// Areas and tables can have any outline. Shelving keeps its straight sections; curved shelves are drawn by hand.
+export const shapeable = it => it.kind === 'box' || it.kind === 'checkout';
 const near = (a, b) => Math.abs(a - b) < .05;
 
 // ---------- measurements ----------
@@ -120,9 +125,18 @@ const hit = (a, b, e = 1) => a.x + a.w > b.x + e && b.x + b.w > a.x + e && a.y +
 // Ids of fixtures that stand on top of each other or do not fit inside the walls.
 export function problems(plan) {
   const bs = plan.items.map(it => [it.id, bounds(it)]), overlap = new Set(), outside = new Set();
+  const poly = plan.items.map(it => it.shape ? outlinePoly(cornersOf(it.shape, body(it))) : null), floor = plan.shape && outlinePoly(cornersOf(plan.shape, { x: 0, y: 0, w: plan.w, h: plan.d }));
+  // with an outline of its own, a fixture may stand in the part that was cut away: look at points where the boxes meet
+  const meet = (i, b, j, b2) => {
+    if (!poly[i] && !poly[j]) return true;
+    const x = Math.max(b.x, b2.x), y = Math.max(b.y, b2.y), w = Math.min(b.x + b.w, b2.x + b2.w) - x, h = Math.min(b.y + b.h, b2.y + b2.h) - y;
+    for (let m = 0; m < 12; m++) for (let n = 0; n < 12; n++) { const px = x + w * (m + .5) / 12, py = y + h * (n + .5) / 12; if ((!poly[i] || inside(poly[i], px, py)) && (!poly[j] || inside(poly[j], px, py))) return true; }
+    return false;
+  };
   bs.forEach(([id, b], i) => {
     if (b.x < -1 || b.y < -1 || b.x + b.w > plan.w + 1 || b.y + b.h > plan.d + 1) outside.add(id);
-    bs.slice(i + 1).forEach(([id2, b2]) => { if (hit(b, b2)) { overlap.add(id); overlap.add(id2); } });
+    if (floor && (poly[i] || [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => ({ x: b.x + b.w * u, y: b.y + b.h * v }))).some(p => { const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return !inside(floor, p.x + (c.x - p.x) * .04, p.y + (c.y - p.y) * .04); })) outside.add(id);
+    bs.slice(i + 1).forEach(([id2, b2], j) => { if (hit(b, b2) && meet(i, b, i + 1 + j, b2)) { overlap.add(id); overlap.add(id2); } });
   });
   return { overlap, outside };
 }
@@ -156,6 +170,7 @@ function turnNote(n, w, d) {
 function turnKind(it) {
   if (it.kind === 'aisle') { const f = it.v ? 'flipE' : 'flipS'; if (it[f]) delete it[f]; else it[f] = true; }
   if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
+  if (it.shape) it.shape = turnShape(it.shape);
   it.v = !it.v;
 }
 export function turnItem(plan, it) {
@@ -173,6 +188,8 @@ export function turnPlan(plan) {
     it.x = d - b.y - b.h; it.y = b.x;
   });
   if (plan.notes) plan.notes = plan.notes.map(n => turnNote(n, w, d));
+  if (plan.shape) plan.shape = turnShape(plan.shape);
+  (plan.draws || []).forEach(o => { o.p = o.p.map(([x, y]) => [d - y, x]); });
   plan.w = d; plan.d = w; plan.turns = ((plan.turns || 0) + 1) % 4;
 }
 // Where a note at [x, y] of the layout as it was first drawn is now.
@@ -397,6 +414,7 @@ export function readPlan(text, st) {
       }
     } else {
       it.len = num(o.len, 30, 9000, it.len);
+      if (shapeable(it) && readShape(o.shape)) it.shape = readShape(o.shape);
       if (it.kind === 'corner') {
         it.shelves = Math.round(num(o.shelves, 1, 12, it.shelves));
         if (Object.hasOwn(CORNER_AT, o.at)) it.at = o.at;
@@ -405,6 +423,9 @@ export function readPlan(text, st) {
     }
     plan.items.push(it);
   });
+  if (readShape(src.shape)) plan.shape = readShape(src.shape);
+  const draws = readDraws(src.draws, plan.w, plan.d);
+  if (draws.length) plan.draws = draws;
   (Array.isArray(src.notes) ? src.notes : []).slice(0, 200).forEach((n, i) => {
     if (n && str(n.text, 1000).trim()) plan.notes.push({ id: 'n' + (i + 1), x: num(n.x, 0, plan.w, 0), y: num(n.y, 0, plan.d, 0), text: str(n.text, 1000).trim() });
   });
@@ -444,10 +465,14 @@ export function spotOf(plan, n, q) {
 // Every measurement and note as plain text, to paste in a message. spot(note) says what a note points at.
 export function planText(name, plan, unit, spot = n => spotOf(plan, n)) {
   const L = (v, s) => fmtLen(v, unit, s);
-  return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep`, ...plan.items.map(it => {
+  const outline = (shape, b) => shape ? `, outline from its top left corner: ${cornersOf(shape, { x: 0, y: 0, w: b.w, h: b.h }).map(p => `(${L(p.x)}, ${L(p.y)}${p.r ? `, rounded ${L(p.r)}` : ''})`).join(' ')}` : '';
+  return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep${outline(plan.shape, { w: plan.w, h: plan.d })}`, ...plan.items.map(it => {
     const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}`;
     const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
-    return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall`;
+    return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall${outline(it.shape, body(it))}`;
+  }), ...(plan.draws || []).map((o, i) => {
+    const p = o.type === 'pen' && o.p.length > 12 ? Array.from({ length: 12 }, (_, j) => o.p[Math.round(j * (o.p.length - 1) / 11)]) : o.p;
+    return `Drawn ${i + 1}${o.name ? ` (${o.name})` : ''}: ${DRAW_TYPES[o.type].toLowerCase()} ${DRAW_KINDS[o.kind].label.toLowerCase()}, ${L(drawLen(o))} long, ${L(o.dep)} ${o.kind === 'wall' ? 'thick' : 'deep'}, through ${p.map(q => `(${L(q[0])}, ${L(q[1])})`).join(' ')} from the left and top walls`;
   }), ...(plan.notes || []).map((n, i) => {
     const c = spot(n), p = c && !c.it ? c : n;
     return `Note ${i + 1}${c && c.it ? ` (about ${titleOf(plan, c.it)}${isShelving(c.it) && c.it.name ? `, ${c.it.name}` : ''})` : ''}, ${L(p.x)} from left wall, ${L(p.y)} from top wall: ${n.text.replace(/\s*\n\s*/g, ' / ')}`;

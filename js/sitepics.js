@@ -12,6 +12,12 @@ async function fetchLocked(set, file, key) {
   return unlockBytes(new Uint8Array(await r.arrayBuffer()), key);
 }
 
+// One file of the set in a code "<set>.<key>".
+export function photoBytes(code, file) {
+  const m = CODE.exec(code || '');
+  return m ? fetchLocked(m[1], file, m[2]) : Promise.reject(new Error('not a photo link'));
+}
+
 // Read what is in a set: [{ note, title, ask, pics: [{ file, label }] }]. `note` is the text of the layout note it belongs to,
 // and `at` ([x, y] in cm) tells apart notes with the same text. `to` = what the note points at (spotOf in js/plan.js).
 // An entry without pictures only says where its note points.
