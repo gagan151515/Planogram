@@ -47,7 +47,7 @@ export function layoutScreen(node, route) {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
     fitNow = fitPlan(plan, W, H, PAD);
-    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, real: realFixtures(st), pad: PAD });
+    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, real: realFixtures(st), pad: PAD, unit });
     placeNotes();
     const svg = $('svg', art), { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
     const pr = problems(plan);
@@ -67,6 +67,8 @@ export function layoutScreen(node, route) {
       s += `<rect class="lay-grip" data-grip x="${hx - (it.v ? 14 : 6)}" y="${hy - (it.v ? 6 : 14)}" width="${it.v ? 28 : 12}" height="${it.v ? 12 : 28}" rx="6" style="cursor:${it.v ? 'ns' : 'ew'}-resize"><title>Drag to make it longer or shorter</title></rect>`;
     }
     svg.insertAdjacentHTML('beforeend', s);
+    const lab = it && $(`[data-lab="${it.id}"]`, art);
+    if (lab) { const r = lab.getBoundingClientRect(), o = box.getBoundingClientRect(); busy.push([r.left - o.left, r.top - o.top, r.width, r.height]); }
     placeTools(busy);
     $$('[data-hit]', side).forEach(r => r.classList.toggle('hl', r.dataset.hit === sel));
     const warn = $('.lay-warn', side);
@@ -80,8 +82,8 @@ export function layoutScreen(node, route) {
   const tools = $('.lay-tools', node);
   function placeTools(busy) {
     const it = item();
-    tools.hidden = !it;
-    if (!it) return;
+    tools.hidden = !it || !!editing;
+    if (tools.hidden) return;
     const b = bounds(it), { k, ox, oy } = fitNow, w = tools.offsetWidth, h = tools.offsetHeight, G = 14;
     const x = ox + b.x * k, y = oy + b.y * k, bw = b.w * k, bh = b.h * k, mid = x + bw / 2 - w / 2, up = y - h - G, down = y + bh + G;
     const fit = ([l, t]) => [Math.max(0, Math.min(box.clientWidth - w, l)), Math.max(0, Math.min(box.clientHeight - h, t))];
@@ -216,7 +218,7 @@ export function layoutScreen(node, route) {
     e.preventDefault(); e.stopPropagation();
     setPlacing(false); noteAt(e);
   }, true);
-  box.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],[data-grip],.lay-n,.lay-tools')) noteAt(e); });
+  box.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],[data-grip],[data-lab],.lay-n,.lay-tools,.lay-edit')) noteAt(e); });
 
   // Pull an edge onto a nearby wall or fixture edge, else to whole inches (or cm).
   function snap(it) {
@@ -231,17 +233,52 @@ export function layoutScreen(node, route) {
     one(b.y, b.h, [0, plan.d, ...others.flatMap(o => [o.y, o.y + o.h])], 'y');
   }
 
+  // ---------- typing over a name or size on the drawing ----------
+  let editing = null, labHit = null; // labHit = the label under the pointer when the button went down
+  function closeLabel() { if (!editing) return; const d = editing.d; editing = null; d.remove(); draw(); }
+  function editLabel(id, f) {
+    closeLabel();
+    sel = id; panel();
+    const it = item(), S = isShelving(it);
+    const at = ($(`[data-lab="${id}"]`, art) || $(`[data-item="${id}"]`, art)).getBoundingClientRect(), r = box.getBoundingClientRect();
+    const inp = (k, label, w) => `<label><span>${label}</span><input class="field" data-e="${k}" autocomplete="off" style="width:${w}px"></label>`;
+    const d = el(`<div class="lay-edit card">${inp('name', S ? titleOf(plan, it) : 'Name', 190)}${inp('len', 'Length', 86)}<i>×</i>${inp('dep', 'Depth', 86)}</div>`);
+    const show = () => { const v = { name: it.name, len: L(runLen(it)), dep: L(it.dep) }; $$('[data-e]', d).forEach(i => { i.value = v[i.dataset.e]; }); };
+    editing = { d }; box.append(d); tools.hidden = true; show();
+    d.style.left = Math.max(0, Math.min(box.clientWidth - d.offsetWidth, at.left + at.width / 2 - r.left - d.offsetWidth / 2)) + 'px';
+    d.style.top = Math.max(0, Math.min(box.clientHeight - d.offsetHeight, at.top + at.height / 2 - r.top - d.offsetHeight / 2)) + 'px';
+    $$('[data-e]', d).forEach(i => {
+      i.addEventListener('focus', () => i.select());
+      i.addEventListener('change', () => { if (item() === it) typed(i.dataset.e, i.value); show(); });
+      i.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.stopPropagation(); show(); closeLabel(); }
+        if (e.key === 'Enter') { i.blur(); closeLabel(); }
+      });
+    });
+    d.addEventListener('focusout', () => setTimeout(() => { if (editing && editing.d === d && !d.contains(document.activeElement)) closeLabel(); }));
+    $(`[data-e="${f}"]`, d).focus();
+  }
+  // on pointerup, not click: closing the box that was open redraws the label in between
+  box.addEventListener('pointerup', () => { const h = labHit; labHit = null; if (h && plan.items.some(i => i.id === h.id)) editLabel(h.id, h.f); });
+  box.addEventListener('dblclick', e => {
+    const g = e.target.closest('[data-item]'), it = g && plan.items.find(i => i.id === g.dataset.item);
+    if (it && !['entrance', 'checkout', 'endcap', 'corner'].includes(it.kind)) editLabel(it.id, 'name');
+  });
+
   // Dragging: listeners sit on the box, because the drawing inside is replaced on every move.
   let act = null;
   drag(box, {
     threshold: 3,
     filter: e => {
-      if (e.target.closest('.lay-tools')) return false;
+      labHit = null;
+      if (e.target.closest('.lay-tools,.lay-edit')) return false;
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // commit a value being typed, while its fixture is still selected
+      const lab = e.target.closest('[data-lab]');
+      if (lab) { labHit = { id: lab.dataset.lab, f: e.target.dataset.f || 'name' }; return false; }
       const g = e.target.closest('[data-item]');
       act = e.target.closest('[data-grip]') ? 'size' : g ? 'move' : null;
       if (act === 'move' && sel !== g.dataset.item) { sel = g.dataset.item; draw(); panel(); }
       if (!act && sel) { sel = null; draw(); panel(); }
-      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // commit a value being typed
       return !!act;
     },
     onStart() { base.hist.push(); const it = item(); act = { how: act, x: it.x, y: it.y, len: runLen(it) }; },
@@ -271,7 +308,7 @@ export function layoutScreen(node, route) {
       side.innerHTML = `<div class="lay-h"><div class="ttl">Store size</div>${units}</div>
         <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'top to bottom')}</div>
         <div class="lay-warn"></div>
-        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
+        <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. Click a name or size on the drawing to type over it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere.</div>
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${L(runLen(i))}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
     } else {
