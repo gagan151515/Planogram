@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { state, PIDS, storeFill, persist, findStore } from './data.js';
+import { state, storeFill, persist, findStore } from './data.js';
 import { remote, userEmail, signOut, flush } from './storage.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
@@ -28,7 +28,7 @@ export function homeScreen(node, route = {}) {
   const ec = S.endcap;
   const lastSend = ec.sends[ec.sends.length - 1];
   node.classList.add('home');
-  node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><span class="pill">${icon('package')} Products · ${PIDS.length}</span>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
+  node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('list')} Item list</a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
   <div class="home-head"><h1>Pick a store</h1><div class="sub mut">${S.stores.length} stores · or open the endcap you send to all of them</div></div>
   <div class="stores">${S.stores.map((st, i) => {
     const f = storeFill(st), dots = f >= 60 ? 3 : f >= 20 ? 2 : f > 0 ? 1 : 0;

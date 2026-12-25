@@ -9,6 +9,7 @@ import { aisleScreen, coolerScreen, endScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
 import { ideasScreen } from './ideas.js';
+import { itemsScreen } from './items.js';
 import { layoutScreen } from './layout.js';
 
 const app = $('#app');
@@ -45,11 +46,12 @@ function parse() {
   if (parts[0] === 'photos') { history.replaceState(null, '', '#/'); return { name: 'home', photos: parts[1] || '' }; }
   if (parts[0] === 'endcap') return { name: 'endcap' };
   if (parts[0] === 'history') return { name: 'history' };
+  if (parts[0] === 'items') return { name: 'items' };
   if (parts[0] === 'ideas') return { name: 'ideas' };
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen, items: itemsScreen };
 
 // The pages visited in this tab, so Back returns to the page you came from.
 const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();
