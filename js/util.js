@@ -90,3 +90,7 @@ export function history(get, set, onChange) {
     get size() { return stack.length; },
   };
 }
+
+// Search text: capitals, accents, apostrophes, hyphens and & don't matter ("lays" finds Lay's, "cocacola" finds Coca-Cola).
+export const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f'’‘`&-]/g, '').toLowerCase();
+export const wordsOf = q => plain(q).split(/\s+/).filter(Boolean);

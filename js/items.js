@@ -6,7 +6,7 @@ import { state } from './data.js';
 import { loadItems } from './storage.js';
 import { advisor, YES, MAYBE, NO } from './suggest.js';
 import { COOLER } from './goods.js';
-import { esc, $, $$ } from './util.js';
+import { esc, $, $$, plain, wordsOf } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
@@ -26,12 +26,15 @@ const picked = v => Object.keys(view.store).filter(i => view.store[i] === v).map
 
 const cool = r => (COOLER.indexOf(r[CAT]) + 3) % 3; // cooler categories first: dairy 0, non-dairy 1, the rest 2
 
+// The two pages of Products. js/fixlist.js is the other one.
+export const itemTabs = on => `<div class="seg-tg" role="group" aria-label="Products">${[['list', '#/items', 'All products'], ['fix', '#/items/fix', 'Needs fixing']].map(([k, to, l]) => `<button data-nav="${to}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+
 export function itemsScreen(node) {
   const stores = state().stores, names = stores.map(s => s.name.replace(/^LFM\s+/, ''));
   let rows = [], shown = [], drawn = 0, menu = null, tips = new Map();
   node.innerHTML = topbar([['Planogram', '#/'], ['Products']], '') + `
   <div class="card items">
-    <div class="it-bar">
+    <div class="it-bar">${itemTabs('list')}
       <label class="it-find">${icon('search')}<input id="it-q" type="search" placeholder="Search name or PLU" aria-label="Search name or PLU" value="${esc(view.q)}"></label>
       <button class="pill flat" data-h="yes" aria-haspopup="dialog"></button>
       <button class="pill flat" data-h="no" aria-haspopup="dialog"></button>
@@ -57,10 +60,10 @@ export function itemsScreen(node) {
 
   // The rows that pass every filter. `skip` leaves one column's own filter out, to count its choices.
   function filtered(skip) {
-    const words = view.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = wordsOf(view.q);
     return rows.filter(r => {
-      if (words.length) { const t = r.slice(0, 4).join(' ').toLowerCase(); if (!words.every(w => t.includes(w))) return false; }
-      for (const c of [PLU, NAME]) if (c !== skip && view.text[c] && !r[c].toLowerCase().includes(view.text[c].toLowerCase())) return false;
+      if (words.length) { const t = plain(r.slice(0, 4).join(' ')); if (!words.every(w => t.includes(w))) return false; }
+      for (const c of [PLU, NAME]) if (c !== skip && view.text[c] && !plain(r[c]).includes(plain(view.text[c]))) return false;
       for (const i in view.store) if (carries(r, +i) !== (view.store[i] === 'yes')) return false;
       for (const c of [CAT, SUB, TIP]) if (c !== skip && view.pick[c] && !vals(r, c).some(v => view.pick[c].has(v))) return false;
       return true;
