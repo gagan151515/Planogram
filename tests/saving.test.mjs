@@ -5,27 +5,37 @@ import assert from 'node:assert/strict';
 const byLength = v => Array.isArray(v) ? v.map(byLength) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map(k => [k, byLength(v[k])])) : v;
 const db = {}, writes = [];
-let loseAnswer = false;
-const put = r => { db[r.id] = byLength(structuredClone(r.data)); };
+let loseAnswer = false, clock = 0;
+const put = r => { db[r.id] = { data: byLength(structuredClone(r.data)), updated_at: 'v' + ++clock }; writes.push(r.id); };
 const from = () => {
+  let op = null, row, one = false;
+  const tests = [r => !/^(archive|outbox):/.test(r.id)];
   const q = {
     select: () => q, not: () => q,
-    then: ok => ok({ data: Object.entries(db).filter(([id]) => !/^(archive|outbox):/.test(id)).map(([id, data]) => ({ id, data: structuredClone(data) })), error: null }),
-    async upsert(rows) { rows = [rows].flat(); rows.forEach(put); writes.push(rows.map(r => r.id)); return { error: null }; },
-    async insert(r) {
-      if (db[r.id]) return { error: { code: '23505', message: 'duplicate key' } };
-      put(r);
-      return { error: loseAnswer ? { message: 'network dropped' } : null };
+    insert: r => { op = 'insert'; row = r; return q; },
+    update: r => { op = 'update'; row = r; return q; },
+    eq: (col, v) => { tests.push(r => r[col] === v); return q; },
+    in: (col, vs) => { tests.push(r => vs.includes(r[col])); return q; },
+    maybeSingle: () => { one = true; return q; },
+    then: ok => {
+      const hits = () => Object.entries(db).map(([id, d]) => ({ id, ...structuredClone(d) })).filter(r => tests.every(t => t(r)));
+      if (op === 'insert' && db[row.id]) return ok({ data: null, error: { code: '23505', message: 'duplicate key' } });
+      if (op === 'update' && !hits().length) return ok({ data: [], error: null });
+      if (op) {
+        put(row);
+        return ok(loseAnswer ? { data: null, error: { message: 'network dropped' } } : { data: [{ updated_at: db[row.id].updated_at }], error: null });
+      }
+      return ok({ data: one ? hits()[0] || null : hits(), error: null });
     },
   };
   return q;
 };
 globalThis.window = { supabase: { createClient: () => ({ from }) } };
-const { loadState, saveState, flush, queueMail } = await import('../js/storage.js');
+const { loadState, saveState, flush, queueMail, onStatus, clashes, keepMine, isStale } = await import('../js/storage.js');
 const { localDay } = await import('../js/util.js');
 
 const store = id => ({ id, name: id, aisles: [{ num: 1, name: '', sides: { A: [], B: [] } }], cooler: { doors: [] } });
-const save = async s => { writes.length = 0; saveState(s); await flush(); return writes.flat(); };
+const save = async s => { writes.length = 0; saveState(s); await flush(); return [...writes]; };
 
 test('opening the site writes nothing, and a change writes only that store', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -41,6 +51,32 @@ test('future ideas are saved and come back', async t => {
   s.ideas = [{ id: 'i1', title: 'Try this', remind: '2027-01-04' }];
   assert.deepEqual(await save(s), ['ideas']);
   assert.deepEqual((await loadState()).ideas, s.ideas);
+});
+test('a newer save by someone else is not overwritten until the person says so', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let status; onStatus(x => { status = x; });
+  const s = await loadState();
+  assert.equal(await isStale(), false);
+  put({ id: 'store:s1', data: { ...db['store:s1'].data, name: 'Theirs' } });
+  assert.equal(await isStale(), true);
+  s.stores[0].name = 'Mine'; s.stores[1].name = 'Also mine';
+  assert.deepEqual(await save(s), ['store:s2']);
+  assert.equal(status, 'clash');
+  assert.deepEqual(clashes(), ['store:s1']);
+  assert.equal(db['store:s1'].data.name, 'Theirs');
+  await keepMine();
+  assert.equal(db['store:s1'].data.name, 'Mine');
+  assert.equal(status, 'saved');
+});
+test('a save whose answer got lost is not taken for someone else', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let status; onStatus(x => { status = x; });
+  const s = await loadState();
+  loseAnswer = true; s.stores[0].name = 'First'; await save(s);
+  assert.equal(status, 'error');
+  loseAnswer = false; s.stores[0].name = 'Second'; await save(s);
+  assert.equal(status, 'saved');
+  assert.equal(db['store:s1'].data.name, 'Second');
 });
 test('an email whose answer got lost is queued once', async () => {
   loseAnswer = true;

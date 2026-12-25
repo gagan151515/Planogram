@@ -1,8 +1,8 @@
 // Router and screen transitions.
-import { boot, persist } from './data.js';
-import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush } from './storage.js';
+import { boot, persist, findStore } from './data.js';
+import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale } from './storage.js';
 import { icon } from './icons.js';
-import { $, el, animate, reduced, EASE } from './util.js';
+import { $, el, esc, dialog, animate, reduced, EASE } from './util.js';
 import { homeScreen } from './home.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, endScreen } from './editors.js';
@@ -184,11 +184,27 @@ function syncPill() {
   if (!remote) return;
   const p = el(`<button class="pill sync-pill" title="Saving to the shared database"></button>`);
   document.body.appendChild(p);
-  const txt = { loading: 'Loading…', saving: 'Saving…', saved: 'All changes saved', error: 'Not saved, click to retry', idle: '' };
-  onStatus(s => { p.textContent = txt[s] || ''; p.dataset.s = s; p.style.display = s === 'idle' ? 'none' : ''; });
-  p.addEventListener('click', () => { if (p.dataset.s === 'error') { persist(); flush(); } });
-  addEventListener('beforeunload', e => { if (p.dataset.s === 'saving' || p.dataset.s === 'error') { flush(); e.preventDefault(); e.returnValue = ''; } });
+  const txt = { loading: 'Loading…', saving: 'Saving…', saved: 'All changes saved', error: 'Not saved, click to retry', clash: 'Not saved, click to choose', idle: '' };
+  onStatus(s => { p.textContent = txt[s] || ''; p.dataset.s = s; p.style.display = s === 'idle' ? 'none' : ''; if (s === 'clash') askClash(); });
+  p.addEventListener('click', () => { if (p.dataset.s === 'error') { persist(); flush(); } if (p.dataset.s === 'clash') askClash(); });
+  addEventListener('beforeunload', e => { if (['saving', 'error', 'clash'].includes(p.dataset.s)) { flush(); e.preventDefault(); e.returnValue = ''; } });
 }
+
+// Someone else saved the same store or endcap after this tab read it. Nothing is overwritten until the person picks.
+function askClash() {
+  if ($('[data-clash]')) return;
+  const names = clashes().map(id => id.startsWith('store:') ? findStore(id.slice(6)).name : { endcap: 'The promo endcap', ideas: 'Future ideas' }[id] || 'The shared settings').join(', ');
+  dialog(`<h2 data-clash>Someone else changed this too</h2><div class="mut" style="margin-top:6px"><b>${esc(names)}</b> was changed in another tab or by someone else after you opened this page. Your last change is not saved yet.</div>
+    <div class="foot"><span></span><span class="row"><button class="pill flat" data-mine>Keep mine and replace theirs</button><button class="pill ac" data-new>Load the newest, drop my change</button></span></div>`, (d, close) => {
+    $('[data-mine]', d).addEventListener('click', () => { close(); keepMine(); });
+    $('[data-new]', d).addEventListener('click', () => { close(); dropMine(); location.reload(); });
+  });
+}
+// Back on a tab that was left open: load what others saved meanwhile, unless something is being edited here.
+const editing = () => $('.ov') || (current && current.api.dirty && current.api.dirty()) || document.activeElement.matches('input,textarea,[contenteditable=true]');
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && current && !editing() && await isStale() && !editing()) location.reload();
+});
 
 (async () => {
   let msg = $('.loading');

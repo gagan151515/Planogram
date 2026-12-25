@@ -9,6 +9,9 @@ const KEY = 'planogram.v1';
 let memory = null;          // fallback when localStorage is blocked
 let sb = null;
 let lastSaved = {};         // doc id -> JSON last written, to skip unchanged rows
+let seen = {};              // doc id -> updated_at of the version this tab holds
+let tried = {};             // doc id -> JSON last sent, in case only the answer got lost
+let clash = [];             // doc ids someone else changed since this tab read them
 let user = null;
 const listeners = new Set();
 let status = 'idle';
@@ -70,14 +73,14 @@ export async function loadState() {
   if (!remote) return readLocal();
   setStatus('loading');
   // Past endcaps and planograms (archive:…) are loaded only when the History screen opens.
-  const { data, error } = await client().from('planogram_docs').select('id,data').not('id', 'like', 'archive:%').not('id', 'like', 'feed:%').not('id', 'like', 'outbox:%');
+  const { data, error } = await client().from('planogram_docs').select('id,data,updated_at').not('id', 'like', 'archive:%').not('id', 'like', 'feed:%').not('id', 'like', 'outbox:%');
   if (error) { setStatus('error'); throw error; }
   setStatus('saved');
   if (!data.length) return null; // first run: caller seeds and saves
   const stores = [];
   let endcap = null, settings = null, ideas = null;
   data.forEach(r => {
-    lastSaved[r.id] = sorted(r.data);
+    lastSaved[r.id] = sorted(r.data); seen[r.id] = r.updated_at;
     if (r.id === 'endcap') endcap = r.data;
     else if (r.id === 'settings') settings = r.data;
     else if (r.id === 'ideas') ideas = r.data;
@@ -135,14 +138,49 @@ export function flush() {
       if (lastSaved[id] !== json) rows.push({ id, data: JSON.parse(json), updated_at: new Date().toISOString(), updated_by: userEmail() });
     }
     if (!rows.length) { setStatus('saved'); return; }
-    const { error } = await client().from('planogram_docs').upsert(rows);
-    if (error) { console.error(error); pending = pending || s; setStatus('error'); return; }
-    rows.forEach(r => { lastSaved[r.id] = sorted(r.data); });
+    clash = [];
+    const saved = [];
+    try { for (const r of rows) if (await saveRow(r)) saved.push(r); else clash.push(r.id); }
+    catch (e) { console.error(e); pending = pending || s; setStatus('error'); return; }
     // One copy per store per day it was edited, for the History screen.
-    rows.filter(r => r.id.startsWith('store:')).forEach(r => storeSnapshot(r.data));
+    saved.filter(r => r.id.startsWith('store:')).forEach(r => storeSnapshot(r.data));
+    if (clash.length) { pending = pending || s; setStatus('clash'); return; }
     setStatus(pending ? 'saving' : 'saved');
   });
   return inflight;
+}
+
+// Write one row, but only over the version this tab last saw. False = someone else saved a newer one.
+async function saveRow(r) {
+  const docs = () => client().from('planogram_docs'), json = sorted(r.data);
+  const done = at => { lastSaved[r.id] = json; seen[r.id] = at; return true; };
+  for (let go = 0; go < 2; go++) {
+    const { data, error } = await (seen[r.id] ? docs().update(r).eq('id', r.id).eq('updated_at', seen[r.id]) : docs().insert(r)).select('updated_at');
+    if (error && error.code !== '23505') { tried[r.id] = json; throw error; }
+    if (!error && data.length) return done(data[0].updated_at);
+    const now = await docs().select('data,updated_at').eq('id', r.id).maybeSingle();
+    if (now.error) throw now.error;
+    const theirs = now.data && sorted(now.data.data);
+    if (theirs === json) return done(now.data.updated_at);
+    if (theirs !== lastSaved[r.id] && theirs !== tried[r.id]) return false;
+    seen[r.id] = now.data.updated_at; // still what this tab knew: write again
+  }
+  return false;
+}
+export const clashes = () => clash;
+// The person chose to save over the newer version.
+export async function keepMine() {
+  const { data, error } = await client().from('planogram_docs').select('id,updated_at').in('id', clash);
+  if (error) { setStatus('error'); return; }
+  data.forEach(r => { seen[r.id] = r.updated_at; });
+  return flush();
+}
+export function dropMine() { clearTimeout(timer); pending = null; setStatus('saved'); }
+// Has someone saved something since this tab last read or wrote it? Never while this tab has changes of its own to save.
+export async function isStale() {
+  if (!remote || status !== 'saved') return false;
+  const { data, error } = await client().from('planogram_docs').select('id,updated_at').not('id', 'like', 'archive:%').not('id', 'like', 'feed:%').not('id', 'like', 'outbox:%');
+  return !error && status === 'saved' && data.some(r => r.updated_at !== seen[r.id]);
 }
 
 // ---- history (past endcaps and planograms) ----

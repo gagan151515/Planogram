@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 // The endcaps (two side by side, set up at the same time), designed here and sent to every store.
-import { remote, saveArchive } from './storage.js';
+import { remote, saveArchive, listArchive, getArchive, hideArchive } from './storage.js';
+import { isSent } from './history.js';
 import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
@@ -60,7 +61,7 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Undo (Ctrl+Z)">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
-    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><span class="ec-src mut"></span><span class="ec-fit"></span></div>
+    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
       <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
       <div class="ec-missing card" hidden></div>
@@ -419,6 +420,7 @@ export function endcapScreen(node) {
     m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; close(); if (b.dataset.m === 'check') checkDialog(); else importDialog(b.dataset.m === 'paste'); });
   });
   $('[data-history]', node).addEventListener('click', () => nav('#/history'));
+  $('[data-drafts]', node).addEventListener('click', draftsDialog);
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
   $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
@@ -519,6 +521,44 @@ export function endcapScreen(node) {
   }
 
   // ---------- dialogs ----------
+  // Endcaps saved but never sent. (History lists only the sent ones.)
+  function draftsDialog() {
+    dialog(`<h2>Drafts</h2><div class="mut" style="margin:4px 0 14px">Endcaps you saved but have not sent. Opening one saves the endcap on screen first.</div><div class="hist-list" style="max-height:50vh"><div class="mut">Loading…</div></div>
+      <div class="foot"><span></span><button class="pill flat" data-x>Close</button></div>`, async (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      const box = $('.hist-list', d);
+      let rows;
+      try { rows = (await listArchive()).filter(r => r.meta && r.meta.kind === 'endcap' && !r.meta.hidden && !isSent(r) && r.id !== ec.archId).sort((a, b) => b.meta.at.localeCompare(a.meta.at)); }
+      catch (e) { box.innerHTML = `<div style="color:var(--red)">Could not load the drafts: ${esc(e.message)}</div>`; return; }
+      const list = () => {
+        box.innerHTML = rows.map(r => `<div class="hrow-w"><button class="hrow" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDate(r.meta.start)} – ${fmtDate(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">Saved ${new Date(r.meta.at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove this draft" aria-label="Remove the draft ${esc(r.meta.title)}">${icon('x')}</button></div>`).join('') || '<div class="mut">No other drafts. An endcap you save without sending shows here once a new one takes its place.</div>';
+        $$('[data-id]', box).forEach(b => b.addEventListener('click', async () => { if (await openDraft(b.dataset.id)) close(); }));
+        $$('[data-hide]', box).forEach(b => b.addEventListener('click', async () => {
+          const r = rows.find(x => x.id === b.dataset.hide);
+          if (!confirm(`Remove the draft “${r.meta.title}”?`)) return;
+          try { await hideArchive(r.id); } catch (e) { toast('Could not remove it: ' + e.message); return; }
+          rows = rows.filter(x => x !== r); list();
+        }));
+      };
+      list();
+    });
+  }
+  async function openDraft(id) {
+    const mine = ec.items.filter(i => !isSign(i));
+    let data;
+    try {
+      data = await getArchive(id);
+      if (!data) throw new Error('it is no longer there');
+      if (mine.length && !mine.every(i => i.sample)) await archive('Saved before opening a draft');
+    } catch (e) { toast('Could not open the draft: ' + e.message); return false; }
+    hist.push();
+    Object.assign(ec, data, { archId: id });
+    delete ec.sentMeta; delete ec.squeeze;
+    syncProducts(); ensureSigns();
+    pending = null; sel = null; commit(); unsaved = false; drawSave(); draw(true); fit(); checkQuietly();
+    toast(`${ec.title} is on the endcap ✓`);
+    return true;
+  }
   function shelvesDialog() {
     dialog(`<h2>Shelves</h2><div class="mut" style="margin-top:4px">Each endcap is ${Math.round(ec.w)} cm wide. Both endcaps use the same shelves. Eye-level shelves are marked in red.</div>
       <div style="display:flex;gap:14px;margin-top:18px;align-items:end"><label style="flex:1"><div class="mut" style="font-size:13px">Number of shelves</div><input class="field" type="number" min="3" max="10" value="${ec.shelves.length}" data-n></label>
