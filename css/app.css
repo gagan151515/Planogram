@@ -840,3 +840,6 @@ h1{font-size:50px;color:var(--acc)}
 .tray .chips-more[hidden]{display:none}
 .tray .chips-more.back .ic{transform:rotate(180deg)}
 .pd a{color:var(--acc)}
+.it-wrap.fix th{height:auto;padding:12px;font-size:13px;font-weight:600}
+.it-wrap.fix table{min-width:1000px}
+.fix-note{padding:10px 18px;border-top:1px solid var(--line);font-size:13px}

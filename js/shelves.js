@@ -4,7 +4,8 @@ import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts } f
 import { choices, fits, unitsDeep } from './goods.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
-import { esc, $, $$, drag, makeGhost, el, toast, dialog } from './util.js';
+import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog } from './util.js';
+import { SCOPE_NAME } from './goods.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
@@ -269,7 +270,7 @@ function sizeDialog(p, done) {
 }
 
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
-// opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler;
+// opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler, a freezer frozen items, an aisle dry items;
 //   a search says how many more there are outside it.
 // opts.cat: the choice it starts on.
 // opts.store: the store's place in the list. What it sells most of comes first, what it doesn't carry last.
@@ -285,10 +286,10 @@ export function tray(node, onDrag, opts = {}) {
   // the products and choices for this fixture: again when the list arrives or the fixture's temperature changes
   const setup = () => {
     const all = PIDS.map(id => P[id]);
-    list = all.filter(p => fits(p, scope())).map((p, i) => ({ p, i, text: `${p.name} ${p.brand} ${p.sub || ''} ${p.cat} ${p.plu || ''}`.toLowerCase() }));
+    list = all.filter(p => fits(p, scope())).map((p, i) => ({ p, i, text: plain(`${p.name} ${p.brand} ${p.sub || ''} ${p.cat} ${p.plu || ''}`) }));
     if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
     pickCat(cat);
-    $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${scope() === 'cooler' ? 'cooler items' : 'products'}`;
+    $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${SCOPE_NAME[scope()] || 'products'}`;
   };
   // the arrow after the choices: on to the next ones, and back to the start from the last
   const next = $('[data-chipsmore]', node), atEnd = () => chips.scrollLeft + chips.clientWidth > chips.scrollWidth - 4;
@@ -320,13 +321,13 @@ export function tray(node, onDrag, opts = {}) {
   };
   // keep: stay where the row was scrolled to
   const draw = keep => {
-    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean), hit = t => words.every(w => t.includes(w)), at = keep ? items.scrollLeft : 0, was = drawn;
+    const words = wordsOf(q), hit = t => words.every(w => t.includes(w)), at = keep ? items.scrollLeft : 0, was = drawn;
     const placed = opts.placed ? opts.placed() : null, has = (sets.find(c => c.key === cat) || sets[0]).has;
     if (placed) { const n = $('[data-placedn]', node); if (n) n.textContent = list.filter(x => placed.has(x.p.id)).length; }
     const found = list.filter(x => has(x.p) && hit(x.text));
     ids = found.filter(x => !placed || showPlaced || !placed.has(x.p.id)).map(x => x.p.id);
     // words that also find products this fixture doesn't offer
-    const other = words.length && scope() ? PIDS.filter(id => !fits(P[id], scope()) && hit(`${P[id].name} ${P[id].brand} ${P[id].plu || ''}`.toLowerCase())).length : 0;
+    const other = words.length && scope() ? PIDS.filter(id => !fits(P[id], scope()) && hit(plain(`${P[id].name} ${P[id].brand} ${P[id].plu || ''}`))).length : 0;
     items.innerHTML = ''; drawn = 0;
     more(keep ? Math.max(PAGE, was) : PAGE);
     const say = t => items.insertAdjacentHTML('beforeend', `<div class="mut tray-say">${t}</div>`);
@@ -336,7 +337,7 @@ export function tray(node, onDrag, opts = {}) {
       else if (words.length) say(`No products match “${esc(q)}”${cat === 'all' ? '' : ' here'}.`);
       else say(goodsState === 'ready' ? 'No products here.' : goodsState === 'error' ? 'The products list could not be loaded. Reload the page to try again.' : 'The products list has not been sent to the site yet.');
     }
-    if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the cooler items. Show them</button>`);
+    if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the ${SCOPE_NAME[scope()]}. Show them</button>`);
     items.scrollLeft = at;
   };
   items.addEventListener('scroll', () => { if (drawn < ids.length && items.scrollLeft + items.clientWidth > items.scrollWidth - 1200) more(); });

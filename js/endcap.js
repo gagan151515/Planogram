@@ -1,11 +1,12 @@
 import { icon } from './icons.js';
 // The endcaps (two side by side, set up at the same time), designed here and sent to every store.
-import { remote, saveArchive } from './storage.js';
+import { remote, saveArchive, listArchive, getArchive, hideArchive } from './storage.js';
+import { isSent } from './history.js';
 import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
 import { loadLibrary, saveSize } from './products.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
@@ -43,8 +44,9 @@ export function endcapScreen(node) {
     return added;
   }
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
+  const sent = {};         // History entry -> how it was sent, so Undo after sending can't turn it back into a draft
   let zoom = null;         // px width of one endcap; null = fit to screen
-  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
+  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { if (sent[v.endcap.archId]) v.endcap.sentMeta = sent[v.endcap.archId]; S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
   let unsaved = false;      // changed since the last Save (shown on the Save button)
   const drawSave = () => {
     const b = $('[data-keep]', node); if (!b) return;
@@ -59,7 +61,7 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Undo (Ctrl+Z)">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
-    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><span class="ec-src mut"></span><span class="ec-fit"></span></div>
+    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
       <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
       <div class="ec-missing card" hidden></div>
@@ -418,6 +420,7 @@ export function endcapScreen(node) {
     m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; close(); if (b.dataset.m === 'check') checkDialog(); else importDialog(b.dataset.m === 'paste'); });
   });
   $('[data-history]', node).addEventListener('click', () => nav('#/history'));
+  $('[data-drafts]', node).addEventListener('click', draftsDialog);
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
   $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
@@ -511,13 +514,51 @@ export function endcapScreen(node) {
   // After sending: start a fresh, empty endcap (same shelves) for the next theme.
   function blankEndcap() {
     const nS = ec.shelves.length;
-    Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, sends: [], prevTitle: '' });
+    Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, prevTitle: '' });
     delete ec.archId; delete ec.sentMeta; delete ec.squeeze;
     pending = []; sel = null; unsaved = false;
     ensureSigns();
   }
 
   // ---------- dialogs ----------
+  // Endcaps saved but never sent. (History lists only the sent ones.)
+  function draftsDialog() {
+    dialog(`<h2>Drafts</h2><div class="mut" style="margin:4px 0 14px">Endcaps you saved but have not sent. Opening one saves the endcap on screen first.</div><div class="hist-list" style="max-height:50vh"><div class="mut">Loading…</div></div>
+      <div class="foot"><span></span><button class="pill flat" data-x>Close</button></div>`, async (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      const box = $('.hist-list', d);
+      let rows;
+      try { rows = (await listArchive()).filter(r => r.meta && r.meta.kind === 'endcap' && !r.meta.hidden && !isSent(r) && r.id !== ec.archId).sort((a, b) => b.meta.at.localeCompare(a.meta.at)); }
+      catch (e) { box.innerHTML = `<div style="color:var(--red)">Could not load the drafts: ${esc(e.message)}</div>`; return; }
+      const list = () => {
+        box.innerHTML = rows.map(r => `<div class="hrow-w"><button class="hrow" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDate(r.meta.start)} – ${fmtDate(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">Saved ${new Date(r.meta.at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove this draft" aria-label="Remove the draft ${esc(r.meta.title)}">${icon('x')}</button></div>`).join('') || '<div class="mut">No other drafts. An endcap you save without sending shows here once a new one takes its place.</div>';
+        $$('[data-id]', box).forEach(b => b.addEventListener('click', async () => { if (await openDraft(b.dataset.id)) close(); }));
+        $$('[data-hide]', box).forEach(b => b.addEventListener('click', async () => {
+          const r = rows.find(x => x.id === b.dataset.hide);
+          if (!confirm(`Remove the draft “${r.meta.title}”?`)) return;
+          try { await hideArchive(r.id); } catch (e) { toast('Could not remove it: ' + e.message); return; }
+          rows = rows.filter(x => x !== r); list();
+        }));
+      };
+      list();
+    });
+  }
+  async function openDraft(id) {
+    const mine = ec.items.filter(i => !isSign(i));
+    let data;
+    try {
+      data = await getArchive(id);
+      if (!data) throw new Error('it is no longer there');
+      if (mine.length && !mine.every(i => i.sample)) await archive('Saved before opening a draft');
+    } catch (e) { toast('Could not open the draft: ' + e.message); return false; }
+    hist.push();
+    Object.assign(ec, data, { archId: id });
+    delete ec.sentMeta; delete ec.squeeze;
+    syncProducts(); ensureSigns();
+    pending = null; sel = null; commit(); unsaved = false; drawSave(); draw(true); fit(); checkQuietly();
+    toast(`${ec.title} is on the endcap ✓`);
+    return true;
+  }
   function shelvesDialog() {
     dialog(`<h2>Shelves</h2><div class="mut" style="margin-top:4px">Each endcap is ${Math.round(ec.w)} cm wide. Both endcaps use the same shelves. Eye-level shelves are marked in red.</div>
       <div style="display:flex;gap:14px;margin-top:18px;align-items:end"><label style="flex:1"><div class="mut" style="font-size:13px">Number of shelves</div><input class="field" type="number" min="3" max="10" value="${ec.shelves.length}" data-n></label>
@@ -548,7 +589,10 @@ export function endcapScreen(node) {
       note: 'After sending, this endcap is saved in History as sent and the endcap screen starts empty for the next one.',
       confirmMore: 'It is then saved in History as sent, and the endcap screen starts empty.',
       async onSent(dt, names, label) {
-        await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, { status: 'sent', sentAt: new Date().toISOString(), sentTo: names, from: dt.from, until: dt.to });
+        ec.sentMeta = { ...(ec.sentMeta || {}), status: 'sent', sentAt: new Date().toISOString(), sentTo: names, from: dt.from, until: dt.to };
+        try { await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`); }
+        catch (e) { throw new Error(e.message + '. Close this and press Save to try again.'); }
+        finally { sent[ec.archId] = ec.sentMeta; commit(); }
         hist.push(); blankEndcap(); commit(); draw(); fit();
         toast(`Sent to ${label} ✓ Saved in History. This is a fresh endcap for the next theme.`, 'ac');
       }
@@ -565,7 +609,7 @@ export function endcapScreen(node) {
 
   // paste: open on Paste rows
   function importDialog(paste) {
-    let rows = null, pasted = false, themes = [], from = new Date().toISOString().slice(0, 10);
+    let rows = null, pasted = false, themes = [], from = localDay();
     const connected = !!api();
     dialog(`<div><h2>Import from the Weekly Specials Form</h2><div class="mut" style="font-size:15px">Every row marked End Cap in column AE comes in (also “Flyer + End Cap”), for the theme you pick from column C. 1 facing each, spread over both endcaps.</div></div>
       <div class="tabs"><button class="chip on" data-t="sheet">${icon('sheet')} From the sheet</button><button class="chip" data-t="paste">${icon('clipboard-paste')} Paste rows</button><button class="chip" data-t="connect">${icon('link')} Connection</button></div>
@@ -647,11 +691,11 @@ export function endcapScreen(node) {
         // only promos that start on or after the date you are working from (today unless you change it)
         const coming = pasted ? themes : themes.filter(t => t.start && t.start >= from); // pasted rows were picked by hand: show them all
         const row = t => `<button class="srow" data-th="${esc(themeId(t))}"><span style="flex:1;font-size:15px"><b style="font-weight:600">${esc(t.name)}</b><br><span class="mut" style="font-size:13px">Promo ${fmtDate(t.start)} – ${fmtDate(t.end)}</span></span><span class="tag">${t.rows.length} items</span>${ec.feed && ec.feed.id === themeId(t) ? '<span class="tag" style="background:var(--acc-soft);color:var(--acc)">On the endcap now</span>' : ''}${icon('arrow-right')}</button>`;
-        pv.innerHTML = pasted ? `<div class="mut" style="font-size:14px;margin-bottom:8px">In the rows you pasted</div>${coming.map(row).join('')}` : `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><span class="mut" style="font-size:14px">Upcoming promos starting from</span><input class="field" type="date" data-from value="${from}" style="width:auto;padding:6px 10px">${from !== new Date().toISOString().slice(0, 10) ? '<button class="linkbtn" data-today>back to today</button>' : ''}</div>
+        pv.innerHTML = pasted ? `<div class="mut" style="font-size:14px;margin-bottom:8px">In the rows you pasted</div>${coming.map(row).join('')}` : `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><span class="mut" style="font-size:14px">Upcoming promos starting from</span><input class="field" type="date" data-from value="${from}" style="width:auto;padding:6px 10px">${from !== localDay() ? '<button class="linkbtn" data-today>back to today</button>' : ''}</div>
           ${coming.map(row).join('') || `<div class="mut">No promos with End Cap items start on or after ${fmtDate(from)}.</div>`}`;
         $$('[data-th]', pv).forEach(b => b.addEventListener('click', () => preview(themes.find(t => themeId(t) === b.dataset.th))));
         if (!pasted) $('[data-from]', pv).addEventListener('change', e => { if (e.target.value) { from = e.target.value; pickTheme(); } });
-        const td = $('[data-today]', pv); td && td.addEventListener('click', () => { from = new Date().toISOString().slice(0, 10); pickTheme(); });
+        const td = $('[data-today]', pv); td && td.addEventListener('click', () => { from = localDay(); pickTheme(); });
       }
       function preview(t) {
         const pv = $('[data-preview]', d);

@@ -16,6 +16,8 @@ import { nav } from './app.js';
 const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 const fmtDay = day => fmt(day + 'T12:00');
 
+export const isSent = r => r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
+
 export function historyScreen(node) {
   const S = state();
   let tab = 'endcap', list = null, openId = null;
@@ -35,7 +37,6 @@ export function historyScreen(node) {
     if (tab === 'endcap') {
       // Sent (finalised) endcaps are the history. Saved-but-not-sent ones sit in a folded list below.
       const eps = list.filter(r => r.meta.kind === 'endcap' && !r.meta.hidden).sort((a, b) => (b.meta.sentAt || b.meta.at).localeCompare(a.meta.sentAt || a.meta.at));
-      const isSent = r => r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
       const sent = eps.filter(isSent), drafts = eps.filter(r => !isSent(r));
       const row = r => `<div class="hrow-w"><button class="hrow${r.id === openId ? ' on' : ''}" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">${isSent(r) ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}` : `Saved ${fmt(r.meta.at)}`}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove from History" aria-label="Remove ${esc(r.meta.title)} from History">${icon('x')}</button></div>`;
       box.innerHTML = (sent.length ? sent.map(row).join('') : `<div class="mut" style="padding:4px 2px 10px">No sent endcaps yet. When you send an endcap to the stores, it shows here.</div>`);

@@ -155,7 +155,6 @@ function seed(planner) {
     sign2: 'More fresh picks', shelves2: Array.from({ length: DIMS.endcapShelves }, () => []),
     items: items.map((id, i) => ({ key: 'k' + id, id, name: P[id].name, brand: P[id].brand, adType: i % 3 === 1 ? 'Flyer + Endcap' : 'Endcap', f: 1, sample: true })),
     source: { label: 'Sample items (sheet not connected yet)', url: '', column: '' },
-    sends: [],
   };
   spreadItems(endcap, endcap.items.map(it => it.key));
   return { v: 6, stores, endcap, settings: {}, savedAt: null };
