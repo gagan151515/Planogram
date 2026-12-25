@@ -35,7 +35,7 @@ function pictureOf(r) {
   const size = on || lib && lib.w && lib || sizeOf(r[PLU], r[NAME], r[CAT], r[SUB]);
   const photo = lib && lib.photo || f && f.photo;
   if (!photo && !drawn.has(r[PLU])) drawn.set(r[PLU], 'data:image/svg+xml,' + encodeURIComponent(drawPack({ ...sizeOf(r[PLU], r[NAME], r[CAT], r[SUB]), name: r[NAME], brand: brand(r[NAME]) })));
-  return { src: photo || drawn.get(r[PLU]), photo: !!photo, free: !(lib && lib.photo) && !!photo, w: size.w, h: size.h, d: size.d, est: !own && !!size.est, f: lib || own ? null : f, own: !!own };
+  return { src: photo || drawn.get(r[PLU]), photo: !!photo, by: lib && lib.photo ? null : f && f.by, w: size.w, h: size.h, d: size.d, est: !own && !!size.est, f: lib || own ? null : f, own: !!own };
 }
 const cm = v => (v ? `${Math.round(v * 10) / 10} cm` : 'Not known yet');
 function pictureDialog(r, stores) {
@@ -46,7 +46,7 @@ function pictureDialog(r, stores) {
       <dl>${[['Length (front to back)', p.d], ['Width', p.w], ['Height', p.h]].map(([l, v]) => `<dt>${l}</dt><dd>${cm(v)}</dd>`).join('')}</dl>
       <div class="pd-how${p.est ? ' est' : ''}">${how}${p.f && p.f.source ? `. <a href="${esc(p.f.source[1])}" target="_blank" rel="noopener">${esc(p.f.source[0])}</a>` : ''}</div>
       <div class="pd-st">${stores.length ? `Carried in ${esc(stores.join(', '))}` : 'Not carried in any store'}</div>
-      ${p.free ? `<div class="mut pd-by">Photo: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.en" target="_blank" rel="noopener">CC BY-SA 3.0</a>, background removed</div>` : ''}
+      ${p.by ? `<div class="mut pd-by">Photo: <a href="${esc(p.by[1])}" target="_blank" rel="noopener">${esc(p.by[0])}</a></div>` : ''}
     </div></div><div class="foot"><span></span><button class="pill ac" data-x>Close</button></div>`, (d, close) => { d.classList.add('wide-pd'); const x = $('[data-x]', d); x.addEventListener('click', close); x.focus(); });
 }
 

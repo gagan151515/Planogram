@@ -8,14 +8,14 @@ export function setLibrary(list) {
   BY_PLU = {}; BY_ID = {}; BY_SHORT = {};
   list.forEach(p => { BY_ID[p.id] = p; if (p.plu) { BY_PLU[p.plu] = p; BY_SHORT[p.plu.slice(0, -1)] = BY_SHORT[p.plu.slice(0, -1)] || p; } });
 }
-// data/goods.json: size and photo of the items on the products list, by PLU: [width, height, depth, how, photo, source]. Width 0: only a photo, no size.
-// photo: 1 = the flat front, for shelves, endcaps and the list, 2 = only in the list (two sides, a lid, a label, a loose shot), 0 = none, in img/goods/.
+// data/goods.json: size and photo of the items on the products list, by PLU: [width, height, depth, how, photo, source, photo from].
+// photo: 1 = the flat front, for shelves, endcaps and the list, 2 = only in the list, 0 = none, in img/goods/. `photo from` = place in `photos`: where the picture came from.
 // how: 'r' = the size of this pack, 'c' = the usual size of this kind of container, 'e' = worked out from the photo and the pack size.
 let facts = { items: {}, sources: [] };
 export function setFacts(f) { facts = f; }
 export function factsOf(plu) {
   const r = facts.items[plu];
-  return r ? { w: r[0], h: r[1], d: r[2], how: r[3], photo: r[4] ? `img/goods/${plu}.webp` : null, front: r[4] === 1, source: facts.sources[r[5]] || null } : null;
+  return r ? { w: r[0], h: r[1], d: r[2], how: r[3], photo: r[4] ? `img/goods/${plu}.webp` : null, front: r[4] === 1, source: facts.sources[r[5]] || null, by: r[4] && facts.photos && facts.photos[r[6]] || null } : null;
 }
 let loading = null;
 export function loadLibrary() {

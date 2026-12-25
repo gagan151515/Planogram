@@ -43,12 +43,11 @@ test('a typed size keeps its depth and is used from then on', () => {
 test('data/goods.json is complete: sane sizes, a file for every photo, no loose files', () => {
   const root = new URL('../', import.meta.url), f = JSON.parse(readFileSync(new URL('data/goods.json', root)));
   const files = new Set(readdirSync(new URL('img/goods/', root))), used = new Set();
-  Object.entries(f.items).forEach(([plu, [w, h, d, how, photo, src]]) => {
-    if (!w) assert.equal(photo, 2, plu);
-    else assert.ok(w >= 1 && w <= 46 && h >= 1 && h <= 43 && d > 0 && d <= 61, `${plu}: ${w} x ${h} x ${d}`);
+  Object.entries(f.items).forEach(([plu, [w, h, d, how, photo, src, by]]) => {
+    assert.ok(w >= 1 && w <= 46 && h >= 1 && h <= 43 && d > 0 && d <= 61, `${plu}: ${w} x ${h} x ${d}`);
     assert.ok('rce'.includes(how) && [0, 1, 2].includes(photo), plu);
     if (how !== 'e') assert.ok(f.sources[src], `${plu} has no source`);
-    if (photo) used.add(`${plu}.webp`);
+    if (photo) { used.add(`${plu}.webp`); assert.ok(f.photos[by], `${plu} has no photo source`); }
   });
   assert.deepEqual([...used].filter(x => !files.has(x)), []);
   assert.deepEqual([...files].filter(x => !used.has(x)), []);
