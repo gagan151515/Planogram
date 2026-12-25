@@ -843,3 +843,17 @@ h1{font-size:50px;color:var(--acc)}
 .it-wrap.fix th{height:auto;padding:12px;font-size:13px;font-weight:600}
 .it-wrap.fix table{min-width:1000px}
 .fix-note{padding:10px 18px;border-top:1px solid var(--line);font-size:13px}
+
+/* the product list stands to the right of the shelves, so they get the full height of the screen */
+.ed-card{right:380px;bottom:22px}
+.ed-card.wide{right:24px}.ed-card.wide~.tray{display:none}
+.tray{left:auto;top:84px;width:340px;height:auto;padding:16px}
+.tray .bar1{flex-wrap:wrap}
+.tray .search{flex:1 1 100%;min-width:0}
+.tray .chips{flex:1 1 0}
+.tray .items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px;overflow:hidden auto;scrollbar-width:thin}
+.tray .ti{min-width:0;padding:7px}
+.tray .ti img{width:100%}
+.tray .ti>div[style]{width:100%!important}
+.tray-say{grid-column:1/-1;white-space:normal;padding:12px 4px}
+.tray .tray-placed{flex:1 1 100%;padding:0 2px}

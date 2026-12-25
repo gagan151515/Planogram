@@ -321,7 +321,7 @@ export function tray(node, onDrag, opts = {}) {
   };
   // keep: stay where the row was scrolled to
   const draw = keep => {
-    const words = wordsOf(q), hit = t => words.every(w => t.includes(w)), at = keep ? items.scrollLeft : 0, was = drawn;
+    const words = wordsOf(q), hit = t => words.every(w => t.includes(w)), at = keep ? items.scrollTop : 0, was = drawn;
     const placed = opts.placed ? opts.placed() : null, has = (sets.find(c => c.key === cat) || sets[0]).has;
     if (placed) { const n = $('[data-placedn]', node); if (n) n.textContent = list.filter(x => placed.has(x.p.id)).length; }
     const found = list.filter(x => has(x.p) && hit(x.text));
@@ -338,11 +338,11 @@ export function tray(node, onDrag, opts = {}) {
       else say(goodsState === 'ready' ? 'No products here.' : goodsState === 'error' ? 'The products list could not be loaded. Reload the page to try again.' : 'The products list has not been sent to the site yet.');
     }
     if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the ${SCOPE_NAME[scope()]}. Show them</button>`);
-    items.scrollLeft = at;
+    items.scrollTop = at;
   };
-  items.addEventListener('scroll', () => { if (drawn < ids.length && items.scrollLeft + items.clientWidth > items.scrollWidth - 1200) more(); });
-  // a mouse wheel moves the rows sideways
-  [items, chips].forEach(row => row.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false }));
+  items.addEventListener('scroll', () => { if (drawn < ids.length && items.scrollTop + items.clientHeight > items.scrollHeight - 1200) more(); });
+  // a mouse wheel moves the choices sideways
+  chips.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { chips.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   items.addEventListener('click', e => { if (e.target.closest('[data-wide]')) { wide = true; cat = 'all'; setup(); draw(); } });
   $('.search', node).addEventListener('input', e => { q = e.target.value; if (wide && !q.trim()) { wide = false; cat = opts.cat || 'all'; setup(); } draw(); });
   const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); draw(); });
