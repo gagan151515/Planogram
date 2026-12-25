@@ -1,14 +1,14 @@
 // The store layout drawn like a store planner's floor plan: thin lines, every shelf section with its own code,
 // and the names and sizes on the floor beside the fixtures. js/planmap.js draws the small home cards.
-// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. C-04 = cooler door 4. F-04 = fridge section 4.
+// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. CE1 = cooler endcap 1, with a thick line on its open side. C-04 = cooler door 4. F-04 = fridge section 4.
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapsOf, firstNo, lookOf, cornerPath, sideAt, endAt, runLen, fmtLen } from './plan.js';
+import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, firstNo, lookOf, cornerPath, sideAt, endAt, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
 import { cornersOf, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
-const INK = '#2a1f1c', RED = '#8a2a2a', COLD = '#e6eceb', LETTER = { cooler: 'C', multideck: 'F' };
+const INK = '#2a1f1c', RED = '#8a2a2a', COLD = '#e6eceb', ICE = '#2f6f8a', LETTER = { cooler: 'C', multideck: 'F' };
 const two = n => String(n).padStart(2, '0');
 
 export function sheetSvg(plan, W, H, name, o = {}) {
@@ -37,13 +37,18 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = LETTER[it.kind] ? it.kind : '';
     const cold = goes || (o.real && no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
     s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(x => x.kind === goes).indexOf(it) + 1}"` : ''}>`;
-    const end = (r, key, code) => {
+    const end = (r, key, code, ice) => {
       const e = live && o.ends && o.ends[key];
-      s += rect(r, `fill="${e && e.promo ? RED : '#fff'}" stroke="${e && e.promo ? RED : INK}" stroke-width="1.1"${e ? ` class="ecspot" data-end="${key}" style="cursor:pointer"` : ''}`);
+      s += rect(r, `fill="${e && e.promo ? RED : ice ? '#cfe3ec' : '#fff'}" stroke="${e && e.promo ? RED : ice ? ICE : INK}" stroke-width="1.1"${e ? ` class="ecspot" data-end="${key}" style="cursor:pointer"` : ''}`);
       s += label(r, code, 9, e && e.promo ? 'style="fill:#fff"' : '');
     };
     caps(it).forEach(c => end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
-    if (it.kind === 'endcap') { const i = endcapsOf(plan).indexOf(it) + 1; end(b, 'E' + i, 'E' + i); s += '</g>'; return; }
+    if (it.kind === 'endcap' || it.kind === 'coldcap') {
+      const key = endcapKey(plan, it), f = it.face;
+      end(b, key, key, it.kind === 'coldcap');
+      if (it.kind === 'coldcap') s += rect({ x: f === 'r' ? b.x + b.w - 3 : b.x, y: f === 'b' ? b.y + b.h - 3 : b.y, w: f === 'l' || f === 'r' ? 3 : b.w, h: f === 't' || f === 'b' ? 3 : b.h }, `fill="${ICE}" pointer-events="none"`);
+      s += '</g>'; return;
+    }
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, b.x, b.y, b.w, b.h)}" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="fx"/>`;
     else if (it.shape) s += path(it.shape, body(it), `fill="${fill}" stroke="#a39a8c" stroke-width=".8" class="fx"`);
     else s += rect(b, `fill="${fill}" stroke="${isShelving(it) ? INK : '#a39a8c'}" stroke-width="${isShelving(it) ? 1.1 : .8}" ${no ? `class="aisle-body" data-fill="${fill}" data-line="${INK}"` : 'class="fx"'}`);

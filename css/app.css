@@ -723,7 +723,7 @@ h1{font-size:50px;color:var(--acc)}
 .map-card .lay-pics svg{width:16px;height:16px}
 
 /* item list */
-.items{position:absolute;left:24px;right:24px;top:84px;bottom:22px;display:flex;flex-direction:column;overflow:hidden}
+.card.items{position:absolute;left:24px;right:24px;top:84px;bottom:22px;display:flex;flex-direction:column;overflow:hidden}
 .it-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 18px}
 .it-bar .pill .ic{width:14px;height:14px}.it-bar .pill.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
 .it-find{display:flex;align-items:center;gap:8px;width:300px;border:1px solid var(--line);border-radius:99px;padding:8px 14px}
@@ -798,3 +798,18 @@ h1{font-size:50px;color:var(--acc)}
 .lay-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.lay-kinds button{display:grid;justify-items:center;gap:4px;padding:9px 2px;border-radius:12px;background:var(--soft);font-size:12.5px}.lay-kinds button:hover{background:var(--acc-soft)}
 .lay-kinds .on{background:var(--acc);color:#fff}.lay-kinds .on:hover{background:var(--acc)}.lay-kinds svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2}
 .lay-storeshape{margin-top:12px}.lay-panel .lay-acts{flex-wrap:wrap}.lay-tools [hidden]{display:none}
+/* cooler endcap: an open black case, lit from the top and under every shelf (HALO LF18HS-M01) */
+.look-cold{--end:#26292b}
+.secs.look-cold{align-items:safe center;justify-content:safe center;padding:0 40px 6px}
+.secs.look-cold .sec .box{position:relative;height:100%;border-radius:0;padding:calc(var(--k)*20px) 0 calc(var(--k)*38.4px);box-shadow:none;
+  background:linear-gradient(90deg,transparent calc(50% - 5px),#c3cbce calc(50% - 5px) calc(50% - 3px),#eef2f3 calc(50% - 3px) calc(50% + 3px),#c3cbce calc(50% + 3px) calc(50% + 5px),transparent calc(50% + 5px)),radial-gradient(circle,#cdd6d9 1.3px,transparent 1.7px) 0 0/13px 13px,linear-gradient(#fdfefe,#e3eaec)}
+/* the case around it: canopy, side panels, base with the white bumper and the vents */
+.secs.look-cold .sec .box::before{content:"";position:absolute;inset:0 calc(var(--k)*-4px);pointer-events:none;z-index:0;border-radius:4px 4px 0 0;
+  background:linear-gradient(#34383a,#1f2223) 0 0/100% calc(var(--k)*13px) no-repeat,linear-gradient(#fff,#dfeef4) 50% calc(var(--k)*13px)/calc(100% - var(--k)*8px) calc(var(--k)*5px) no-repeat,linear-gradient(90deg,#1b1d1e,#3a3f41) 0 0/calc(var(--k)*4px) 100% no-repeat,linear-gradient(90deg,#3a3f41,#1b1d1e) 100% 0/calc(var(--k)*4px) 100% no-repeat}
+.secs.look-cold .sec .box::after{content:"";display:block;position:absolute;right:auto;width:auto;top:auto;max-height:none;left:calc(var(--k)*-4px);right:calc(var(--k)*-4px);bottom:0;height:calc(var(--k)*38.4px);pointer-events:none;border-radius:0 0 3px 3px;
+  background:linear-gradient(#fbfbfb,#d9dddd) 50% 34%/calc(100% - 8px) calc(var(--k)*4.5px) no-repeat,repeating-linear-gradient(90deg,#0c0d0e 0 2px,transparent 2px 6px) 50% 74%/calc(100% - var(--k)*16px) calc(var(--k)*5px) no-repeat,linear-gradient(#34383a,#232628 52%,#17191a 53%,#101112)}
+.secs.look-cold .sec .box .bay{position:relative;z-index:1;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.secs.look-cold .sec .box .bay .shf{background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,0) 22px);border:0}
+.secs.look-cold .sec .box .bay .shf.drop{background:rgba(138,42,42,.14)}
+/* the front edge of the base stands 11 cm higher than its deck: see-through here, so the products stay easy to edit */
+.secs.look-cold .sec .bay::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--k)*11.4px);background:linear-gradient(rgba(35,38,40,.28),rgba(35,38,40,.42));border-top:2px solid rgba(35,38,40,.6);pointer-events:none;z-index:3}

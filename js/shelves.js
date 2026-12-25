@@ -243,11 +243,12 @@ export function shelfEditor(cfg) {
 }
 
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
+// opts.cat: the category it starts on, whose chip comes right after All.
 // opts.placed: () => Set of product ids already on this aisle. Those are hidden from the tray
 // (they come back once removed), unless "Show placed" is ticked.
 export function tray(node, onDrag, opts = {}) {
-  let q = '', cat = 'all', showPlaced = false;
-  node.innerHTML = `<div class="bar1"><input class="search" type="search" placeholder="Search ${PIDS.length} products" aria-label="Search products">${opts.placed ? `<label class="tray-placed" title="Products already on an aisle in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}${CATS.map(([k, e, l]) => `<button class="chip${k === 'all' ? ' on' : ''}" data-cat="${k}">${icon(e)} ${esc(l)}</button>`).join('')}</div><div class="items"></div>`;
+  let q = '', cat = opts.cat || 'all', showPlaced = false;
+  node.innerHTML = `<div class="bar1"><input class="search" type="search" placeholder="Search ${PIDS.length} products" aria-label="Search products">${opts.placed ? `<label class="tray-placed" title="Products already on an aisle in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}${(opts.cat ? [CATS[0], ...CATS.slice(1).sort((a, b) => (b[0] === opts.cat) - (a[0] === opts.cat))] : CATS).map(([k, e, l]) => `<button class="chip${k === cat ? ' on' : ''}" data-cat="${k}">${icon(e)} ${esc(l)}</button>`).join('')}</div><div class="items"></div>`;
   const items = $('.items', node);
   const draw = () => {
     const ql = q.trim().toLowerCase();

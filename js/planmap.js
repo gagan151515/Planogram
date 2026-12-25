@@ -5,7 +5,7 @@ import { sheetSvg } from './plansheet.js';
 import { body, caps, lookOf, cornerPath } from './plan.js';
 import { cornersOf, outlinePath, drawPath } from './shapes.js';
 
-const LOOK = { cooler: ['#e6eceb', '#b9c9c8'], multideck: ['#e6eceb', '#b9c9c8'], aisle: ['#fff', '#c4b9a9'], entrance: ['#8a2a2a', '#8a2a2a'] };
+const LOOK = { cooler: ['#e6eceb', '#b9c9c8'], coldcap: ['#cfe3ec', '#2f6f8a'], multideck: ['#e6eceb', '#b9c9c8'], aisle: ['#fff', '#c4b9a9'], entrance: ['#8a2a2a', '#8a2a2a'] };
 
 // Fit the store in W × H px. Returns the scale and the offset of the back-left corner.
 export function fitPlan(plan, W, H, pad) {

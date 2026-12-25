@@ -11,9 +11,9 @@ const STEP = 2.54 / 2;            // a dragged shelf moves in half inches
 // The tallest product on a shelf, stacks included, sets how low its space can go.
 export const needs = (sh, heightOf = id => P[id] ? P[id].h : 0) => Math.max(LOW, ...sh.blocks.map(b => heightOf(b.id) * (b.s || 1)));
 
-// Eye-level shelves: the ones 30 to 50 in off the floor. GUESS, with a 6 in base. Even shelves get the usual 2nd and 3rd.
-export function eyeOf(sec) {
-  let up = 15.24;
+// Eye-level shelves: the ones 30 to 50 in off the floor. GUESS, with a 6 in base unless `base` says how high the lowest shelf is. Even shelves get the usual 2nd and 3rd.
+export function eyeOf(sec, base = 15.24) {
+  let up = base;
   return sec.shelves.map((sh, i) => i).reverse().filter(i => { const at = up; up += hOf(sec.shelves[i]); return at >= 76.2 && at <= 127; });
 }
 
