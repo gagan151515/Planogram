@@ -15,7 +15,7 @@ import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FR
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
-const ADD = [['aisle', 'Aisle'], ['wall', 'Wall shelf'], ['cooler', 'Cooler'], ['multideck', 'Multideck'], ['endcap', 'Endcap'], ['checkout', 'Checkout'], ['entrance', 'Entrance'], ['box', 'Other']];
+const ADD = [['aisle', 'Aisle'], ['wall', 'Wall shelf'], ['cooler', 'Cooler'], ['multideck', 'Multideck'], ['endcap', 'Endcap'], ['coldcap', 'Cooler endcap'], ['checkout', 'Checkout'], ['entrance', 'Entrance'], ['box', 'Other']];
 
 export function layoutScreen(node, route) {
   const st = findStore(route.store);
@@ -377,7 +377,7 @@ export function layoutScreen(node, route) {
   box.addEventListener('pointerup', () => { const h = labHit; labHit = null; if (h && plan.items.some(i => i.id === h.id)) editLabel(h.id, h.f); });
   box.addEventListener('dblclick', e => {
     const g = !shaping && e.target.closest('[data-item]'), it = g && plan.items.find(i => i.id === g.dataset.item);
-    if (it && !['entrance', 'checkout', 'endcap', 'corner'].includes(it.kind)) editLabel(it.id, 'name');
+    if (it && !['entrance', 'checkout', 'endcap', 'coldcap', 'corner'].includes(it.kind)) editLabel(it.id, 'name');
   });
 
   // Dragging: listeners sit on the box, because the drawing inside is replaced on every move.
@@ -516,7 +516,7 @@ export function layoutScreen(node, route) {
         ${realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
         <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>
-        <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. R turns it. The red labels show the clear floor around it.</div>`;
+        <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. R turns it. ${it.kind === 'coldcap' ? 'The thick blue line is the open front, where shoppers reach in. ' : ''}The red labels show the clear floor around it.</div>`;
     }
     $$('[data-unit]', side).forEach(b => { b.classList.toggle('on', b.dataset.unit === unit); b.addEventListener('click', () => { unit = b.dataset.unit; try { localStorage.setItem(UKEY, unit); } catch (e) { /* private mode */ } draw(); panel(); }); });
     const on = (q, fn) => { const b = $(q, side); if (b) b.addEventListener('click', fn); };
@@ -679,13 +679,14 @@ export function layoutScreen(node, route) {
   $('[data-final]', node).addEventListener('click', () => {
     const c = changes(st, plan, id => (P[id] ? P[id].w : 10)), pr = problems(plan), bad = new Set([...pr.overlap, ...pr.outside]).size;
     const row = (l, [a, b]) => `<div class="kv"><span class="mut">${l}</span><b>${a === b ? b : `${a} → ${b}`}</b></div>`;
+    const cold = [st.plan, plan].map(q => (q ? q.items : []).filter(i => i.kind === 'coldcap').length);
     const warn = [
       c.removed && `${c.removed} product${c.removed > 1 ? 's' : ''} will come off, because the shelves they are on are gone in this layout.`,
       c.over && `${c.over} shel${c.over > 1 ? 'ves' : 'f'} will be too full at the new width. What doesn't fit comes off when you open it.`,
       bad && `${bad} fixture${bad > 1 ? 's' : ''} overlap or stand outside the walls.`,
     ].filter(Boolean);
     dialog(`<h2>Make this the final layout?</h2><div class="mut" style="margin:6px 0 10px">It goes on the ${esc(st.name)} map, and its planograms take these sizes. You can still edit the layout later.</div>
-      ${row('Aisles', c.aisles)}${row('Cooler doors', c.doors)}${row('Multideck bays', c.bays)}
+      ${row('Aisles', c.aisles)}${row('Cooler doors', c.doors)}${row('Multideck bays', c.bays)}${cold[0] || cold[1] ? row('Cooler endcaps', cold) : ''}
       ${warn.length ? `<div class="lay-final-warn">${warn.map(w => `<div>${w}</div>`).join('')}</div>` : ''}
       <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Keep editing</button><button class="pill ac" data-ok>${icon('check')} Make final</button></span></div>`, (d, close) => {
       $('[data-x]', d).addEventListener('click', close);

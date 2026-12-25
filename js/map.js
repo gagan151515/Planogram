@@ -14,7 +14,7 @@ export function mapScreen(node, route, ctx = {}) {
   const fills = st.aisles.map(aisleFill);
   const sideFills = st.aisles.map(a => [sideFill(a.sides.A), sideFill(a.sides.B)]);
   const fixtures = fixturesOf(st), real = realFixtures(st);
-  const ends = endsOf(st), endInfo = Object.fromEntries(ends.map(e => [e.key, { key: e.key, title: e.title, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
+  const every = endsOf(st), ends = every.filter(e => !e.cold), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${fixtures.some(f => f.kind === 'cooler' && !f.no) ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
   <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo })}</div>
   <div class="card side-panel">
@@ -24,6 +24,8 @@ export function mapScreen(node, route, ctx = {}) {
     <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
       ${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : real ? 'section' : 'bay'; return `<button class="arow" data-go="${f.kind}" data-no="${f.no}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(f.title)}</span><span class="mut" style="font-size:13px">${n} ${u}${n > 1 ? 's' : ''} · ${f.kind === 'cooler' ? secsFill(f.secs()) : sideFill(f.secs())}%</span></button>`; }).join('')}
     </div>
+    ${colds.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Cooler endcaps</div>
+    <div class="alist">${colds.map(e => `<button class="arow" data-end="${e.key}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${endInfo[e.key].fill}%</span></button>`).join('')}</div>` : ''}
     ${ends.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Endcaps</div>
     <div class="mut" style="font-size:12px;margin-bottom:6px">${real ? 'Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.' : 'Press <b>Promo</b> on the ones that hold the promo endcap. Click any other to plan it.'}</div>
     <div class="alist">${ends.map(e => { const i = endInfo[e.key]; return `<div class="erow"><button class="arow" data-end="${e.key}"><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${i.promo ? '' : i.fill + '%'}</span></button><button class="promo-tg${i.promo ? ' on' : ''}" data-promo="${e.key}" aria-pressed="${i.promo}" title="${i.promo ? 'Promo endcap. Press to plan it yourself' : 'Make this a promo endcap'}">${icon('tag')} Promo</button></div>`; }).join('')}</div>` : ''}
@@ -67,7 +69,7 @@ export function mapScreen(node, route, ctx = {}) {
     z.addEventListener('mouseenter', () => {
       spot && spot.classList.add('hl');
       if (!onMap || performance.now() - born < 900) return;
-      tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open endcap ${icon('arrow-right')}</div>`;
+      tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.cold ? `Chilled drinks, ${i.fill}% full` : i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open endcap ${icon('arrow-right')}</div>`;
       const r = z.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
       if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;

@@ -8,6 +8,7 @@
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
 //   Everything else: `len` × `dep`. A corner shelf also has `at` (the corner it fills: tl, tr, bl, br) and `front`.
 //   v = it runs front to back on the plan (vertical). shape = its own outline, else a rectangle (js/shapes.js).
+//   A cooler endcap also has `face`: the side it is open on (t, r, b, l).
 //   pics = photos picked by hand for this fixture, instead of the ones that came with the set (js/itempics.js).
 //   Side A of an aisle is its left (or top) side and end A its top (or left) end. After the layout was turned it can be
 //   the other way round: flipS = side A is right (or bottom), flipE = end A is bottom (or right).
@@ -26,6 +27,7 @@ export const KINDS = {
   cooler: { label: 'Cooler', unit: 'Door', n: 5, secW: 2.5 * FT, dep: 3 * FT, shelves: 5, shelfH: 40.1, v: false },
   multideck: { label: 'Multideck', unit: 'Bay', n: 1, secW: 8 * FT, dep: 3 * FT, shelves: 5, shelfH: 27.9, v: true },
   endcap: { label: 'Endcap', len: 4 * FT, dep: 2 * FT, v: false },
+  coldcap: { label: 'Cooler endcap', len: 187.5, dep: 91, v: false, face: 'b' }, // HALO LF18HS-M01 spec sheet: 1875 x 910 x 2060 mm
   checkout: { label: 'Checkout', len: 6 * FT, dep: 3 * FT, v: true },
   entrance: { label: 'Entrance', len: 8 * FT, dep: 1 * FT, v: false },
   corner: { label: 'Corner shelf', len: 4 * FT, dep: 4 * FT, v: false, shelves: 5, at: 'tl', front: 'straight' },
@@ -48,6 +50,7 @@ export const ownHeights = st => OWN_HEIGHTS.includes(st.id);
 const CORNERS = ['s5']; // LFM Maple Ridge (Lougheed)
 export const cornerShelves = st => CORNERS.includes(st.id);
 export const CORNER_AT = { tl: 'Top left', tr: 'Top right', br: 'Bottom right', bl: 'Bottom left' };
+export const FACES = { t: 'top', r: 'right', b: 'bottom', l: 'left' };
 export const CORNER_FRONT = { straight: 'Straight across', curved: 'Curved in' };
 export function lookOf(it) {
   if (it.look && Object.hasOwn(LOOKS[it.kind] || {}, it.look)) return it.look;
@@ -170,6 +173,7 @@ function turnNote(n, w, d) {
 function turnKind(it) {
   if (it.kind === 'aisle') { const f = it.v ? 'flipE' : 'flipS'; if (it[f]) delete it[f]; else it[f] = true; }
   if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
+  if (it.kind === 'coldcap') it.face = { t: 'r', r: 'b', b: 'l', l: 't' }[it.face];
   if (it.shape) it.shape = turnShape(it.shape);
   it.v = !it.v;
 }
@@ -209,13 +213,17 @@ export function entranceDown(plan) {
 }
 
 export const aislesOf = plan => plan.items.filter(it => it.kind === 'aisle');
-export const endcapsOf = plan => plan.items.filter(it => it.kind === 'endcap'); // the ones that stand on their own
+export const endcapsOf = plan => plan.items.filter(it => it.kind === 'endcap' || it.kind === 'coldcap'); // the ones that stand on their own, open coolers too
+// Its number among its own kind, and its name in the address and on the drawing: E1, E2, … and CE1, CE2, … for cooler endcaps.
+export const endcapNo = (plan, it) => plan.items.filter(o => o.kind === it.kind).indexOf(it) + 1;
+export const endcapKey = (plan, it) => (it.kind === 'coldcap' ? 'CE' : 'E') + endcapNo(plan, it);
 export const aisleNo = (plan, it) => aislesOf(plan).indexOf(it) + 1;
 // First door/bay number of a cooler or multideck (several coolers share one run of doors).
 export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
 export function titleOf(plan, it) {
   if (it.kind === 'aisle') return `Aisle ${aisleNo(plan, it)}`;
   if (isShelving(it)) { const a = firstNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
+  if (it.kind === 'coldcap') return it.name || `${KINDS.coldcap.label} ${endcapNo(plan, it)}`;
   return it.name || KINDS[it.kind].label;
 }
 // Give an aisle another number; the rest shift along.
@@ -415,6 +423,7 @@ export function readPlan(text, st) {
     } else {
       it.len = num(o.len, 30, 9000, it.len);
       if (shapeable(it) && readShape(o.shape)) it.shape = readShape(o.shape);
+      if (it.kind === 'coldcap') it.face = it.v ? (o.face === 'l' ? 'l' : 'r') : (o.face === 't' ? 't' : 'b');
       if (it.kind === 'corner') {
         it.shelves = Math.round(num(o.shelves, 1, 12, it.shelves));
         if (Object.hasOwn(CORNER_AT, o.at)) it.at = o.at;
@@ -467,7 +476,7 @@ export function planText(name, plan, unit, spot = n => spotOf(plan, n)) {
   const L = (v, s) => fmtLen(v, unit, s);
   const outline = (shape, b) => shape ? `, outline from its top left corner: ${cornersOf(shape, { x: 0, y: 0, w: b.w, h: b.h }).map(p => `(${L(p.x)}, ${L(p.y)}${p.r ? `, rounded ${L(p.r)}` : ''})`).join(' ')}` : '';
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep${outline(plan.shape, { w: plan.w, h: plan.d })}`, ...plan.items.map(it => {
-    const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}`;
+    const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}${it.kind === 'coldcap' ? `, open to the ${FACES[it.face]}` : ''}`;
     const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
     return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall${outline(it.shape, body(it))}`;
   }), ...(plan.draws || []).map((o, i) => {
