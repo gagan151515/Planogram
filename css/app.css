@@ -608,6 +608,13 @@ h1{font-size:50px;color:var(--acc)}
 .map-card .lay-map svg{position:absolute;inset:0}
 .map-card .lay-map :is(.lay-n,.lay-tools) svg{position:static}
 .lay-map [data-item]{cursor:grab}
+.lay-map [data-lab]{pointer-events:all;cursor:text}
+.lay-map [data-lab] rect{fill:transparent}
+.lay-map [data-lab] rect:hover{fill:#fbe9b5}
+.lay-edit{position:absolute;z-index:6;display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-radius:14px}
+.lay-edit label{display:block;font-size:12px;color:#8c8079}
+.lay-edit .field{display:block;margin-top:3px;padding:7px 9px;font-size:14px}
+.lay-edit i{font-style:normal;padding-bottom:8px;color:#8c8079}
 .lay-map [data-item]:hover .aisle-body,.lay-map [data-item]:hover .fx{stroke:var(--acc);stroke-width:2}
 .lay-wall{font-size:12px;fill:#6f645c}
 .lay-sel{fill:none;stroke:var(--acc);stroke-width:2;pointer-events:none}
