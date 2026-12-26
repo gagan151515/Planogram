@@ -3,7 +3,6 @@ import { icon } from './icons.js';
 import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS, goodsReady, goodsState } from './data.js';
 import { choices, scopeOf, fits } from './goods.js';
 import { showNotCarried } from './items.js';
-import { liveZoom } from './zoomlive.js';
 import { coverOf, overRows, cutRows, idsOn } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, drawn } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -209,6 +208,7 @@ export function aisleScreen(node, route) {
   node.style.setProperty('--down', +hideProds);
   let whole = joined || !bare && !one && localStorage.getItem(VKEY) === 'whole';
   let tall = 2; // the zoom at which a connected run fills the height
+  let zooming = false; // the mini-map waits until the zoom ends
   let z = 1; // zoom: 1 = shelves fit the screen height (like Fit on the endcap)
   const sizeSecs = () => {
     const box = $('.sec .box', node);
@@ -319,14 +319,14 @@ export function aisleScreen(node, route) {
   }
   // A connected run: every section at its real width with no gaps. Zoom 1 shows the whole fixture.
   function sizeRun() {
-    whole = z === 1;
-    secsEl.classList.toggle('zoomed', !whole);
     const els = $$('.sec', node), sum = RUN[look].reduce((t, x) => t + x), scaled = look === 'case', n = secs()[0].shelves.length;
-    const shH = secs()[0].shelves.reduce((t, sh) => t + (sh.h || 34), 0) / n, hdH = $('.sec .h', node).offsetHeight + 8;
+    const shH = secs()[0].shelves.reduce((t, sh) => t + (sh.h || 34), 0) / n, hdH = $('.sec .h', node).offsetHeight + 8; // read before anything changes: reading in between makes the browser lay out twice
     const wide = (secsEl.clientWidth - 32) / secs().reduce((t, s) => t + s.w, 0);            // px per cm that fits the width
     const high = (secsEl.clientHeight - 14 - hdH - LIP * n - (scaled ? 0 : sum)) / (n * shH + (scaled ? sum : 0)); // and the height
     tall = Math.max(1.2, high / Math.max(.15, Math.min(wide, high)));
     const k = Math.max(.15, Math.min(wide, high)) * z, row = k * shH + LIP, extra = scaled ? sum * k : sum;
+    whole = z === 1;
+    secsEl.classList.toggle('zoomed', !whole);
     secsEl.style.setProperty('--k', k);
     secsEl.style.setProperty('--row', row + 'px');
     secsEl.classList.toggle('slim', secs()[0].w * k < 88); // no room for the word Door
@@ -335,7 +335,7 @@ export function aisleScreen(node, route) {
   }
   // Mini-map: one block per section, sized like the sections, with a box for the part on screen.
   function drawMM() {
-    const mm = $('.aisle-mm', node); if (!mm) return;
+    const mm = $('.aisle-mm', node); if (!mm || zooming) return;
     const wide = $$('.sec', node).map(el => el.offsetWidth);
     wide.forEach((px, i) => { const b = $(`[data-mm="${i}"]`, mm); if (b) { b.style.flex = `${px} 1 0`; const f = secsFill([secs()[i]]); b.title = `${U} ${i + 1} · ${f}% full`; } });
     drawVP();
@@ -362,38 +362,59 @@ export function aisleScreen(node, route) {
   }
   // ---------- zoom (Ctrl + scroll or -/Fit/+), same as the endcap screen ----------
   function drawZ() { const b = $('[data-zfit]', node); if (b) b.textContent = z === 1 ? 'Fit' : Math.round(z * 100) + '%'; }
-  const zoomTo = nz => { nz = Math.max(.4, Math.min(10, nz)); return Math.abs(nz - 1) < .03 ? 1 : nz; };
+  const zoomTo = nz => Math.max(.4, Math.min(10, nz));
   // Where the shelves are on screen, from the corner of the view, without the labels above them.
   const place = () => { const v = secsEl.getBoundingClientRect(), l = $$('.sec .box', node).map(x => x.getBoundingClientRect()); return { v, x: l[0].left - v.left, y: l[0].top - v.top, w: l[l.length - 1].right - l[0].left, h: l[0].height }; };
   function applyZoom(nz, cx, cy) {
     if (bare) return;
     ed.clearBar();
     const o = place();
-    live.stop(); live.clear();
     if (whole) {   // zooming from the whole-aisle view starts from the close-up view
       whole = false;
       if (!joined) try { localStorage.setItem(VKEY, 'close'); } catch (e) {}
     }
     const px = cx == null ? secsEl.clientWidth / 2 : cx - o.v.left, py = cy == null ? secsEl.clientHeight / 2 : cy - o.v.top;
-    z = zoomTo(nz); sizeSecs();
+    raw = zoomTo(nz); z = Math.abs(raw - 1) < .03 ? 1 : raw;
+    if (joined && !held) hold();
+    zooming = true; sizeSecs(); zooming = false;
+    if (held) { const s = +secsEl.style.getPropertyValue('--k') / held.k; secsEl.style.setProperty('--grow', s); secsEl.style.setProperty('--shade', 1 / s); }
     const n = place();
     secsEl.scrollLeft += n.x + (px - o.x) / (o.w || 1) * n.w - px;
     secsEl.scrollTop += n.y + (py - o.y) / (o.h || 1) * n.h - py;
-    drawZ(); drawMM();
+    if (held) { // nothing to draw for what is more than a section off the screen (one, because a product can cross into the next)
+      const off = $$('.sec .box', node).map(x => x.getBoundingClientRect());
+      held.secs.forEach((x, i) => { x.style.visibility = off[i].right < n.v.left - off[i].width || off[i].left > n.v.right + off[i].width ? 'hidden' : ''; });
+    }
+    drawVP(); drawZ();
+    clearTimeout(mmT); mmT = setTimeout(() => { release(); drawMM(); }, 120);
   }
-  const live = liveZoom({ view: secsEl, els: () => $$('.sec', node), z: () => z, to: zoomTo, lay: applyZoom, step: nz => { ed.clearBar(); z = nz; drawZ(); }, edges: () => ({ pad: joined ? 16 : 0, midX: joined || one, midY: joined }) });
-  const zoomBy = (f, cx, cy, wait) => { if (bare) return; if (whole && !joined) applyZoom(z * f, cx, cy); else live.zoom(f, cx, cy, wait); }; // from the whole view of an aisle the close-up is laid out differently
-  base.zoomKey = bare ? null : k => { if (k === '0') applyZoom(1); else zoomBy(k === '-' || k === '_' ? .8 : 1.25, null, null, 220); };
+  // A long cooler holds 100+ drawn packs, and giving each a new size on every step takes too long. While the zoom goes on
+  // the shelves get their real size, and the products on them keep their layout and are scaled (drawn sharp all the same).
+  let held = null;
+  function hold() {
+    const rows = $$('.shf .row', secsEl), size = rows.map(x => x.parentNode.getBoundingClientRect());
+    held = { rows, secs: $$('.sec', node), k: +secsEl.style.getPropertyValue('--k') };
+    rows.forEach((x, i) => { x.style.cssText = `display:flex;width:${size[i].width}px;height:${size[i].height - LIP}px;position:absolute;z-index:1;left:0;bottom:${LIP}px;transform-origin:0 100%;transform:scale(var(--grow))`; });
+  }
+  function release() { if (held) { held.rows.forEach(x => { x.style.cssText = ''; }); held.secs.forEach(x => { x.style.visibility = ''; }); } held = null; secsEl.style.removeProperty('--shade'); }
+  // One layout per drawn frame, however many wheel steps come in. raw: the zoom before it snaps to Fit, so a slow pinch gets past Fit.
+  let raw = 1, mmT = 0, next = null, frame = 0;
+  const zoomBy = (f, cx, cy) => {
+    if (bare) return;
+    next = { f: f * (next ? next.f : 1), cx, cy };
+    frame = frame || requestAnimationFrame(() => { const n = next; frame = 0; next = null; applyZoom((Math.abs(raw - z) < .03 ? raw : z) * n.f, n.cx, n.cy); });
+  };
+  const glide = f => { let i = 0; const go = () => { zoomBy(f ** .1); if (++i < 10) requestAnimationFrame(go); }; go(); }; // the buttons: there in 10 frames
+  base.zoomKey = bare ? null : k => { if (k === '0') applyZoom(1); else glide(k === '-' || k === '_' ? .8 : 1.25); };
   const onWheel = e => {
-    if (bare || (!e.ctrlKey && !e.metaKey)) return live.end();
+    if (bare || (!e.ctrlKey && !e.metaKey)) return;
     e.preventDefault(); // stop the browser zooming the whole page
     const r = secsEl.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0025)), inside ? e.clientX : null, inside ? e.clientY : null);
   };
   addEventListener('wheel', onWheel, { passive: false });
-  node.addEventListener('pointerdown', e => { if (!e.target.closest('[data-z]')) live.end(); }, true);
-  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.25 : .8, null, null, 220)));
+  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => glide(+b.dataset.z > 0 ? 1.25 : .8)));
   const zf = $('[data-zfit]', node); if (zf) zf.addEventListener('click', () => applyZoom(1));
   // hold and drag an empty spot (or use the middle mouse button) to move around when zoomed in
   secsEl.addEventListener('pointerdown', e => {
@@ -437,7 +458,7 @@ export function aisleScreen(node, route) {
     requestAnimationFrame(() => requestAnimationFrame(() => { const el = $$('.sec', node)[i]; secsEl.scrollTo({ left: el.offsetLeft - secsEl.offsetLeft - 8, behavior: 'smooth' }); }));
   });
   const leave0 = base.leave;
-  base.leave = () => { live.stop(); removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
+  base.leave = () => { cancelAnimationFrame(frame); clearTimeout(mmT); removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
   setTimeout(() => { if (node.isConnected) cutNote(cutFirst); }, 500);
   // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
