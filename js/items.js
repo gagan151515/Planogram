@@ -16,7 +16,7 @@ const PLU = 0, NAME = 1, CAT = 2, SUB = 3, UNITS = 4, TIP = 9;
 const HEAD = [[NAME, 'Description'], [PLU, 'PLU'], [CAT, 'Main category'], [SUB, 'Subcategory']];
 const EVERYWHERE = 'Carried in all stores';
 const SAY = [YES, MAYBE, NO, EVERYWHERE];
-const PAGE = 150;
+const PAGE = 20;
 const byText = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 
 // Kept while the site is open, so coming back shows the same list. store: { 2: 'yes' } = carried by the third store, 'no' = not carried.
@@ -141,7 +141,7 @@ export function itemsScreen(node) {
     const any = view.q || [view.text, view.pick, view.store].some(o => Object.keys(o).length);
     $('.it-sum', node).innerHTML = `<b>${shown.length.toLocaleString()} ${shown.length === 1 ? 'item' : 'items'}</b>${any ? `<button class="it-link" data-clear>${icon('x')} Clear all filters</button>` : ''}`;
   }
-  wrap.addEventListener('scroll', () => { if (drawn < shown.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 800) more(); });
+  wrap.addEventListener('scroll', () => { if (drawn < shown.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 2500) more(); });
 
   $('#it-q', node).addEventListener('input', e => { view.q = e.target.value.trim(); if (rows.length) draw(); });
   node.addEventListener('click', e => {

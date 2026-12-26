@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { liveZoom } from './zoomlive.js';
 // The endcaps (two side by side, set up at the same time), designed here and sent to every store.
 import { remote, saveArchive, listArchive, getArchive, hideArchive } from './storage.js';
 import { isSent } from './history.js';
@@ -376,7 +377,7 @@ export function endcapScreen(node) {
   const onKey = e => {
     if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '_', '0'].includes(e.key)) {
       e.preventDefault(); // like Google Slides: zoom the endcaps, not the page
-      if (e.key === '0') fit(); else zoomBy(e.key === '-' || e.key === '_' ? .8 : 1.25);
+      if (e.key === '0') fit(); else zoomBy(e.key === '-' || e.key === '_' ? .8 : 1.25, null, null, 220);
       return;
     }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return; }
@@ -450,29 +451,32 @@ export function endcapScreen(node) {
     if (cx == null) { cx = sr.left + stage.clientWidth / 2; cy = sr.top + stage.clientHeight / 2; }
     const u0 = $('.ec-unit', node), r0 = u0.getBoundingClientRect();
     const fx = (cx - r0.left) / (r0.width || 1), fy = (cy - r0.top) / (r0.height || 1);
-    zoom = u;
+    zoom = u; live.stop(); live.clear();
     $$('.selbar').forEach(x => x.remove());
     $$('.ec-unit', node).forEach(n => { n.style.width = u + 'px'; });
     $('.ec-gap', node).style.width = (u * GAP) + 'px';
     const r1 = u0.getBoundingClientRect();
     stage.scrollLeft += r1.left + fx * r1.width - cx;
     stage.scrollTop += r1.top + fy * r1.height - cy;
-    $('[data-zfit]', node).textContent = Math.abs(u - fitW()) < 1 ? 'Fit' : Math.round(u / fitW() * 100) + '%';
+    drawZ(u);
   }
+  const drawZ = u => { $('[data-zfit]', node).textContent = Math.abs(u - fitW()) < 1 ? 'Fit' : Math.round(u / fitW() * 100) + '%'; };
   const clampZ = u => Math.max(fitW() * .5, Math.min(fitW() * 6, u));
-  const zoomBy = (f, cx, cy) => applyZoom(clampZ(zoom * f), cx, cy);
+  const live = liveZoom({ view: stage, els: () => $$('.ec-unit', node), z: () => zoom, to: clampZ, lay: applyZoom, step: u => { $$('.selbar').forEach(x => x.remove()); drawZ(u); }, edges: () => ({ pad: 24, midX: true, midY: false }) });
+  const zoomBy = live.zoom;
   const fit = () => applyZoom(fitW());
   stage.addEventListener('scroll', () => $$('.selbar').forEach(x => x.remove()), { passive: true });
   // Ctrl + scroll (and trackpad pinch, which the browser sends as Ctrl + scroll) zooms; plain scroll scrolls.
   const onWheel = e => {
-    if (!e.ctrlKey && !e.metaKey) return;
+    if (!e.ctrlKey && !e.metaKey) return live.end();
     e.preventDefault(); // stop the browser zooming the whole page
     const sr = stage.getBoundingClientRect();
     const inside = e.clientX >= sr.left && e.clientX <= sr.right && e.clientY >= sr.top && e.clientY <= sr.bottom;
     zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0025)), inside ? e.clientX : null, inside ? e.clientY : null);
   };
   addEventListener('wheel', onWheel, { passive: false });
-  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.25 : .8)));
+  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.25 : .8, null, null, 220)));
+  node.addEventListener('pointerdown', e => { if (!e.target.closest('[data-z]')) live.end(); }, true);
   $('[data-zfit]', node).addEventListener('click', fit);
   // hold and drag anywhere that is not a product to move around (also with the middle mouse button)
   stage.addEventListener('pointerdown', e => {

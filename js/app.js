@@ -92,17 +92,18 @@ async function transition(prev, next, ctx) {
   const done = () => { if (prev) prev.node.remove(); };
   if (!prev || reduced() || ctx.kind === 'stay') { done(); next.api.entered && next.api.entered(); return; }
   prev.node.style.pointerEvents = 'none';
+  prev.node.classList.add('leaving');
   const T = 520; // fast zooms: snappy but still smooth
   if (ctx.kind === 'store-in' && ctx.fromRect) {
     // home card thumbnail grows into the floor map
     const card = next.node.querySelector('.map-card');
     const r = card.getBoundingClientRect(), f = ctx.fromRect;
     animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 260);
-    animate(card, [
+    const grow = animate(card, [
       { transform: `translate(${f.left - r.left}px,${f.top - r.top}px) scale(${f.width / r.width},${f.height / r.height})`, borderRadius: '40px' },
       { transform: 'none', borderRadius: '20px' }], T);
     next.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 0, transform: 'translateX(30px)' }, { opacity: 1, transform: 'none' }], 380, { delay: 180 }));
-    await wait(T);
+    await grow;
   } else if (ctx.kind === 'store-out' && ctx.toRect) {
     const card = prev.node.querySelector('.map-card');
     const r = card.getBoundingClientRect();
@@ -118,10 +119,10 @@ async function transition(prev, next, ctx) {
     const ox = f.left + f.width / 2 - r.left, oy = f.top + f.height / 2 - r.top;
     card.style.transformOrigin = `${ox}px ${oy}px`;
     animate(prev.node.querySelector('.side-panel') || prev.node, [{ opacity: 1 }, { opacity: 0 }], 180);
-    animate(card, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], T);
+    const grow = animate(card, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], T);
     const main = next.node.querySelectorAll('.ed-card,.cool-card,.cool-side,.tray');
-    main.forEach((n, i) => animate(n, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], 420, { delay: 110 + i * 30 }));
-    await wait(T);
+    main.forEach((n, i) => animate(n, [{ opacity: 0 }, { opacity: 1 }], 420, { delay: 110 + i * 30 }));
+    await grow;
   } else if (ctx.kind === 'zoom-out') {
     const card = next.node.querySelector('.map-card');
     const focus = ctx.focusFn && ctx.focusFn(next.node);
@@ -129,19 +130,19 @@ async function transition(prev, next, ctx) {
     if (card && focus) {
       const r = card.getBoundingClientRect();
       card.style.transformOrigin = `${focus.left + focus.width / 2 - r.left}px ${focus.top + focus.height / 2 - r.top}px`;
-      animate(card, [{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], T);
+      const back = animate(card, [{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], T);
       const sp = next.node.querySelector('.side-panel');
       sp && animate(sp, [{ opacity: 0 }, { opacity: 1 }], 280, { delay: 200 });
-      await wait(T);
+      await back;
     } else { await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 300); }
   } else {
-    animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 200);
-    await animate(next.node, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], 320);
+    next.node.classList.add('over');
+    await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 320); // over the old screen: one see-through layer, not two
   }
+  next.node.classList.remove('over');
   done();
   next.api.entered && next.api.entered();
 }
-const wait = ms => new Promise(r => setTimeout(r, ms));
 
 addEventListener('hashchange', () => {
   // The browser's own Back button skips nav(): stay on the page and ask about unsaved changes first.

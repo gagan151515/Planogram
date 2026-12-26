@@ -13,10 +13,14 @@ export function el(html) {
   return t.content.firstElementChild;
 }
 
+// After the browser has drawn what is on the page now: a big new screen takes a moment, and that must not eat the start of a movement.
+export const drawn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 100 }) : r()))));
+
 export function animate(node, frames, ms, opts = {}) {
   if (reduced() || !node.animate) return Promise.resolve();
   node.style.willChange = 'transform, opacity';
   const a = node.animate(frames, { duration: ms, easing: EASE, fill: 'both', ...opts });
+  a.pause(); drawn().then(() => { if (a.playState === 'paused') a.play(); });
   return a.finished.then(() => { node.style.willChange = ''; }).catch(() => {});
 }
 
