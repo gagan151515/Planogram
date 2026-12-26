@@ -877,6 +877,7 @@ h1{font-size:50px;color:var(--acc)}
 .tray-cover::before{left:24px;background:radial-gradient(circle at 100% 0,transparent 19.5px,var(--bg) 20px)}
 .tray-cover::after{right:24px;background:radial-gradient(circle at 0 0,transparent 19.5px,var(--bg) 20px)}
 .sliding :is(.sec .h,.sec .box){transform-origin:0 0;will-change:transform}
+.zooming .sec{will-change:transform}.zooming.step .sec{transition:transform .2s ease-out}
 [data-autofill]{transition:opacity .3s,visibility .3s}
 .noprods :is(.gauge,.secpct,.secfills,.secclr),.noprods .blk.newp::after{visibility:hidden}
 .noprods [data-autofill]{opacity:0;visibility:hidden}
