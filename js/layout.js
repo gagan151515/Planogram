@@ -3,7 +3,7 @@
 import { findStore, persist, P } from './data.js';
 import { saveArchive } from './storage.js';
 import { icon } from './icons.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, el } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, el, reduced, flowZoom, wheelZoom } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
@@ -40,27 +40,48 @@ export function layoutScreen(node, route) {
     <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-drawbtn" data-draw-on>${icon('pencil')} Draw</button><button class="chip lay-notebtn" data-note>${icon('clipboard-paste')} Write a note</button><button class="chip" data-comments hidden></button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
     <div class="lay-drawbar" hidden><div class="seg-tg" role="group" aria-label="Line">${Object.entries(DRAW_TYPES).map(([k, l]) => `<button data-dt="${k}">${l}</button>`).join('')}</div><div class="seg-tg" role="group" aria-label="What it is">${Object.entries(DRAW_KINDS).map(([k, o]) => `<button data-dk="${k}">${o.label}</button>`).join('')}</div><span class="mut" data-dhint></span><button class="pill flat sm" data-draw-off>Done</button></div>
     <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div>
-      <div class="lay-tools" hidden><button data-t="turn" title="Turn it 90 degrees (R)">${icon('refresh-cw')} Turn 90°</button><button data-t="shape" title="Move, round or cut its corners">${icon('move-diagonal')} Shape</button><button data-t="copy" title="Add another one next to it (Ctrl or Cmd + C, then V)">${icon('copy')} Copy</button><button data-t="del" title="Remove (Delete)" aria-label="Remove">${icon('trash-2')}</button></div></div>
+      <div class="lay-tools" hidden><button data-t="turn" title="Turn it 90 degrees (R)">${icon('refresh-cw')} Turn 90°</button><button data-t="shape" title="Move, round or cut its corners">${icon('move-diagonal')} Shape</button><button data-t="copy" title="Add another one next to it (Ctrl or Cmd + C, then V)">${icon('copy')} Copy</button><button data-t="del" title="Remove (Delete)" aria-label="Remove">${icon('trash-2')}</button></div>
+      <div class="zoom-ctl"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl or Cmd + scroll)">${icon('minus')}</button><button data-zfit title="Show the whole store">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl or Cmd + scroll)">${icon('plus')}</button></div></div>
     <div class="lay-pics" hidden></div>
   </div>
   <div class="card side-panel lay-panel"></div>`;
   bindNav(node, nav);
   const box = $('.lay-map', node), art = $('.lay-draw', node), side = $('.lay-panel', node);
-  let fitNow = null;
+  let fitNow = null, pr = null;          // fitNow: the scale and offset on screen; pr: what overlaps or stands outside
+  const view = { z: 1, x: .5, y: .5 };   // how far zoomed in, and the spot in the middle, as a share of the whole drawing
 
   // ---------- drawing ----------
   function draw() {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
-    fitNow = fitPlan(plan, W, H, PAD);
-    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, real: realFixtures(st), pad: PAD, unit });
+    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, real: realFixtures(st), pad: PAD, unit }) + '<svg class="lay-marks"></svg>';
+    pr = problems(plan);
+    look();
+    $$('[data-hit]', side).forEach(r => r.classList.toggle('hl', r.dataset.hit === sel));
+    const warn = $('.lay-warn', side);
+    if (warn) {
+      const out = [pr.overlap.size && `${pr.overlap.size} fixtures overlap`, pr.outside.size && `${pr.outside.size} outside the walls`].filter(Boolean);
+      warn.textContent = out.length ? out.join(' · ') + ' (dashed in red)' : '';
+    }
+  }
+
+  // Show the drawing at the zoom of now. The drawing itself only gets another viewBox; handles, red labels, buttons and
+  // notes are placed again, so they keep their size.
+  function look() {
+    const W = box.clientWidth, H = box.clientHeight, sheet = $('.sheet', art);
+    if (!W || !H || !sheet) return;
+    const { z } = view, m = .5 / z, in01 = v => Math.max(m, Math.min(1 - m, v)), f = fitPlan(plan, W, H, PAD);
+    view.x = in01(view.x); view.y = in01(view.y);
+    fitNow = { k: f.k * z, ox: (f.ox - view.x * W) * z + W / 2, oy: (f.oy - view.y * H) * z + H / 2 };
+    sheet.setAttribute('viewBox', `${(view.x - m) * W} ${(view.y - m) * H} ${W / z} ${H / z}`);
+    box.classList.toggle('zoomed', z > 1);
+    $('[data-zfit]', zoomCtl).textContent = z < 1.005 ? 'Fit' : Math.round(z * 100) + '%';
     placeNotes();
-    const svg = $('svg', art), { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
-    const pr = problems(plan);
+    const { k, ox, oy } = fitNow, X = v => ox + v * k, Y = v => oy + v * k;
     const mark = (r, cls) => `<rect class="${cls}" x="${X(r.x) - 3}" y="${Y(r.y) - 3}" width="${r.w * k + 6}" height="${r.h * k + 6}" rx="5"/>`;
     let s = `<text x="${X(plan.w / 2)}" y="${Y(0) - 9}" text-anchor="middle" class="lay-wall">${L(plan.w)} wide</text><text transform="translate(${X(0) - 10},${Y(plan.d / 2)}) rotate(-90)" text-anchor="middle" class="lay-wall">${L(plan.d)}</text>`;
     plan.items.forEach(it => { if (it.id !== sel && (pr.overlap.has(it.id) || pr.outside.has(it.id))) s += mark(bounds(it), 'lay-bad'); });
-    const it = item(), busy = []; // what the buttons must not cover
+    const it = item(), busy = [[zoomCtl.offsetLeft, zoomCtl.offsetTop, zoomCtl.offsetWidth, zoomCtl.offsetHeight]]; // what the buttons must not cover
     if (it) {
       const b = bounds(it), bad = pr.overlap.has(it.id) || pr.outside.has(it.id);
       s += mark(b, 'lay-sel' + (bad ? ' bad' : ''));
@@ -74,17 +95,56 @@ export function layoutScreen(node, route) {
       if (!shaping) s += `<rect class="lay-grip" data-grip x="${hx - (it.v ? 14 : 6)}" y="${hy - (it.v ? 6 : 14)}" width="${it.v ? 28 : 12}" height="${it.v ? 12 : 28}" rx="6" style="cursor:${it.v ? 'ns' : 'ew'}-resize"><title>Drag to make it longer or shorter</title></rect>`;
     }
     s += drawMarks(X, Y) + shapeMarks(X, Y);
-    svg.insertAdjacentHTML('beforeend', s);
+    $('.lay-marks', art).innerHTML = s;
     const lab = it && $(`[data-lab="${it.id}"]`, art);
     if (lab) { const r = lab.getBoundingClientRect(), o = box.getBoundingClientRect(); busy.push([r.left - o.left, r.top - o.top, r.width, r.height]); }
     placeTools(busy);
-    $$('[data-hit]', side).forEach(r => r.classList.toggle('hl', r.dataset.hit === sel));
-    const warn = $('.lay-warn', side);
-    if (warn) {
-      const out = [pr.overlap.size && `${pr.overlap.size} fixtures overlap`, pr.outside.size && `${pr.outside.size} outside the walls`].filter(Boolean);
-      warn.textContent = out.length ? out.join(' · ') + ' (dashed in red)' : '';
-    }
+    if (editing) editing.place();
   }
+
+  // ---------- zooming and moving around, as on the planograms ----------
+  const zoomCtl = $('.zoom-ctl', node), MAXZ = 8;
+  const zoomer = flowZoom((f, cx, cy) => {
+    const W = box.clientWidth, H = box.clientHeight, r = box.getBoundingClientRect(), want = view.z * f, z = Math.max(1, Math.min(MAXZ, want));
+    // the spot under the pointer stays where it is
+    const px = (cx == null ? 0 : cx - r.left - W / 2) / W, py = (cy == null ? 0 : cy - r.top - H / 2) / H;
+    view.x += px / view.z - px / z; view.y += py / view.z - py / z; view.z = z < 1.0001 ? 1 : z;
+    look();
+    if (z !== want) return 0;
+  });
+  // the buttons and keys zoom in on the selected fixture, if it is in view
+  const zoomBy = f => {
+    gliding = 0;
+    const m = sel && $('.lay-sel', art), a = m && m.getBoundingClientRect(), r = box.getBoundingClientRect(), x = a && a.left + a.width / 2, y = a && a.top + a.height / 2;
+    if (a && x > r.left && x < r.right && y > r.top && y < r.bottom) zoomer.by(f, x, y); else zoomer.by(f);
+  };
+  const toFit = () => { zoomer.stop(); zoomBy(1 / view.z); };
+  const panBy = (dx, dy) => { gliding = 0; view.x += dx / box.clientWidth / view.z; view.y += dy / box.clientHeight / view.z; look(); };
+  let gliding = 0;
+  // Bring a spot on the floor into view, when zoomed in somewhere else.
+  function reveal(x, y) {
+    const W = box.clientWidth, H = box.clientHeight, sx = fitNow.ox + x * fitNow.k, sy = fitNow.oy + y * fitNow.k;
+    if (view.z === 1 || (sx > 30 && sx < W - 30 && sy > 30 && sy < H - 30)) return;
+    zoomer.stop();
+    const x0 = view.x, y0 = view.y, dx = (sx - W / 2) / W / view.z, dy = (sy - H / 2) / H / view.z, t0 = performance.now(), me = gliding = t0;
+    const go = now => { if (gliding !== me) return; const t = reduced() ? 1 : Math.max(0, Math.min(1, (now - t0) / 320)), e = t * t * (3 - 2 * t); view.x = x0 + dx * e; view.y = y0 + dy * e; look(); if (t < 1) requestAnimationFrame(go); };
+    requestAnimationFrame(go);
+  }
+  const revealItem = (it = item()) => { const b = it && bounds(it); if (b) reveal(b.x + b.w / 2, b.y + b.h / 2); };
+  // Ctrl or Cmd + scroll and a trackpad pinch zoom; plain scrolling moves around once zoomed in.
+  const onWheel = e => {
+    const r = box.getBoundingClientRect(), inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom, zooms = e.ctrlKey || e.metaKey;
+    if (document.querySelector('.ov') || (!zooms && (!inside || view.z === 1 || !box.contains(e.target)))) return;
+    e.preventDefault(); // also stops the browser zooming the whole page
+    if (e.buttons) return; // not while something is being dragged
+    gliding = 0;
+    if (zooms) zoomer.by(wheelZoom(e), inside ? e.clientX : null, inside ? e.clientY : null);
+    else { const u = e.deltaMode === 1 ? 20 : 1, flip = e.shiftKey && !e.deltaX; panBy((flip ? e.deltaY : e.deltaX) * u, flip ? 0 : e.deltaY * u); }
+  };
+  addEventListener('wheel', onWheel, { passive: false });
+  $$('[data-z]', zoomCtl).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.4 : 1 / 1.4)));
+  $('[data-zfit]', zoomCtl).addEventListener('click', toFit);
+  ['pointerdown', 'dblclick'].forEach(n => zoomCtl.addEventListener(n, e => e.stopPropagation()));
 
   // Turn, Copy and Remove right by the selected fixture, on the first side where they cover neither it nor its red labels.
   const tools = $('.lay-tools', node);
@@ -97,6 +157,7 @@ export function layoutScreen(node, route) {
     const b = bounds(it), { k, ox, oy } = fitNow, w = tools.offsetWidth, h = tools.offsetHeight, G = 14;
     const x = ox + b.x * k, y = oy + b.y * k, bw = b.w * k, bh = b.h * k, mid = x + bw / 2 - w / 2, up = y - h - G, down = y + bh + G;
     const fit = ([l, t]) => [Math.max(0, Math.min(box.clientWidth - w, l)), Math.max(0, Math.min(box.clientHeight - h, t))];
+    if (x > box.clientWidth || y > box.clientHeight || x + bw < 0 || y + bh < 0) { tools.hidden = true; return; } // zoomed in somewhere else
     const spots = [[mid, up], [mid, down], [x + bw + G, up], [x - w - G, up], [x + bw + G, down], [x - w - G, down], [mid, up - 24], [mid, down + 24], [x + bw + G, y + G], [x - w - G, y + G]].map(fit);
     const covers = ([l, t]) => [[x - 6, y - 6, bw + 12, bh + 12], ...busy].reduce((sum, [a, c, aw, ch]) => sum + Math.max(0, Math.min(l + w, a + aw) - Math.max(l, a)) * Math.max(0, Math.min(t + h, c + ch) - Math.max(t, c)), 0);
     const [l, t] = spots.reduce((best, p) => covers(p) < covers(best) ? p : best);
@@ -199,7 +260,10 @@ export function layoutScreen(node, route) {
     $$('.lay-pin', layer).forEach(p => {
       // on the top right corner of its fixture, or on its spot; pins that would touch move over
       const s = spot(p.pos), { k, ox, oy } = fitNow, b = s && s.it && body(s.it);
-      let x = b ? ox + (b.x + b.w) * k : ox + (s ? s.x : p.pos.x) * k; const y = Math.max(9, Math.min(box.clientHeight - 9, b ? oy + b.y * k : oy + (s ? s.y : p.pos.y) * k));
+      let x = b ? ox + (b.x + b.w) * k : ox + (s ? s.x : p.pos.x) * k, y = b ? oy + b.y * k : oy + (s ? s.y : p.pos.y) * k;
+      p.hidden = x < 0 || y < 0 || x > box.clientWidth || y > box.clientHeight; // zoomed in somewhere else
+      if (p.hidden) return;
+      y = Math.max(9, Math.min(box.clientHeight - 9, y));
       x = Math.max(9, Math.min(box.clientWidth - 9, x));
       while (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 19)) x -= 20;
       used.push([x, y]); p.style.left = x - 9 + 'px'; p.style.top = y - 9 + 'px';
@@ -328,6 +392,7 @@ export function layoutScreen(node, route) {
   }
   $('[data-note]', node).addEventListener('click', () => { setDrawing(null); setPlacing(!placing); if (placing) toast('Click the spot or fixture you want to write about'); });
   box.addEventListener('pointerdown', e => {
+    if (e.target.closest('.zoom-ctl')) return;
     if (drawing && e.button === 0) { e.preventDefault(); e.stopPropagation(); startDraw(e); return; }
     if (!placing || e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
@@ -355,13 +420,17 @@ export function layoutScreen(node, route) {
     closeLabel();
     sel = id; panel();
     const it = item(), S = isShelving(it);
-    const at = ($(`[data-lab="${id}"]`, art) || $(`[data-item="${id}"]`, art)).getBoundingClientRect(), r = box.getBoundingClientRect();
     const inp = (k, label, w) => `<label><span>${label}</span><input class="field" data-e="${k}" autocomplete="off" style="width:${w}px"></label>`;
     const d = el(`<div class="lay-edit card">${inp('name', S ? titleOf(plan, it) : 'Name', 190)}${inp('len', 'Length', 86)}<i>×</i>${inp('dep', 'Depth', 86)}</div>`);
     const show = () => { const v = { name: it.name, len: L(runLen(it)), dep: L(it.dep) }; $$('[data-e]', d).forEach(i => { i.value = v[i.dataset.e]; }); };
-    editing = { d }; box.append(d); tools.hidden = true; show();
-    d.style.left = Math.max(0, Math.min(box.clientWidth - d.offsetWidth, at.left + at.width / 2 - r.left - d.offsetWidth / 2)) + 'px';
-    d.style.top = Math.max(0, Math.min(box.clientHeight - d.offsetHeight, at.top + at.height / 2 - r.top - d.offsetHeight / 2)) + 'px';
+    const place = () => {
+      const on = $(`[data-lab="${id}"]`, art) || $(`[data-item="${id}"]`, art);
+      if (!on) return; // undone while typing
+      const at = on.getBoundingClientRect(), r = box.getBoundingClientRect();
+      d.style.left = Math.max(0, Math.min(box.clientWidth - d.offsetWidth, at.left + at.width / 2 - r.left - d.offsetWidth / 2)) + 'px';
+      d.style.top = Math.max(0, Math.min(box.clientHeight - d.offsetHeight, at.top + at.height / 2 - r.top - d.offsetHeight / 2)) + 'px';
+    };
+    editing = { d, place }; box.append(d); tools.hidden = true; show(); place();
     $$('[data-e]', d).forEach(i => {
       i.addEventListener('focus', () => i.select());
       i.addEventListener('change', () => { if (item() === it) typed(i.dataset.e, i.value); show(); });
@@ -371,6 +440,7 @@ export function layoutScreen(node, route) {
       });
     });
     d.addEventListener('focusout', () => setTimeout(() => { if (editing && editing.d === d && !d.contains(document.activeElement)) closeLabel(); }));
+    $('[data-e="name"]', d).placeholder = 'Type a name';
     $(`[data-e="${f}"]`, d).focus();
   }
   // on pointerup, not click: closing the box that was open redraws the label in between
@@ -405,9 +475,11 @@ export function layoutScreen(node, route) {
       act = e.target.closest('[data-grip]') ? 'size' : g ? 'move' : null;
       if (act === 'move' && sel !== g.dataset.item) { sel = g.dataset.item; draw(); panel(); }
       if (!act && sel) { sel = null; draw(); panel(); }
+      if (!act && view.z > 1) act = 'pan';
       return !!act;
     },
-    onStart() {
+    onStart(e) {
+      if (act === 'pan') { act = { how: 'pan', x: e.clientX, y: e.clientY }; zoomer.stop(); box.classList.add('panning'); return; }
       base.hist.push(); layer.classList.add('away');
       const it = item();
       if (act.how === 'more') { const p = shapePts(), q = p[(act.i + 1) % p.length], a = p[act.i]; p.splice(act.i + 1, 0, { x: (a.x + q.x) / 2, y: (a.y + q.y) / 2 }); corner = act.i + 1; act = { how: 'corner', i: corner, pts: p }; return; }
@@ -415,9 +487,10 @@ export function layoutScreen(node, route) {
       if (act.how) { act.p = clone(line().p); return; }
       act = { how: act, x: it.x, y: it.y, len: runLen(it) };
     },
-    onEnd() { layer.classList.remove('away'); placeNotes(); if (shaping || dsel) panel(); },
+    onEnd() { if (act.how === 'pan') { box.classList.remove('panning'); return; } layer.classList.remove('away'); placeNotes(); if (shaping || dsel) panel(); },
     onClick() { act = null; },
     onMove(e, dx, dy) {
+      if (act.how === 'pan') { panBy(act.x - e.clientX, act.y - e.clientY); act.x = e.clientX; act.y = e.clientY; return; }
       const it = item(), k = fitNow.k;
       if (act.how === 'corner') {
         const p = act.pts[act.i], [x, y] = pullIn([p.x + dx / k, p.y + dy / k], act.pts.filter(q => q !== p).map(q => [q.x, q.y]), it);
@@ -520,7 +593,7 @@ export function layoutScreen(node, route) {
     }
     $$('[data-unit]', side).forEach(b => { b.classList.toggle('on', b.dataset.unit === unit); b.addEventListener('click', () => { unit = b.dataset.unit; try { localStorage.setItem(UKEY, unit); } catch (e) { /* private mode */ } draw(); panel(); }); });
     const on = (q, fn) => { const b = $(q, side); if (b) b.addEventListener('click', fn); };
-    $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); }));
+    $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); revealItem(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
     on('[data-turn]', turn); on('[data-dup]', () => duplicate()); on('[data-del]', remove);
     $$('[data-f]', side).forEach(i => {
@@ -536,8 +609,8 @@ export function layoutScreen(node, route) {
     }));
     $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { base.hist.push(); item()[s.dataset.pick] = s.value; draw(); }));
     if (it && !shaping) showPics();
-    $$('[data-cm]', side).forEach(b => b.addEventListener('click', () => showNote(b.dataset.cm)));
-    $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); }));
+    $$('[data-cm]', side).forEach(b => b.addEventListener('click', () => { showNote(b.dataset.cm); const s = spot(plan.notes.find(n => n.id === openNote)); if (s && s.it) revealItem(s.it); else if (s) reveal(s.x, s.y); }));
+    $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); const p = drawPoints(line()); reveal(...p[Math.floor(p.length / 2)]); }));
     const ss = $('[data-shape-store]', side), sh = $('[data-shape]', side);
     if (ss) ss.addEventListener('click', () => shapeOn('store'));
     if (sh) sh.addEventListener('click', () => shapeOn(sel));
@@ -603,7 +676,7 @@ export function layoutScreen(node, route) {
 
   // ---------- actions ----------
   function turn() { base.hist.push(); turnItem(plan, item()); draw(); panel(); }
-  function put(it) { plan.items.push(it); sel = it.id; draw(); panel(); }
+  function put(it) { plan.items.push(it); sel = it.id; draw(); panel(); revealItem(); }
   function duplicate(it = item()) {
     base.hist.push();
     const c = { ...clone(it), id: newId(plan), ...(isShelving(it) ? { from: null } : {}) };
@@ -705,8 +778,9 @@ export function layoutScreen(node, route) {
 
   let clip = null; // the fixture copied with the keyboard
   base.key = e => {
-    if (document.querySelector('.ov') || (e.target.closest && e.target.closest('input:not([type=checkbox]),textarea'))) return;
+    if (document.querySelector('.ov') || (e.target.closest && e.target.closest('input:not([type=checkbox]),textarea') && !((e.metaKey || e.ctrlKey) && /^[-+=_0]$/.test(e.key)))) return;
     const ctrl = e.metaKey || e.ctrlKey, it = item(), key = e.key;
+    if (ctrl && ['+', '=', '-', '_', '0'].includes(key)) { e.preventDefault(); if (key === '0') toFit(); else zoomBy(key === '-' || key === '_' ? 1 / 1.4 : 1.4); return; }
     if (ctrl && key.toLowerCase() === 'z') { e.preventDefault(); base.hist.undo(); }
     else if (ctrl && key.toLowerCase() === 's') { e.preventDefault(); base.save(); }
     else if (ctrl && it && key.toLowerCase() === 'c' && !String(getSelection())) { e.preventDefault(); clip = it.id; toast(`${titleOf(plan, it)} copied. Paste to add it.`); }
@@ -725,13 +799,13 @@ export function layoutScreen(node, route) {
       const by = unit === 'cm' ? (e.shiftKey ? 25 : 1) : (e.shiftKey ? 30.48 : 2.54);
       if (!e.repeat) base.hist.push();
       it[/Left|Right/.test(key) ? 'x' : 'y'] += /Left|Up/.test(key) ? -by : by;
-      clampItem(plan, it); draw(); values();
+      clampItem(plan, it); draw(); values(); revealItem();
     }
   };
   addEventListener('keydown', base.key);
   const ro = new ResizeObserver(draw); ro.observe(box);
   const leave0 = base.leave;
-  base.leave = () => { if (writing) writing.finish(); ro.disconnect(); if (pics) pics.destroy(); if (itemPics) itemPics.destroy(); leave0(); };
+  base.leave = () => { zoomer.stop(); gliding = 0; removeEventListener('wheel', onWheel); if (writing) writing.finish(); ro.disconnect(); if (pics) pics.destroy(); if (itemPics) itemPics.destroy(); leave0(); };
   drawNotes(); panel();
   if (route.photos || st.photos) usePics(route.photos || st.photos, !!route.photos);
   if (route.open) setTimeout(() => openLink(route.open));

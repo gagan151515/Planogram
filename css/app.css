@@ -607,11 +607,15 @@ h1{font-size:50px;color:var(--acc)}
 .lay-add .chip:hover{background:var(--acc-soft)}
 .lay-map{flex:1;min-height:0;position:relative;touch-action:none;user-select:none}
 .map-card .lay-map svg{position:absolute;inset:0}
-.map-card .lay-map :is(.lay-n,.lay-tools) svg{position:static}
+.map-card .lay-map :is(.lay-n,.lay-tools,.zoom-ctl) svg{position:static}
 .lay-map [data-item]{cursor:grab}
+.lay-map .zoom-ctl{right:0;bottom:0}
+.lay-map.zoomed{cursor:grab}.lay-map.panning,.lay-map.panning *{cursor:grabbing!important}
+.lay-marks{pointer-events:none}.lay-marks>:is([data-grip],[data-dot],[data-corner],[data-more]){pointer-events:auto}
 .lay-map [data-lab]{pointer-events:all;cursor:text}
 .lay-map [data-lab] rect{fill:transparent}
 .lay-map [data-lab] rect:hover{fill:#fbe9b5}
+.lay-map [data-lab] .lay-blank{stroke:#a39a8c;stroke-width:.7;stroke-dasharray:2.5 2}
 .lay-edit{position:absolute;z-index:6;display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-radius:14px}
 .lay-edit label{display:block;font-size:12px;color:#8c8079}
 .lay-edit .field{display:block;margin-top:3px;padding:7px 9px;font-size:14px}
@@ -777,6 +781,7 @@ h1{font-size:50px;color:var(--acc)}
 .lay-notes{transition:opacity .12s}.lay-notes.away{opacity:0}.lay-notes.off{display:none}.lay-notes.away *{pointer-events:none!important}
 .lay-pin{position:absolute;width:18px;height:18px;border-radius:50%;pointer-events:auto;display:grid;place-items:center;background:#fff3c9;border:1px solid #c79f36;font-size:10px;font-weight:700;color:#5c4710;line-height:1;opacity:.92}
 .lay-pin::after{content:"";position:absolute;inset:-4px;border-radius:50%}
+.lay-pin[hidden]{display:none}
 .lay-pin:hover,.lay-pin:focus-visible,.lay-pin.hl{background:var(--acc);border-color:var(--acc);color:#fff;opacity:1;z-index:2}
 .lay-map:is(.placing,.drawing) .lay-pin{pointer-events:none}
 .lay-cm{gap:10px;justify-content:flex-start!important;text-align:left;font-size:13.5px;line-height:1.35}
