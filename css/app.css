@@ -329,7 +329,7 @@ h1{font-size:50px;color:var(--acc)}
 
 /* Steel gondola shelves (endcap + aisles): pegboard back, steel shelf edges, base kick plate */
 :root{--peg:#e4e6e8;--peg-hole:#aeb3b8;--upright:#b3b8bd;--lip:linear-gradient(#fff,#e9ebed 30%,#c3c8cc 80%,#9ea4a9)}
-.ec-unit .ec-body,.sec .box .bay{background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1 var(--kick),transparent var(--kick)),radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg);border:0;border-left:10px solid var(--upright);border-right:10px solid var(--upright);box-shadow:inset 8px 0 10px -8px rgba(0,0,0,.35),inset -8px 0 10px -8px rgba(0,0,0,.35)}
+.ec-unit .ec-body,.sec .box .bay{background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1) bottom/100% var(--kick) no-repeat,radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg);border:0;border-left:10px solid var(--upright);border-right:10px solid var(--upright);box-shadow:inset 8px 0 10px -8px rgba(0,0,0,.35),inset -8px 0 10px -8px rgba(0,0,0,.35)}
 .ec-unit .ec-body{--kick:30px;padding:6px 6px 34px}
 .sec .box .bay{--kick:18px;padding:4px 4px 20px;gap:0;border-radius:4px}
 .ec-unit .ec-shelf,.sec .box .bay .shf{border-bottom:0;background:linear-gradient(rgba(0,0,0,.14),transparent 18px)}
@@ -343,7 +343,7 @@ h1{font-size:50px;color:var(--acc)}
 .ec-unit .ec-shelf.drop,.sec .box .bay .shf.drop{background:rgba(138,42,42,.1)}
 .ec-unit .ec-shelf .eyelbl{z-index:4;background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px;left:0}
 .ec-unit .ec-shelf .gauge{background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px}
-.ec-unit .it img,.sec .box .blk img{filter:drop-shadow(2px 2px 2px rgba(0,0,0,.25))}
+.ec-unit .it img,.sec .box .blk img{--px:calc(2px*var(--shade,1));filter:drop-shadow(var(--px) var(--px) var(--px) rgba(0,0,0,.25))}
 
 /* Endcap: bigger canvas, toolbar hidden until the mouse reaches the bottom, side list of missing items */
 .ec-main{top:78px;bottom:14px;padding:14px 18px 16px}
@@ -693,7 +693,7 @@ h1{font-size:50px;color:var(--acc)}
 .secs.flow.own{gap:0;padding:0 16px 6px}
 .secs.flow.own .sec .box,.secs.look-shelves .sec .box{padding:0;border-radius:0;position:relative}
 .secs.flow.own .sec .box .bay{border:0;border-radius:0;box-shadow:none;padding:6px 0 20px}
-.secs.look-shelves .sec .box{--kick:18px;padding:6px 0 20px;background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1 var(--kick),transparent var(--kick)),radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg)}
+.secs.look-shelves .sec .box{--kick:18px;padding:6px 0 20px;background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1) bottom/100% var(--kick) no-repeat,radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg)}
 .secs.flow.own .sec:first-child .box{box-shadow:-10px 0 0 var(--end)}.secs.flow.own .sec:last-child .box{box-shadow:10px 0 0 var(--end)}
 .secs.flow.own .sec:only-child .box{box-shadow:-10px 0 0 var(--end),10px 0 0 var(--end)}
 .secs.flow.own .sec:not(:first-child) .bay::before,.secs.look-shelves .sec:not(:first-child) .bay::before{content:"";position:absolute;left:-4px;width:8px;top:0;bottom:0;background:linear-gradient(90deg,#8f969c,#c9ced2 35%,#c9ced2 65%,#8f969c);pointer-events:none}
@@ -858,7 +858,10 @@ h1{font-size:50px;color:var(--acc)}
 .tray-carry button{white-space:nowrap}
 .tray-carry em{font-style:normal;opacity:.6;margin-left:3px;font-size:12px}
 .ti .notc.say0{background:#3f6b30;color:#fff}.ti .notc.say1{background:#f6e3b8;color:#6b4500}
-.blk.newp::after{content:'';position:absolute;inset:0;border:2px dashed #c26a00;border-radius:4px;pointer-events:none;z-index:4}
+/* --shade: set while a cooler is being zoomed (hold in js/editors.js), so what has a fixed size doesn't grow with the products */
+.secs .blk .blkx{transform:scale(var(--shade,1));transform-origin:14px 6px}.secs .blk .hd{transform:scale(var(--shade,1));transform-origin:7px 50%}.secs .blk .hd.r{transform-origin:5px 50%}
+.secs .blk.sel{outline-width:calc(2px*var(--shade,1));outline-offset:calc(1px*var(--shade,1))}
+.blk.newp::after{content:'';position:absolute;inset:0;border:calc(2px*var(--shade,1)) dashed #c26a00;border-radius:4px;pointer-events:none;z-index:4}
 .selbar{flex-wrap:wrap}
 .selbar .why{flex:1 0 100%;contain:inline-size;white-space:normal;padding:4px 6px 2px;color:#6f645e}
 /* The arrow on the products: they slide down and the shelves take the whole screen (js/editors.js).
@@ -878,7 +881,6 @@ h1{font-size:50px;color:var(--acc)}
 .tray-cover::before{left:24px;background:radial-gradient(circle at 100% 0,transparent 19.5px,var(--bg) 20px)}
 .tray-cover::after{right:24px;background:radial-gradient(circle at 0 0,transparent 19.5px,var(--bg) 20px)}
 .sliding :is(.sec .h,.sec .box){transform-origin:0 0;will-change:transform}
-.zooming :is(.sec,.ec-unit){will-change:transform}.zooming.step :is(.sec,.ec-unit){transition:transform .2s ease-out}
 [data-autofill]{transition:opacity .3s,visibility .3s}
 .noprods :is(.gauge,.secpct,.secfills,.secclr),.noprods .blk.newp::after{visibility:hidden}
 .noprods [data-autofill]{opacity:0;visibility:hidden}
