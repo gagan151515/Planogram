@@ -335,9 +335,13 @@ export function aisleScreen(node, route) {
   // Mini-map: one block per section, sized like the sections, with a box for the part on screen.
   function drawMM() {
     const mm = $('.aisle-mm', node); if (!mm) return;
-    const els = $$('.sec', node), total = secsEl.scrollWidth || 1;
-    els.forEach((el, i) => { const b = $(`[data-mm="${i}"]`, mm); if (b) { b.style.flex = `${el.offsetWidth} 1 0`; const f = secsFill([secs()[i]]); b.title = `${U} ${i + 1} · ${f}% full`; } });
-    const vp = $('.mm-vp', mm);
+    const wide = $$('.sec', node).map(el => el.offsetWidth);
+    wide.forEach((px, i) => { const b = $(`[data-mm="${i}"]`, mm); if (b) { b.style.flex = `${px} 1 0`; const f = secsFill([secs()[i]]); b.title = `${U} ${i + 1} · ${f}% full`; } });
+    drawVP();
+  }
+  function drawVP() { // only the box: this runs on every step of a scroll
+    const mm = $('.aisle-mm', node); if (!mm) return;
+    const vp = $('.mm-vp', mm), total = secsEl.scrollWidth || 1;
     const w = Math.min(1, secsEl.clientWidth / total), l = secsEl.scrollLeft / total;
     vp.style.left = (l * 100) + '%'; vp.style.width = (w * 100) + '%';
     mm.classList.toggle('all', w > .995);
@@ -357,35 +361,61 @@ export function aisleScreen(node, route) {
   }
   // ---------- zoom (Ctrl + scroll or -/Fit/+), same as the endcap screen ----------
   function drawZ() { const b = $('[data-zfit]', node); if (b) b.textContent = z === 1 ? 'Fit' : Math.round(z * 100) + '%'; }
+  const zoomTo = nz => { nz = Math.max(.4, Math.min(10, nz)); return Math.abs(nz - 1) < .03 ? 1 : nz; };
+  // Where the shelves are on screen: x and y from the corner of the view, l: each section, by and bh: the shelves without the labels above them.
+  const place = () => { const v = secsEl.getBoundingClientRect(), l = $$('.sec', node).map(x => x.getBoundingClientRect()), x = l[0].left - v.left, y = l[0].top - v.top, b = $('.sec .box', node).getBoundingClientRect(); return { v, l, x, y, by: b.top - v.top, bh: b.height, w: l[l.length - 1].right - v.left - x, h: Math.max(...l.map(b => b.height)) }; };
   function applyZoom(nz, cx, cy) {
     if (bare) return;
-    nz = Math.max(.4, Math.min(10, nz));
-    if (Math.abs(nz - 1) < .03) nz = 1;
+    endZoom();
     ed.clearBar();
-    const r = secsEl.getBoundingClientRect();
-    if (cx == null) { cx = r.left + secsEl.clientWidth / 2; cy = r.top + secsEl.clientHeight / 2; }
+    if (cx == null) { const r = secsEl.getBoundingClientRect(); cx = r.left + secsEl.clientWidth / 2; cy = r.top + secsEl.clientHeight / 2; }
     if (whole) {   // zooming from the whole-aisle view starts from the close-up view
       whole = false;
       if (!joined) try { localStorage.setItem(VKEY, 'close'); } catch (e) {}
     }
-    const fx = (secsEl.scrollLeft + cx - r.left) / (secsEl.scrollWidth || 1);
-    const fy = (secsEl.scrollTop + cy - r.top) / (secsEl.scrollHeight || 1);
+    const o = place(), px = cx - o.v.left, py = cy - o.v.top;
+    layZoom(zoomTo(nz), (px - o.x) / (o.w || 1), (py - o.by) / (o.bh || 1), px, py);
+  }
+  // Lay the shelves out at this zoom, with the point at (fx, fy) of them at (px, py) of the view.
+  function layZoom(nz, fx, fy, px, py) {
     z = nz; sizeSecs();
-    secsEl.scrollLeft = fx * secsEl.scrollWidth - (cx - r.left);
-    secsEl.scrollTop = fy * secsEl.scrollHeight - (cy - r.top);
+    const n = place();
+    secsEl.scrollLeft += n.x + fx * n.w - px; secsEl.scrollTop += n.by + fy * n.bh - py;
     drawZ(); drawMM();
   }
-  const zoomBy = (f, cx, cy) => applyZoom(z * f, cx, cy);
-  base.zoomKey = bare ? null : k => { if (k === '0') applyZoom(1); else zoomBy(k === '-' || k === '_' ? .8 : 1.25); };
+  // While zooming, the shelves are only stretched, which the graphics card does by itself: laying out and drawing
+  // hundreds of products takes too long for every step. They are laid out once, sharp, when the zooming stops.
+  let live = null; // { o: place() at the start, z: the zoom then, x, y, s: where they are now and how much they are stretched }
+  function endZoom() {
+    if (!live) return;
+    const { o, z: z0, x, y, s, px, py, t } = live; clearTimeout(t); live = null;
+    secsEl.classList.remove('zooming', 'step'); $$('.sec', node).forEach(el => { el.style.transform = el.style.transformOrigin = ''; });
+    layZoom(zoomTo(z0 * s), (px - x) / (o.w * s), (py - y - (o.by - o.y) * s) / (o.bh * s), px, py);
+  }
+  function zoomLive(f, cx, cy, wait) {
+    if (whole && !joined || matchMedia('(prefers-reduced-motion:reduce)').matches) return applyZoom(z * f, cx, cy); // the close-up view is laid out differently
+    if (!live) { ed.clearBar(); const o = place(); live = { o, z, x: o.x, y: o.y, s: 1 }; secsEl.classList.add('zooming'); }
+    const { o } = live, s = zoomTo(live.z * live.s * f) / live.z, k = s / live.s, W = secsEl.clientWidth, H = secsEl.clientHeight;
+    const px = cx == null ? W / 2 : cx - o.v.left, py = cy == null ? H / 2 : cy - o.v.top;
+    const stay = (at, size, view, pad, mid) => size + 2 * pad <= view ? (mid ? (view - size) / 2 : pad) : Math.min(pad, Math.max(view - size - pad, at)); // no further than it can scroll
+    Object.assign(live, { s, px, py, x: stay(px - (px - live.x) * k, o.w * s, W, joined ? 16 : 0, joined || one), y: stay(py - (py - live.y) * k, o.h * s, H, 0, joined) });
+    secsEl.classList.toggle('step', wait > 200);
+    $$('.sec', node).forEach((el, i) => { const b = o.l[i]; el.style.transformOrigin = `${o.v.left + o.x - b.left}px ${o.v.top + o.y - b.top}px`; el.style.transform = `translate(${live.x - o.x}px,${live.y - o.y}px) scale(${s})`; });
+    z = live.z * s; drawZ();
+    clearTimeout(live.t); live.t = setTimeout(endZoom, wait);
+  }
+  const zoomBy = (f, cx, cy, wait = 140) => { if (!bare) zoomLive(f, cx, cy, wait); };
+  base.zoomKey = bare ? null : k => { if (k === '0') applyZoom(1); else zoomBy(k === '-' || k === '_' ? .8 : 1.25, null, null, 220); };
   const onWheel = e => {
-    if (bare || (!e.ctrlKey && !e.metaKey)) return;
+    if (bare || (!e.ctrlKey && !e.metaKey)) return endZoom();
     e.preventDefault(); // stop the browser zooming the whole page
     const r = secsEl.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0025)), inside ? e.clientX : null, inside ? e.clientY : null);
   };
   addEventListener('wheel', onWheel, { passive: false });
-  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.25 : .8)));
+  node.addEventListener('pointerdown', e => { if (!e.target.closest('[data-z]')) endZoom(); }, true);
+  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.25 : .8, null, null, 220)));
   const zf = $('[data-zfit]', node); if (zf) zf.addEventListener('click', () => applyZoom(1));
   // hold and drag an empty spot (or use the middle mouse button) to move around when zoomed in
   secsEl.addEventListener('pointerdown', e => {
@@ -402,7 +432,7 @@ export function aisleScreen(node, route) {
   requestAnimationFrame(() => requestAnimationFrame(sizeSecs));
   setTimeout(sizeSecs, 600);
   addEventListener('resize', sizeSecs);
-  secsEl.addEventListener('scroll', () => { ed.clearBar(); drawMM(); }, { passive: true });
+  secsEl.addEventListener('scroll', () => { ed.clearBar(); drawVP(); }, { passive: true });
   $$('[data-view]', node).forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   const mmEl = $('.aisle-mm', node);
   if (mmEl) {
@@ -429,7 +459,7 @@ export function aisleScreen(node, route) {
     requestAnimationFrame(() => requestAnimationFrame(() => { const el = $$('.sec', node)[i]; secsEl.scrollTo({ left: el.offsetLeft - secsEl.offsetLeft - 8, behavior: 'smooth' }); }));
   });
   const leave0 = base.leave;
-  base.leave = () => { removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
+  base.leave = () => { if (live) clearTimeout(live.t); removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
   setTimeout(() => { if (node.isConnected) cutNote(cutFirst); }, 500);
   // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
