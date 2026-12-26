@@ -21,6 +21,7 @@ input,select{font:inherit;color:inherit}
 .mut{color:var(--mut)}
 #app{position:fixed;inset:0;overflow:hidden}
 .screen{position:absolute;inset:0;overflow:hidden;contain:layout paint}
+.screen.over{background:radial-gradient(#d6cfc2 1.1px,transparent 1.1px) 0 0/24px 24px,var(--bg)}
 
 /* top bar */
 .top{position:absolute;left:24px;right:24px;top:20px;display:flex;justify-content:space-between;align-items:center;z-index:30;gap:12px}
@@ -65,7 +66,7 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .store-card:hover .edit-btn{opacity:.6}
 .edit-btn:hover{opacity:1!important}
 
-.float{animation:float 5s ease-in-out infinite}
+.float{animation:float 5s ease-in-out infinite}.leaving .float{animation-play-state:paused}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 
 .ec-card{position:relative;margin-top:44px;height:300px;padding:22px 26px;background:var(--ink);color:#fff;display:flex;gap:34px;align-items:center;cursor:pointer}
@@ -877,7 +878,7 @@ h1{font-size:50px;color:var(--acc)}
 .tray-cover::before{left:24px;background:radial-gradient(circle at 100% 0,transparent 19.5px,var(--bg) 20px)}
 .tray-cover::after{right:24px;background:radial-gradient(circle at 0 0,transparent 19.5px,var(--bg) 20px)}
 .sliding :is(.sec .h,.sec .box){transform-origin:0 0;will-change:transform}
-.zooming .sec{will-change:transform}.zooming.step .sec{transition:transform .2s ease-out}
+.zooming :is(.sec,.ec-unit){will-change:transform}.zooming.step :is(.sec,.ec-unit){transition:transform .2s ease-out}
 [data-autofill]{transition:opacity .3s,visibility .3s}
 .noprods :is(.gauge,.secpct,.secfills,.secclr),.noprods .blk.newp::after{visibility:hidden}
 .noprods [data-autofill]{opacity:0;visibility:hidden}
