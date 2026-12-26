@@ -18,7 +18,7 @@ import { endcapMini } from './ui.js';
 
 // Fixtures drawn as one connected run, like the real ones. Heights in px of the parts around the shelves (same as in css/app.css):
 // top edge, base, and the sliding lids above the freezer.
-const RUN = { shelves: [6, 20, 0], glass: [14, 14, 0], fridge: [22, 30, 0], counter: [24, 38, 0], freezer: [0, 46, 44] }, LIP = 10;
+const RUN = { shelves: [6, 20, 0], glass: [14, 14, 0], fridge: [22, 30, 0], counter: [24, 38, 0], freezer: [0, 46, 44], case: [20, COLD.deck, 0] }, LIP = 10; // px, but cm for the black case: it is drawn to scale
 const EYE = [1, 2]; // 2nd and 3rd shelf from the top. GUESS until real shelf heights arrive.
 
 // Shared: dirty tracking, save, undo, keyboard and the guard used when leaving.
@@ -320,12 +320,13 @@ export function aisleScreen(node, route) {
   function sizeRun() {
     whole = z === 1;
     secsEl.classList.toggle('zoomed', !whole);
-    const els = $$('.sec', node), [top, base0, lids] = RUN[look], extra = top + base0 + lids, n = secs()[0].shelves.length;
+    const els = $$('.sec', node), sum = RUN[look].reduce((t, x) => t + x), scaled = look === 'case', n = secs()[0].shelves.length;
     const shH = secs()[0].shelves.reduce((t, sh) => t + (sh.h || 34), 0) / n, hdH = $('.sec .h', node).offsetHeight + 8;
     const wide = (secsEl.clientWidth - 32) / secs().reduce((t, s) => t + s.w, 0);            // px per cm that fits the width
-    const high = ((secsEl.clientHeight - 14 - hdH - extra) / n - LIP) / shH;                 // and the height
+    const high = (secsEl.clientHeight - 14 - hdH - LIP * n - (scaled ? 0 : sum)) / (n * shH + (scaled ? sum : 0)); // and the height
     tall = Math.max(1.2, high / Math.max(.15, Math.min(wide, high)));
-    const k = Math.max(.15, Math.min(wide, high)) * z, row = k * shH + LIP;
+    const k = Math.max(.15, Math.min(wide, high)) * z, row = k * shH + LIP, extra = scaled ? sum * k : sum;
+    secsEl.style.setProperty('--k', k);
     secsEl.style.setProperty('--row', row + 'px');
     secsEl.classList.toggle('slim', secs()[0].w * k < 88); // no room for the word Door
     secs().forEach((s, i) => { els[i].style.flex = `0 0 ${s.w * k}px`; els[i].style.height = row * n + extra + hdH + 'px'; });

@@ -36,7 +36,7 @@ export const KINDS = {
 // How a fixture looks when it is opened. `look` is picked in the layout editor; without it, the name decides.
 export const LOOKS = {
   aisle: { shelves: 'Shelves', freezer: 'Glass-top freezer' },
-  multideck: { fridge: 'Open fridge', counter: 'Service counter' },
+  multideck: { fridge: 'Open fridge', case: 'Open cooler, black case', counter: 'Service counter' },
   cooler: { glass: 'Glass doors' },
 };
 // Stores whose fridges, service counters and freezers open one by one and look like the real ones. The other stores
@@ -55,7 +55,7 @@ export const CORNER_FRONT = { straight: 'Straight across', curved: 'Curved in' }
 export function lookOf(it) {
   if (it.look && Object.hasOwn(LOOKS[it.kind] || {}, it.look)) return it.look;
   if (it.kind === 'aisle') return /freezer|frozen/i.test(it.name || '') ? 'freezer' : 'shelves';
-  if (it.kind === 'multideck') return /counter/i.test(it.name || '') ? 'counter' : 'fridge';
+  if (it.kind === 'multideck') return /counter/i.test(it.name || '') ? 'counter' : /dairy|drinks/i.test(it.name || '') ? 'case' : 'fridge';
   return 'glass';
 }
 // Outline of a corner shelf in the box x, y, w, h: its back fills the corner `at`, its front faces the opposite one.
@@ -220,9 +220,11 @@ export const endcapKey = (plan, it) => (it.kind === 'coldcap' ? 'CE' : 'E') + en
 export const aisleNo = (plan, it) => aislesOf(plan).indexOf(it) + 1;
 // First door/bay number of a cooler or multideck (several coolers share one run of doors).
 export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
+// The number in its code on the drawing (C-14): multideck sections count on after the last cooler door, so no code is used twice.
+export const codeNo = (plan, it) => firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
 export function titleOf(plan, it) {
   if (it.kind === 'aisle') return `Aisle ${aisleNo(plan, it)}`;
-  if (isShelving(it)) { const a = firstNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
+  if (isShelving(it)) { const a = codeNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
   if (it.kind === 'coldcap') return it.name || `${KINDS.coldcap.label} ${endcapNo(plan, it)}`;
   return it.name || KINDS[it.kind].label;
 }

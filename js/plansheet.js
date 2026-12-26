@@ -1,14 +1,14 @@
 // The store layout drawn like a store planner's floor plan: thin lines, every shelf section with its own code,
 // and the names and sizes on the floor beside the fixtures. js/planmap.js draws the small home cards.
-// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. CE1 = cooler endcap 1, with a thick line on its open side. C-04 = cooler door 4. F-04 = fridge section 4.
+// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. CE1 = cooler endcap 1, with a thick line on its open side. C-04 = cooler door 4, and the sections of open coolers count on after the last door.
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, firstNo, lookOf, cornerPath, sideAt, endAt, runLen, fmtLen } from './plan.js';
+import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, lookOf, cornerPath, sideAt, endAt, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
 import { cornersOf, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
-const INK = '#2a1f1c', RED = '#8a2a2a', COLD = '#e6eceb', ICE = '#2f6f8a', LETTER = { cooler: 'C', multideck: 'F' };
+const INK = '#2a1f1c', RED = '#8a2a2a', COLD = '#e6eceb', ICE = '#2f6f8a', COOL = ['cooler', 'multideck'];
 const two = n => String(n).padStart(2, '0');
 
 export function sheetSvg(plan, W, H, name, o = {}) {
@@ -34,7 +34,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
   const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
   s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
   plan.items.forEach(it => {
-    const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = LETTER[it.kind] ? it.kind : '';
+    const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = COOL.includes(it.kind) ? it.kind : '';
     const cold = goes || (o.real && no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
     s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(x => x.kind === goes).indexOf(it) + 1}"` : ''}>`;
     const end = (r, key, code, ice) => {
@@ -60,7 +60,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
           const r = it.v ? { x: b.x + deep * j, y: b.y + step * i, w: deep, h: step } : { x: b.x + step * i, y: b.y + deep * j, w: step, h: deep };
           const nth = no && endAt(it, false) === 'B' ? it.n - i : i + 1;
           s += rect(r, `fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"`);
-          s += label(r, no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `${LETTER[it.kind]}-${two(firstNo(plan, it) + i)}`, 9);
+          s += label(r, no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `C-${two(codeNo(plan, it) + i)}`, 9);
         }
         // how full the side is: a thin line along its outer edge
         const v = no && o.sideFills && (o.sideFills[no - 1] || [])['AB'.indexOf(q)];
@@ -72,7 +72,9 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       const own = it.name || (no ? '' : titleOf(plan, it)), t = (own || (live ? '' : titleOf(plan, it))).toUpperCase(), size = `${fmtLen(runLen(it), o.unit)} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
       const w = Math.max(t.length * 5.9, size.length * 3.9) + 4, h = t ? 19 : 9, cx = all.x + all.w / 2, cy = all.y + all.h / 2;
       const flat = [[cx - w / 2, all.y + all.h + 2, w, h], [cx - w / 2, all.y - h - 2, w, h]], tall = [[all.x + all.w + 2, cy - w / 2, h, w], [all.x - h - 2, cy - w / 2, h, w]];
-      const spot = (it.v ? [...tall, ...flat] : [...flat, ...tall]).map(([x, y, w, h]) => ({ x, y, w, h })).find(r => r.x > ox + 1 && r.y > oy + 1 && r.x + r.w < ox + plan.w * k - 1 && r.y + r.h < oy + plan.d * k - 1 && !taken.some(z => r.x < z.x + z.w && z.x < r.x + r.w && r.y < z.y + z.h && z.y < r.y + r.h));
+      // no clear place in the middle: move it along the fixture
+      const room = Math.max(0, (it.v ? all.h : all.w) - w) / 2, along = [.25, -.25, .5, -.5, .75, -.75, 1, -1].flatMap(f => (it.v ? tall : flat).map(([x, y, w, h]) => it.v ? [x, y + f * room, w, h] : [x + f * room, y, w, h]));
+      const spot = (it.v ? [...tall, ...flat] : [...flat, ...tall]).concat(along).map(([x, y, w, h]) => ({ x, y, w, h })).find(r => r.x > ox + 1 && r.y > oy + 1 && r.x + r.w < ox + plan.w * k - 1 && r.y + r.h < oy + plan.d * k - 1 && !taken.some(z => r.x < z.x + z.w && z.x < r.x + r.w && r.y < z.y + z.h && z.y < r.y + r.h));
       if (spot) {
         taken.push(spot);
         names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${live ? '' : `<g data-lab="${esc(it.id)}"><title>Click to change the name or the size</title><rect data-f="name" x="${-w / 2}" y="-9.5" width="${w}" height="11"/><rect data-f="len" x="${-w / 2}" y="1.5" width="${w}" height="8"/></g>`}${t ? `<text y="0" font-size="9" font-weight="700"${own ? '' : ' fill="#a39a8c"'}>${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);

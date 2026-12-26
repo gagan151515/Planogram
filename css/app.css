@@ -823,6 +823,15 @@ h1{font-size:50px;color:var(--acc)}
 .secs.look-cold .sec .box .bay .shf.drop{background:rgba(138,42,42,.14)}
 /* the front edge of the base stands 11 cm higher than its deck: see-through here, so the products stay easy to edit */
 .secs.look-cold .sec .bay::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--k)*11.4px);background:linear-gradient(rgba(35,38,40,.28),rgba(35,38,40,.42));border-top:2px solid rgba(35,38,40,.6);pointer-events:none;z-index:3}
+/* the same case around a long open cooler: one connected run, side panels only at its ends (sizes in RUN, js/editors.js) */
+.look-case{--end:#26292b}
+.secs.look-case .sec .box{padding:calc(var(--k)*20px) 0 calc(var(--k)*38.4px);background:radial-gradient(circle,#cdd6d9 1.3px,transparent 1.7px) 0 0/13px 13px,linear-gradient(#fdfefe,#e3eaec)}
+.secs.look-case .sec .box::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#34383a,#1f2223) 0 0/100% calc(var(--k)*13px) no-repeat,linear-gradient(#fff,#dfeef4) 0 calc(var(--k)*13px)/100% calc(var(--k)*5px) no-repeat,linear-gradient(#fbfbfb,#d9dddd) 0 calc(100% - var(--k)*22.4px)/100% calc(var(--k)*4.5px) no-repeat,repeating-linear-gradient(90deg,#0c0d0e 0 2px,transparent 2px 6px) 0 calc(100% - var(--k)*8.7px)/100% calc(var(--k)*5px) no-repeat,linear-gradient(#34383a,#232628 52%,#17191a 53%,#101112) 0 100%/100% calc(var(--k)*38.4px) no-repeat}
+.secs.look-case .sec .box .bay{position:relative;z-index:1}
+.secs.look-case .sec .box .bay .shf:not(.drop){background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,0) 22px)}
+.secs.look-case .sec .bay::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--k)*11.4px);background:linear-gradient(rgba(35,38,40,.28),rgba(35,38,40,.42));border-top:2px solid rgba(35,38,40,.6);pointer-events:none;z-index:3}
+.secs.look-case .sec:not(:last-child) .box::after{top:calc(var(--k)*18px);bottom:calc(var(--k)*38.4px);right:-2px;width:4px;background:rgba(140,152,157,.55)}
 
 /* product tray: choices scroll on their own, so the search box stays */
 .tray .bar1{overflow:visible}
