@@ -851,14 +851,24 @@ h1{font-size:50px;color:var(--acc)}
 .blk.newp::after{content:'';position:absolute;inset:0;border:2px dashed #c26a00;border-radius:4px;pointer-events:none;z-index:4}
 .selbar{flex-wrap:wrap}
 .selbar .why{flex:1 0 100%;contain:inline-size;white-space:normal;padding:4px 6px 2px;color:#6f645e}
-/* The arrow under the products: they slide down (--down, 0 to 1, js/editors.js) and the shelves take the whole screen */
+/* The arrow on the products: they slide down and the shelves take the whole screen (js/editors.js).
+   While they slide, .tray-cover is the page behind them: it uncovers the shelves, which are already at their full height. */
 .ed-card{bottom:calc(252px - 230px*var(--down,0))}
-.ed-card~.tray{translate:0 calc((100% + 40px)*var(--down,0))}
-.tray-arrow{position:absolute;left:50%;bottom:4px;width:52px;height:32px;margin-left:-26px;border-radius:99px;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(42,31,28,.28);z-index:20}
-.tray-arrow .ic{width:20px;height:20px;transition:rotate .62s var(--ease)}
-.tray-arrow:hover{filter:brightness(1.12)}
+.tray,.tray-arrow{will-change:transform}
+.tray-arrow{position:absolute;left:50%;bottom:215px;width:64px;height:32px;margin-left:-32px;border-radius:99px;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(42,31,28,.28);z-index:20}
+.tray-arrow .ic{width:20px;height:20px;transition:rotate .5s var(--ease)}
+.tray-arrow:hover{background:var(--acc-deep)}
 .tray-arrow:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.noprods .tray-arrow{transform:translateY(211px)}
 .noprods .tray-arrow .ic{rotate:180deg}
-.shf .gauge,.secpct,.secfills,.blk.newp::after,.secclr,[data-autofill],[data-clrside]{transition:opacity .4s,visibility .4s}
-.noprods :is(.gauge,.secpct,.secfills,.secclr,[data-autofill],[data-clrside]),.noprods .blk.newp::after{opacity:0;visibility:hidden}
+.noprods:not(.sliding) .tray{visibility:hidden}
+.tray-cover{position:absolute;left:0;right:0;bottom:0;height:252px;display:none;pointer-events:none;background:radial-gradient(#d6cfc2 1.1px,transparent 1.1px) 0 0/24px 24px,var(--bg)}
+.sliding .tray-cover{display:block}
+.tray-cover::before,.tray-cover::after{content:"";position:absolute;top:-20px;width:20px;height:20px}
+.tray-cover::before{left:24px;background:radial-gradient(circle at 100% 0,transparent 19.5px,var(--bg) 20px)}
+.tray-cover::after{right:24px;background:radial-gradient(circle at 0 0,transparent 19.5px,var(--bg) 20px)}
+.sliding :is(.sec .h,.sec .box){transform-origin:0 0;will-change:transform}
+[data-autofill],[data-clrside]{transition:opacity .3s,visibility .3s}
+.noprods :is(.gauge,.secpct,.secfills,.secclr),.noprods .blk.newp::after{visibility:hidden}
+.noprods :is([data-autofill],[data-clrside]){opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){.tray-arrow .ic{transition:none}}
