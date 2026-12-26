@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
+import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
 import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
@@ -178,7 +178,8 @@ const pitt = () => { // two coolers, a fridge, a deli counter and a frozen islan
 
 test('each cooler and fridge opens with exactly the sections it has on the map', () => {
   const st = pitt(), f = fixturesOf(st);
-  assert.deepEqual(f.map(x => [x.path, x.title, x.look, x.secs().length]), [['cooler/1', 'Frozen Foods', 'glass', 3], ['cooler/2', 'Cooler 2', 'glass', 5], ['multideck/1', 'Dairy', 'fridge', 9], ['multideck/2', 'Deli counter', 'counter', 3]]);
+  assert.deepEqual(f.map(x => [x.path, x.title, x.look, x.secs().length]), [['cooler/1', 'Frozen Foods', 'glass', 3], ['cooler/2', 'Cooler 2', 'glass', 5], ['multideck/1', 'Dairy', 'case', 9], ['multideck/2', 'Deli counter', 'counter', 3]]);
+  assert.deepEqual(st.plan.items.filter(it => it.kind === 'cooler' || it.kind === 'multideck').map(it => codeNo(st.plan, it)), [1, 4, 9, 18]); // no code twice
   assert.equal(f[1].secs()[0], st.cooler.doors[3]);
   assert.equal(f[3].secs()[2], st.multideck.sides.A[11]);
   assert.equal(findFixture(st, 'cooler', 9), undefined);
