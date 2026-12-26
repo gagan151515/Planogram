@@ -422,3 +422,13 @@ test('all coolers of a store share one list of placed products; aisles are not i
   assert.deepEqual([...coolerIds(st, width, st.cooler.doors)].sort(), ['cola', 'm1']);
   assert.equal(coolerIds(st, width, end).has('cola'), false);
 });
+
+test('in the editor every aisle and cooler has a label to type on, also boxed in or without a name', () => {
+  const plan = { w: 1000, d: 700, items: [] };
+  // rows with no floor between them, and one aisle standing free
+  for (let i = 0; i < 5; i++) plan.items.push({ ...newItem(plan, 'aisle'), id: 'r' + i, name: '', sides: 2, capA: false, capB: false, v: false, x: 0, y: i * 121.92, n: 8, secW: 125, dep: 121.92 });
+  const svg = edit => planSvg(plan, 900, 600, 'Test', { edit, unit: 'ft' });
+  plan.items.forEach(i => assert.ok(svg(true).includes(`data-lab="${i.id}"`), i.id));
+  assert.ok(svg(true).includes('TYPE A NAME'));
+  assert.ok(!svg(false).includes('TYPE A NAME'), 'not on the store map');
+});
