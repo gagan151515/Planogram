@@ -327,9 +327,9 @@ h1{font-size:50px;color:var(--acc)}
 .it:hover .itx,.it.sel .itx{display:grid}
 .it .itx:hover{background:var(--red);color:#fff}
 
-/* Steel gondola shelves (endcap + aisles): pegboard back, steel shelf edges, base kick plate */
-:root{--peg:#e4e6e8;--peg-hole:#aeb3b8;--upright:#b3b8bd;--lip:linear-gradient(#fff,#e9ebed 30%,#c3c8cc 80%,#9ea4a9)}
-.ec-unit .ec-body,.sec .box .bay{background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1) bottom/100% var(--kick) no-repeat,radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg);border:0;border-left:10px solid var(--upright);border-right:10px solid var(--upright);box-shadow:inset 8px 0 10px -8px rgba(0,0,0,.35),inset -8px 0 10px -8px rgba(0,0,0,.35)}
+/* Steel gondola shelves (endcap + aisles): plain back, steel shelf edges, base kick plate */
+:root{--peg:#e4e6e8;--upright:#b3b8bd;--lip:linear-gradient(#fff,#e9ebed 30%,#c3c8cc 80%,#9ea4a9)}
+.ec-unit .ec-body,.sec .box .bay{background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1) bottom/100% var(--kick) no-repeat,var(--peg);border:0;border-left:10px solid var(--upright);border-right:10px solid var(--upright);box-shadow:inset 8px 0 10px -8px rgba(0,0,0,.35),inset -8px 0 10px -8px rgba(0,0,0,.35)}
 .ec-unit .ec-body{--kick:30px;padding:6px 6px 34px}
 .sec .box .bay{--kick:18px;padding:4px 4px 20px;gap:0;border-radius:4px}
 .ec-unit .ec-shelf,.sec .box .bay .shf{border-bottom:0;background:linear-gradient(rgba(0,0,0,.14),transparent 18px)}
@@ -693,7 +693,7 @@ h1{font-size:50px;color:var(--acc)}
 .secs.flow.own{gap:0;padding:0 16px 6px}
 .secs.flow.own .sec .box,.secs.look-shelves .sec .box{padding:0;border-radius:0;position:relative}
 .secs.flow.own .sec .box .bay{border:0;border-radius:0;box-shadow:none;padding:6px 0 20px}
-.secs.look-shelves .sec .box{--kick:18px;padding:6px 0 20px;background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1) bottom/100% var(--kick) no-repeat,radial-gradient(circle,var(--peg-hole) 1.4px,transparent 1.8px) 0 0/12px 12px,var(--peg)}
+.secs.look-shelves .sec .box{--kick:18px;padding:6px 0 20px;background:linear-gradient(to top,#8f959b 0,#b9bec3 4px,#c9cdd1) bottom/100% var(--kick) no-repeat,var(--peg)}
 .secs.flow.own .sec:first-child .box{box-shadow:-10px 0 0 var(--end)}.secs.flow.own .sec:last-child .box{box-shadow:10px 0 0 var(--end)}
 .secs.flow.own .sec:only-child .box{box-shadow:-10px 0 0 var(--end),10px 0 0 var(--end)}
 .secs.flow.own .sec:not(:first-child) .bay::before,.secs.look-shelves .sec:not(:first-child) .bay::before{content:"";position:absolute;left:-4px;width:8px;top:0;bottom:0;background:linear-gradient(90deg,#8f969c,#c9ced2 35%,#c9ced2 65%,#8f969c);pointer-events:none}
@@ -813,7 +813,7 @@ h1{font-size:50px;color:var(--acc)}
 .look-cold{--end:#26292b}
 .secs.look-cold{align-items:safe center;justify-content:safe center;padding:0 40px 6px}
 .secs.look-cold .sec .box{position:relative;height:100%;border-radius:0;padding:calc(var(--k)*20px) 0 calc(var(--k)*38.4px);box-shadow:none;
-  background:linear-gradient(90deg,transparent calc(50% - 5px),#c3cbce calc(50% - 5px) calc(50% - 3px),#eef2f3 calc(50% - 3px) calc(50% + 3px),#c3cbce calc(50% + 3px) calc(50% + 5px),transparent calc(50% + 5px)),radial-gradient(circle,#cdd6d9 1.3px,transparent 1.7px) 0 0/13px 13px,linear-gradient(#fdfefe,#e3eaec)}
+  background:linear-gradient(90deg,transparent calc(50% - 5px),#c3cbce calc(50% - 5px) calc(50% - 3px),#eef2f3 calc(50% - 3px) calc(50% + 3px),#c3cbce calc(50% + 3px) calc(50% + 5px),transparent calc(50% + 5px)),linear-gradient(#fdfefe,#e3eaec)}
 /* the case around it: canopy, side panels, base with the white bumper and the vents */
 .secs.look-cold .sec .box::before{content:"";position:absolute;inset:0 calc(var(--k)*-4px);pointer-events:none;z-index:0;border-radius:4px 4px 0 0;
   background:linear-gradient(#34383a,#1f2223) 0 0/100% calc(var(--k)*13px) no-repeat,linear-gradient(#fff,#dfeef4) 50% calc(var(--k)*13px)/calc(100% - var(--k)*8px) calc(var(--k)*5px) no-repeat,linear-gradient(90deg,#1b1d1e,#3a3f41) 0 0/calc(var(--k)*4px) 100% no-repeat,linear-gradient(90deg,#3a3f41,#1b1d1e) 100% 0/calc(var(--k)*4px) 100% no-repeat}
@@ -826,7 +826,7 @@ h1{font-size:50px;color:var(--acc)}
 .secs.look-cold .sec .bay::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--k)*11.4px);background:linear-gradient(rgba(35,38,40,.28),rgba(35,38,40,.42));border-top:2px solid rgba(35,38,40,.6);pointer-events:none;z-index:3}
 /* the same case around a long open cooler: one connected run, side panels only at its ends (sizes in RUN, js/editors.js) */
 .look-case{--end:#26292b}
-.secs.look-case .sec .box{padding:calc(var(--k)*20px) 0 calc(var(--k)*38.4px);background:radial-gradient(circle,#cdd6d9 1.3px,transparent 1.7px) 0 0/13px 13px,linear-gradient(#fdfefe,#e3eaec)}
+.secs.look-case .sec .box{padding:calc(var(--k)*20px) 0 calc(var(--k)*38.4px);background:linear-gradient(#fdfefe,#e3eaec)}
 .secs.look-case .sec .box::before{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(#34383a,#1f2223) 0 0/100% calc(var(--k)*13px) no-repeat,linear-gradient(#fff,#dfeef4) 0 calc(var(--k)*13px)/100% calc(var(--k)*5px) no-repeat,linear-gradient(#fbfbfb,#d9dddd) 0 calc(100% - var(--k)*22.4px)/100% calc(var(--k)*4.5px) no-repeat,repeating-linear-gradient(90deg,#0c0d0e 0 2px,transparent 2px 6px) 0 calc(100% - var(--k)*8.7px)/100% calc(var(--k)*5px) no-repeat,linear-gradient(#34383a,#232628 52%,#17191a 53%,#101112) 0 100%/100% calc(var(--k)*38.4px) no-repeat}
 .secs.look-case .sec .box .bay{position:relative} /* no z-index: it would put a product that crosses into the next section under that section */
