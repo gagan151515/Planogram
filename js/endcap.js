@@ -6,7 +6,7 @@ import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
 import { loadLibrary, saveSize } from './products.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay, flowZoom, wheelZoom } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
@@ -376,7 +376,7 @@ export function endcapScreen(node) {
   const onKey = e => {
     if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '_', '0'].includes(e.key)) {
       e.preventDefault(); // like Google Slides: zoom the endcaps, not the page
-      if (e.key === '0') fit(); else zoomBy(e.key === '-' || e.key === '_' ? .8 : 1.25);
+      if (e.key === '0') toFit(); else zoomBy(e.key === '-' || e.key === '_' ? 1 / 1.4 : 1.4);
       return;
     }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return; }
@@ -460,8 +460,10 @@ export function endcapScreen(node) {
     $('[data-zfit]', node).textContent = Math.abs(u - fitW()) < 1 ? 'Fit' : Math.round(u / fitW() * 100) + '%';
   }
   const clampZ = u => Math.max(fitW() * .5, Math.min(fitW() * 6, u));
-  const zoomBy = (f, cx, cy) => applyZoom(clampZ(zoom * f), cx, cy);
-  const fit = () => applyZoom(fitW());
+  const zoomer = flowZoom((f, cx, cy) => { const u = zoom * f; applyZoom(clampZ(u), cx, cy); if (clampZ(u) !== u) return 0; });
+  const zoomBy = zoomer.by;
+  const fit = () => { zoomer.stop(); applyZoom(fitW()); };
+  const toFit = () => { zoomer.stop(); zoomBy(fitW() / zoom); };
   stage.addEventListener('scroll', () => $$('.selbar').forEach(x => x.remove()), { passive: true });
   // Ctrl + scroll (and trackpad pinch, which the browser sends as Ctrl + scroll) zooms; plain scroll scrolls.
   const onWheel = e => {
@@ -469,11 +471,11 @@ export function endcapScreen(node) {
     e.preventDefault(); // stop the browser zooming the whole page
     const sr = stage.getBoundingClientRect();
     const inside = e.clientX >= sr.left && e.clientX <= sr.right && e.clientY >= sr.top && e.clientY <= sr.bottom;
-    zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0025)), inside ? e.clientX : null, inside ? e.clientY : null);
+    zoomBy(wheelZoom(e), inside ? e.clientX : null, inside ? e.clientY : null);
   };
   addEventListener('wheel', onWheel, { passive: false });
-  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.25 : .8)));
-  $('[data-zfit]', node).addEventListener('click', fit);
+  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.4 : 1 / 1.4)));
+  $('[data-zfit]', node).addEventListener('click', toFit);
   // hold and drag anywhere that is not a product to move around (also with the middle mouse button)
   stage.addEventListener('pointerdown', e => {
     if ((e.button !== 0 && e.button !== 1) || e.target.closest('.it,.ec-sign,.hd')) return;
@@ -803,5 +805,5 @@ export function endcapScreen(node) {
     toast([add && `${add} added`, gone && `${gone} taken off`, upd && `${upd} updated`].filter(Boolean).join(' · ') || 'Nothing changed');
   }
 
-  return { leave() { const sm = $('.sheet-menu'); if (sm) sm.remove(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); removeEventListener('wheel', onWheel); removeEventListener('mousemove', onMouse); $$('.selbar').forEach(x => x.remove()); } };
+  return { leave() { zoomer.stop(); const sm = $('.sheet-menu'); if (sm) sm.remove(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); removeEventListener('wheel', onWheel); removeEventListener('mousemove', onMouse); $$('.selbar').forEach(x => x.remove()); } };
 }

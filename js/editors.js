@@ -4,7 +4,7 @@ import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS, g
 import { choices, scopeOf, fits } from './goods.js';
 import { showNotCarried } from './items.js';
 import { coverOf, overRows, cutRows, idsOn } from './flow.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, drawn } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, drawn, flowZoom, wheelZoom } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
 import { autoFillDialog } from './autofill.js';
@@ -369,12 +369,15 @@ export function aisleScreen(node, route) {
     if (bare) return;
     ed.clearBar();
     const o = place();
-    if (whole) {   // zooming from the whole-aisle view starts from the close-up view
+    if (whole) {
       whole = false;
-      if (!joined) try { localStorage.setItem(VKEY, 'close'); } catch (e) {}
+      if (!joined) { // the close-up view has its own scale: carry on from the size on screen
+        try { localStorage.setItem(VKEY, 'close'); } catch (e) {}
+        z = 1; sizeSecs(); nz *= o.w / (place().w || 1);
+      }
     }
     const px = cx == null ? secsEl.clientWidth / 2 : cx - o.v.left, py = cy == null ? secsEl.clientHeight / 2 : cy - o.v.top;
-    raw = zoomTo(nz); z = Math.abs(raw - 1) < .03 ? 1 : raw;
+    z = zoomTo(nz);
     if (joined && !held) hold();
     zooming = true; sizeSecs(); zooming = false;
     if (held) { const s = +secsEl.style.getPropertyValue('--k') / held.k; secsEl.style.setProperty('--grow', s); secsEl.style.setProperty('--shade', 1 / s); }
@@ -397,25 +400,26 @@ export function aisleScreen(node, route) {
     rows.forEach((x, i) => { x.style.cssText = `display:flex;width:${size[i].width}px;height:${size[i].height - LIP}px;position:absolute;z-index:1;left:0;bottom:${LIP}px;transform-origin:0 100%;transform:scale(var(--grow))`; });
   }
   function release() { if (held) { held.rows.forEach(x => { x.style.cssText = ''; }); held.secs.forEach(x => { x.style.visibility = ''; }); } held = null; secsEl.style.removeProperty('--shade'); }
-  // One layout per drawn frame, however many wheel steps come in. raw: the zoom before it snaps to Fit, so a slow pinch gets past Fit.
-  let raw = 1, mmT = 0, next = null, frame = 0;
-  const zoomBy = (f, cx, cy) => {
-    if (bare) return;
-    next = { f: f * (next ? next.f : 1), cx, cy };
-    frame = frame || requestAnimationFrame(() => { const n = next; frame = 0; next = null; applyZoom((Math.abs(raw - z) < .03 ? raw : z) * n.f, n.cx, n.cy); });
-  };
-  const glide = f => { let i = 0; const go = () => { zoomBy(f ** .1); if (++i < 10) requestAnimationFrame(go); }; go(); }; // the buttons: there in 10 frames
-  base.zoomKey = bare ? null : k => { if (k === '0') applyZoom(1); else glide(k === '-' || k === '_' ? .8 : 1.25); };
+  let mmT = 0;
+  const zoomer = flowZoom((f, cx, cy, last) => {
+    const nz = z * f;
+    applyZoom(nz, cx, cy);
+    if (zoomTo(nz) !== nz) return 0;
+    if (last && z !== 1 && Math.abs(z - 1) < .03) return -Math.log(z); // next to Fit: on to Fit
+  });
+  const zoomBy = (f, cx, cy) => { if (!bare) zoomer.by(f, cx, cy); };
+  const toFit = () => { zoomer.stop(); if (whole && !joined) applyZoom(1); else zoomBy(1 / z); };
+  base.zoomKey = bare ? null : k => { if (k === '0') toFit(); else zoomBy(k === '-' || k === '_' ? 1 / 1.4 : 1.4); };
   const onWheel = e => {
     if (bare || (!e.ctrlKey && !e.metaKey)) return;
     e.preventDefault(); // stop the browser zooming the whole page
     const r = secsEl.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0025)), inside ? e.clientX : null, inside ? e.clientY : null);
+    zoomBy(wheelZoom(e), inside ? e.clientX : null, inside ? e.clientY : null);
   };
   addEventListener('wheel', onWheel, { passive: false });
-  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => glide(+b.dataset.z > 0 ? 1.25 : .8)));
-  const zf = $('[data-zfit]', node); if (zf) zf.addEventListener('click', () => applyZoom(1));
+  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.4 : 1 / 1.4)));
+  const zf = $('[data-zfit]', node); if (zf) zf.addEventListener('click', toFit);
   // hold and drag an empty spot (or use the middle mouse button) to move around when zoomed in
   secsEl.addEventListener('pointerdown', e => {
     if (bare || (e.button !== 0 && e.button !== 1) || e.target.closest('.blk,.it,button,.selbar,.ht')) return;
@@ -458,7 +462,7 @@ export function aisleScreen(node, route) {
     requestAnimationFrame(() => requestAnimationFrame(() => { const el = $$('.sec', node)[i]; secsEl.scrollTo({ left: el.offsetLeft - secsEl.offsetLeft - 8, behavior: 'smooth' }); }));
   });
   const leave0 = base.leave;
-  base.leave = () => { cancelAnimationFrame(frame); clearTimeout(mmT); removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
+  base.leave = () => { zoomer.stop(); clearTimeout(mmT); removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
   setTimeout(() => { if (node.isConnected) cutNote(cutFirst); }, 500);
   // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
