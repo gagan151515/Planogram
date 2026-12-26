@@ -343,7 +343,7 @@ h1{font-size:50px;color:var(--acc)}
 .ec-unit .ec-shelf.drop,.sec .box .bay .shf.drop{background:rgba(138,42,42,.1)}
 .ec-unit .ec-shelf .eyelbl{z-index:4;background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px;left:0}
 .ec-unit .ec-shelf .gauge{background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px}
-.ec-unit .it img,.sec .box .blk img{--px:calc(2px*var(--shade,1));filter:drop-shadow(var(--px) var(--px) var(--px) rgba(0,0,0,.25))}
+.ec-unit .it img{filter:drop-shadow(2px 2px 2px rgba(0,0,0,.25))} /* not on planograms: 100+ blurred shadows, new at every size, make zooming lag */
 
 /* Endcap: bigger canvas, toolbar hidden until the mouse reaches the bottom, side list of missing items */
 .ec-main{top:78px;bottom:14px;padding:14px 18px 16px}

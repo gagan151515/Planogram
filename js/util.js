@@ -24,6 +24,29 @@ export function animate(node, frames, ms, opts = {}) {
   return a.finished.then(() => { node.style.willChange = ''; }).catch(() => {});
 }
 
+// Zooming that flows: wheel steps and button presses add up, and every drawn frame takes a share of what is left,
+// picking up speed first and slowing down at the end (80 and 20 ms: as fast as it goes without overshooting).
+// step(f, cx, cy, last) zooms by the factor f around a point. It returns a number to change what is left: 0 stops, as at the largest zoom.
+export function flowZoom(step) {
+  let left = 0, v = 0, x = null, y = null, frame = 0, was = 0; // left: as a logarithm, so in and out feel the same. v: speed per ms
+  const go = now => {
+    const dt = Math.min(50, was ? now - was : 16);
+    v += (left / 80 - v) * (1 - Math.exp(-dt / 20)); was = now;
+    const d = Math.abs(left) < .004 || v * dt / left > 1 ? left : v * dt;
+    left -= d;
+    const more = step(Math.exp(d), x, y, !left);
+    if (more != null) left = more;
+    if (!left) v = 0;
+    frame = left ? requestAnimationFrame(go) : 0;
+  };
+  return {
+    by(f, cx = null, cy = null) { left += Math.log(f); x = cx; y = cy; if (reduced()) { step(Math.exp(left), x, y, true); left = 0; } else if (!frame) { was = 0; frame = requestAnimationFrame(go); } },
+    stop() { cancelAnimationFrame(frame); left = v = frame = 0; },
+  };
+}
+// How much one wheel event zooms. A trackpad pinch sends many small steps, a mouse wheel a few big ones: small steps count for more.
+export const wheelZoom = e => { const d = e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY; return Math.exp(-Math.sign(d) * Math.min(Math.abs(d) * .01, .06 + Math.abs(d) * .002)); };
+
 let toastT;
 export function toast(text, kind = 'dk') {
   document.querySelectorAll('.toast').forEach(t => t.remove());
