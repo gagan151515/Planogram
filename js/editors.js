@@ -359,7 +359,7 @@ export function aisleScreen(node, route) {
   function drawZ() { const b = $('[data-zfit]', node); if (b) b.textContent = z === 1 ? 'Fit' : Math.round(z * 100) + '%'; }
   function applyZoom(nz, cx, cy) {
     if (bare) return;
-    nz = Math.max(.4, Math.min(4, nz));
+    nz = Math.max(.4, Math.min(10, nz));
     if (Math.abs(nz - 1) < .03) nz = 1;
     ed.clearBar();
     const r = secsEl.getBoundingClientRect();
