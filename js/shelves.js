@@ -327,7 +327,8 @@ export function tray(node, onDrag, opts = {}) {
     sets = choices(list.map(x => x.p), scope(), k);
     cat = sets.some(c => c.key === k) ? k : 'all';
     const at = chips.scrollLeft;
-    chips.innerHTML = sets.map(c => `<button class="chip${c.key === cat ? ' on' : ''}${c.sub ? ' sub' : ''}" data-cat="${esc(c.key)}">${c.icon ? icon(c.icon) + ' ' : ''}${esc(c.label)} <em>${c.n.toLocaleString()}</em></button>`).join('');
+    // no button for everything: pressing the picked choice again goes back to that
+    chips.innerHTML = sets.filter(c => c.key !== 'all').map(c => { const on = c.key === cat; return `<button class="chip${on ? ' on' : ''}${c.sub ? ' sub' : ''}" data-cat="${esc(c.key)}" aria-pressed="${on}"${on ? ' title="Press again to show everything"' : ''}>${c.icon ? icon(c.icon) + ' ' : ''}${esc(c.label)} <em>${c.n.toLocaleString()}</em>${on ? ' ' + icon('x') : ''}</button>`; }).join('');
     chips.scrollLeft = at;
     arrow();
   };
@@ -379,7 +380,7 @@ export function tray(node, onDrag, opts = {}) {
   items.addEventListener('click', e => { if (e.target.closest('[data-wide]')) { wide = true; cat = 'all'; setup(); draw(); } });
   $('.search', node).addEventListener('input', e => { q = e.target.value; if (wide && !q.trim()) { wide = false; cat = opts.cat || 'all'; setup(); } draw(); });
   const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); draw(); });
-  chips.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) { pickCat(c.dataset.cat); draw(); } });
+  chips.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) { pickCat(c.dataset.cat === cat ? 'all' : c.dataset.cat); draw(); } });
   setup();
   // fill the tray just after the screen change starts, so the click responds at once
   requestAnimationFrame(() => setTimeout(draw, 0));
