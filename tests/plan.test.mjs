@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
-import { fixturesOf, findFixture, setAbove } from '../js/fixtures.js';
+import { fixturesOf, findFixture, coolerIds, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
 import { findPic } from '../js/sitepics.js';
@@ -411,4 +411,14 @@ test('the open side of a cooler endcap turns with it and survives a layout file'
   assert.equal(readPlan(JSON.stringify(p), st).items.find(i => i.kind === 'coldcap').face, 'l');
   assert.match(planText('Test', p, 'ft'), /Cooler endcap 1: .*open to the left/);
   assert.match(planSvg(p, 900, 600, 'Test', {}), />CE1</);
+});
+
+test('all coolers of a store share one list of placed products; aisles are not in it', () => {
+  const st = store(), p = defaultPlan(st);
+  p.items.push(Object.assign(newItem(p, 'coldcap'), { x: 200, y: p.d - 120 })); applyPlan(st, p);
+  assert.equal(coolerIds(st, width).has('cola'), false); // an endcap nobody opened yet has no record
+  const end = findEnd(st, 'CE1').make().sides.A; end[0].shelves[0].blocks.push({ id: 'cola', f: 1 });
+  assert.deepEqual([...coolerIds(st, width)].sort(), ['cola', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'm1']);
+  assert.deepEqual([...coolerIds(st, width, st.cooler.doors)].sort(), ['cola', 'm1']);
+  assert.equal(coolerIds(st, width, end).has('cola'), false);
 });

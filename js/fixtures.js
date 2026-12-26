@@ -2,6 +2,8 @@
 // sections as the map shows. All cooler doors are saved in one list, and so are all fridge sections:
 // a fixture is its own part of that list, in the order of the layout. No DOM here.
 import { firstNo, lookOf, aislesOf, realFixtures } from './plan.js';
+import { endsOf } from './ends.js';
+import { idsOn } from './flow.js';
 
 // [{ kind, no, path, title, look, it, secs() }]: path goes in the address (cooler/2). A store with
 // no real layout yet has one cooler wall and one multideck (path without a number). Glass coolers open one by one in
@@ -23,6 +25,12 @@ export function fixturesOf(st) {
   return out.filter(f => f.secs().length);
 }
 export const findFixture = (st, kind, no) => { const l = fixturesOf(st).filter(f => f.kind === kind); return l.find(f => f.no === no) || (no && l.some(f => f.no) ? undefined : l[0]); };
+// The products in any cooler of the store: glass doors, open coolers and cooler endcaps. A product goes in one of them.
+// but: sections to leave out.
+export const coolerIds = (st, widthOf, but = []) => new Set([
+  ...fixturesOf(st).flatMap(f => f.kind === 'cooler' ? f.secs().map(d => [d]) : [f.secs()]).filter(l => !l.some(s => but.includes(s))).flatMap(l => idsOn(l, widthOf)),
+  ...endsOf(st).filter(e => e.cold && e.rec).flatMap(e => e.rec.sides.A).filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
+]);
 export const aisleItem = (st, num) => st.plan ? aislesOf(st.plan)[num - 1] || null : null;
 
 // Change how many shelves hang above a glass-top freezer, on both sides. The freezer itself is always the lowest

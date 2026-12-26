@@ -10,7 +10,7 @@ import { shelfEditor, tray } from './shelves.js';
 import { autoFillDialog } from './autofill.js';
 import { nav } from './app.js';
 import { findEnd, setShelves, COLD } from './ends.js';
-import { fixturesOf, findFixture, aisleItem, setAbove } from './fixtures.js';
+import { findFixture, coolerIds, aisleItem, setAbove } from './fixtures.js';
 import { LOOKS, lookOf, realFixtures, ownHeights, parseLen, fmtLen } from './plan.js';
 import { hOf, totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from './heights.js';
 import { state } from './data.js';
@@ -432,15 +432,14 @@ export function aisleScreen(node, route) {
   base.leave = () => { removeEventListener('resize', sizeSecs); removeEventListener('wheel', onWheel); leave0(); };
   ed.render(true);
   setTimeout(() => { if (node.isConnected) cutNote(cutFirst); }, 500);
-  // Products already on this aisle (either side) are hidden from the tray, and come back once removed.
   // Products already on ANY aisle of this store (either side) are hidden from the tray, and come back once removed.
-  // An endcap hides only what is on it: its products usually have a home on an aisle too.
-  const placedIds = () => new Set(one ? secs().flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (isCool ? st.cooler.doors.map(d => [d]) : isMd ? fixturesOf(st).filter(f => f.kind === 'multideck').map(f => f.secs()) : st.aisles.flatMap(al => Object.values(al.sides))).flatMap(l => idsOn(l, widthOf)));
+  // The same goes for all the coolers of this store together. An endcap hides only what is on it: its products usually have a home on an aisle too.
+  const placedIds = () => cold || fx ? coolerIds(st, widthOf) : new Set(one ? secs().flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : st.aisles.flatMap(al => Object.values(al.sides)).flatMap(l => idsOn(l, widthOf)));
   // what this fixture offers: chilled products in a cooler or fridge, frozen ones in a freezer, dry ones on every other shelf
   const scope = () => scopeOf({ kind: cold ? 'coldcap' : one ? 'end' : isMd ? 'multideck' : isCool ? 'cooler' : 'aisle', name: fx ? fx.title : a ? a.name : '',
     look: item ? item.look || lookOf(item) === 'freezer' && 'freezer' || '' : '', zones: isCool ? secs().map(s => s.zone) : [] });
   const fillCats = () => (cold ? ['Beverage', 'Chilled (Non-Dairy)|Beverage'] : scope() !== 'dry' ? (trayCtl.cat !== 'all' ? [trayCtl.cat] : choices(PIDS.map(id => P[id]), scope()).map(c => c.key)) : one ? [] : undefined);
-  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, reasons: sc => { showNotCarried(storeNo, PIDS.map(id => P[id]).filter(p => fits(p, sc)).map(p => p.cat)); nav('#/items'); }, where: one ? 'on this endcap' : isCool ? 'in a cooler of this store' : isMd ? 'in an open cooler of this store' : undefined, placed: placedIds, ...(cold ? { cat: 'drinks' } : {}) });
+  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, reasons: sc => { showNotCarried(storeNo, PIDS.map(id => P[id]).filter(p => fits(p, sc)).map(p => p.cat)); nav('#/items'); }, where: cold || fx ? 'in a cooler of this store' : one ? 'on this endcap' : undefined, placed: placedIds, ...(cold ? { cat: 'drinks' } : {}) });
   if (goodsState === 'loading') goodsReady.then(() => { if (node.isConnected) ed.mark(); });
   keys(base, ed);
   // The arrow: the products slide off the screen and the shelves grow along with them. Up again the same way.
@@ -485,7 +484,7 @@ export function aisleScreen(node, route) {
     };
   });
   showProds();
-  $('[data-autofill]', node).addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(one ? { holder, side, label: 'this endcap', where: 'on this endcap', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : fx ? { flow, holder: { sides: { A: secs() } }, aisles: [{ sides: { A: (isCool ? st.cooler.doors : st.multideck.sides.A).filter(d => !secs().includes(d)) } }], side: 'A', label: whatAll, where: isCool ? 'in the cooler' : 'in an open cooler of this store', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));
+  $('[data-autofill]', node).addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(one ? { holder, side, label: 'this endcap', where: cold ? 'in a cooler of this store' : 'on this endcap', also: cold ? coolerIds(st, widthOf, secs()) : undefined, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : fx ? { flow, holder: { sides: { A: secs() } }, also: coolerIds(st, widthOf, secs()), side: 'A', label: whatAll, where: 'in a cooler of this store', hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
   if (one && !cold) {

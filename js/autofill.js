@@ -153,11 +153,11 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
-export function autoFillDialog({ flow, holder, side, aisles = [holder], hist, onDone, label, where = 'on any aisle of this store', defCats, scope, store }) {
+export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, where = 'on any aisle of this store', defCats, scope, store }) {
   const secs = holder.sides[side];
-  // products already on any aisle of this store
+  // products already on any aisle of this store. also: ids that are on its other coolers
   const others = aisles.filter(a => a !== holder);
-  const unionOf = hs => { const set = new Set(); hs.forEach(h => placedOn(h, flow).forEach(id => set.add(id))); return set; };
+  const unionOf = hs => { const set = new Set(also); hs.forEach(h => placedOn(h, flow).forEach(id => set.add(id))); return set; };
   const placed = unionOf([holder, ...others]);
   const offered = PIDS.map(id => P[id]).filter(p => fits(p, scope)), listed = offered.some(p => p.units);
   const cats = choices(offered, scope).filter(c => c.key !== 'all' && c.key !== 'drinks');
