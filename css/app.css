@@ -851,3 +851,10 @@ h1{font-size:50px;color:var(--acc)}
 .blk.newp::after{content:'';position:absolute;inset:0;border:2px dashed #c26a00;border-radius:4px;pointer-events:none;z-index:4}
 .selbar{flex-wrap:wrap}
 .selbar .why{flex:1 0 100%;contain:inline-size;white-space:normal;padding:4px 6px 2px;color:#6f645e}
+/* Hide products: the shelves take the whole screen */
+.tray{transition:translate .28s var(--ease),visibility .28s}
+.noprods .tray{translate:0 calc(100% + 30px);visibility:hidden}
+.noprods .ed-card{bottom:22px}
+.noprods .shf .gauge,.noprods .secpct,.noprods .secfills,.noprods .blk.newp::after{display:none!important}
+.noprods .secclr,.noprods [data-autofill],.noprods [data-clrside]{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.tray{transition:none}}
