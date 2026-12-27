@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
+import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, aisleNo, sectionNo, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
 import { fixturesOf, findFixture, coolerIds, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
@@ -464,6 +464,7 @@ test('a shelf around a corner joins two wall shelves, turns, and gets a planogra
   it.a = 60; assert.equal(JSON.stringify(bendFront(it)), was);
   assert.match(planSvg(p, 800, 600, 'x', {}), /class="hit" data-side="A"/); planSvg(p, 200, 100, 'x', { sm: true });
   assert.match(planText('x', p, 'ft'), /around the top right corner/);
+  it.one = false; // an aisle of its own
   applyPlan(st, p);
   near(st.aisles[2].sides.A[0].w, len); assert.equal(st.aisles[2].sides.A.length, 1); assert.equal(st.aisles[2].sides.B.length, 0);
   st.aisles[2].sides.A[0].shelves[0].blocks.push({ id: 'z', f: 1 });
@@ -471,4 +472,40 @@ test('a shelf around a corner joins two wall shelves, turns, and gets a planogra
   const moved = { ...it, x: it.x - 30, front: 'curved' }; // a copy of one that is on the plan already, moved a bit
   assert.ok(joinBend(p, moved, null, true)); assert.equal(moved.x, it.x);
   side.x = 100; assert.ok(!joinBend(p, newItem(p, 'bend')));
+});
+
+test('wall shelves joined by a corner are one aisle, keep their products, and come apart again', () => {
+  const s = (w, ...ids) => ids.map(id => sec(w, 5, 34, [id]));
+  for (const id of ['s3', 's4']) { // shared and own shelf heights
+    const st = { ...store(), id, aisles: [['x'], ['v1', 'v2'], ['h1', 'h2', 'h3'], ['z']].map((ids, i) => ({ num: i + 1, name: 'n' + i, sides: { A: s(120, ...ids), B: [] } })) };
+    const p = { w: 3000, d: 3000, items: [], notes: [] }, wall = o => { const it = Object.assign(newItem(p, 'aisle'), { sides: 1, capA: false, capB: false, dep: 60, secW: 120, shelves: 5, shelfH: 34 }, o); p.items.push(it); return it; };
+    wall({ name: 'n0', n: 1, x: 0, y: 2000, from: 1 }); const V = wall({ name: 'n1', v: true, n: 2, x: 540, y: 200, from: 2 }), H = wall({ name: 'n2', v: false, n: 3, x: 100, y: 70, flipE: true, from: 3 }); wall({ name: 'n3', n: 1, x: 0, y: 1500, from: 4 });
+    applyPlan(st, p); // four aisles of their own
+    const d = JSON.parse(JSON.stringify(st.plan)), c = newItem(d, 'bend'), it = n => d.items.find(o => o.name === n);
+    assert.ok(joinBend(d, c)); d.items.push(c);
+    assert.deepEqual(aislesOf(d).map(o => o.name), ['n0', 'n2', 'n3']); // the longest shelf names it
+    assert.deepEqual([it('n1'), it('n2'), c, it('n3')].map(o => aisleNo(d, o)), [2, 2, 2, 3]);
+    // left to right as a shopper sees them: the top wall, the corner, down the right wall
+    assert.deepEqual([[it('n2'), 0], [it('n2'), 2], [c, 0], [it('n1'), 0], [it('n1'), 1]].map(([o, i]) => sectionNo(d, o, i)), [1, 3, 4, 5, 6]);
+    const tops = a => a.sides.A.map(x => (x.shelves[0].blocks[0] || {}).id || '-').join(' ');
+    st.aisles[2].sides.A[1].shelves[0].h = 50; if (id === 's3') st.aisles[2].sides.A[1].shelves[0].h = 34;
+    assert.equal(changes(st, d, width).removed, 0);
+    applyPlan(st, d);
+    assert.deepEqual(st.aisles.map(tops), ['x', 'h1 h2 h3 - v1 v2', 'z']); assert.deepEqual(st.aisles.map(a => [a.num, a.name]), [[1, 'n0'], [2, 'n2'], [3, 'n3']]);
+    if (id === 's4') assert.equal(st.aisles[1].sides.A[1].shelves[0].h, 50); // its own height stays
+    const same = JSON.stringify(st.aisles); applyPlan(st, JSON.parse(JSON.stringify(st.plan))); assert.equal(JSON.stringify(st.aisles), same);
+    st.aisles[1].sides.A[3].shelves[0].blocks.push({ id: 'c1', f: 1 });
+    const e = readPlan(JSON.stringify(st.plan), st); assert.deepEqual(e.items.map(o => [o.from, o.off, o.had]), st.plan.items.map(o => [o.from, o.off, o.had]));
+    e.items.find(o => o.name === 'n2').n = 4; e.items.find(o => o.name === 'n2').x -= 120; applyPlan(st, e); // a longer wall
+    assert.equal(tops(st.aisles[1]), 'h1 h2 h3 - c1 v1 v2');
+    for (let i = 0; i < 4; i++) { const t = JSON.parse(JSON.stringify(st.plan)); for (let j = 0; j <= i; j++) turnPlan(t); assert.equal(aislesOf(t).length, 3); applyPlan(st, t); assert.equal(tops(st.aisles[1]), 'h1 h2 h3 - c1 v1 v2'); }
+    const f = JSON.parse(JSON.stringify(st.plan)); renumber(f, f.items.find(o => o.name === 'n1'), 1); // a number typed on any part moves the whole aisle
+    applyPlan(st, f); assert.deepEqual(st.aisles.map(tops), ['h1 h2 h3 - c1 v1 v2', 'x', 'z']);
+    const g = JSON.parse(JSON.stringify(st.plan)); g.items.find(o => o.at).one = false; // every shelf on its own again
+    applyPlan(st, g); assert.deepEqual(st.aisles.map(tops).sort(), ['c1', 'h1 h2 h3 -', 'v1 v2', 'x', 'z']);
+    assert.ok(st.plan.items.every(o => o.off == null));
+  }
+  // a final layout from before corners could join keeps its numbers until it is opened and made final again
+  const p = { w: 1000, d: 1000, items: [], notes: [] }; for (const o of [{ v: false, x: 0, y: 0 }, { v: true, x: 180, y: 120 }]) p.items.push(Object.assign(newItem(p, 'aisle'), { sides: 1, capA: false, capB: false, dep: 60, secW: 120, n: 1 }, o));
+  const c = newItem(p, 'bend'); joinBend(p, c); p.items.push(c); assert.equal(aislesOf(p).length, 1); delete c.one; assert.equal(aislesOf(p).length, 3);
 });
