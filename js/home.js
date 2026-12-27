@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { state, storeFill, persist, findStore } from './data.js';
-import { remote, userEmail, signOut, flush, countItems, listArchive } from './storage.js';
+import { remote, userEmail, signOut, flush, unsaved, countItems, listArchive } from './storage.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
@@ -24,11 +24,26 @@ async function addPhotos(text) {
     <div class="row" style="flex-wrap:wrap">${done.map(st => `<button class="pill" data-to="${st.id}">${icon('image')} ${esc(st.name)}</button>`).join('')}</div>`, (d, close) => $$('[data-to]', d).forEach(b => b.addEventListener('click', () => { close(); nav(`#/store/${b.dataset.to}/layout`); })));
 }
 
+// Load the website again with its newest files. The browser keeps old ones for up to 10 minutes, so a plain reload can miss an update.
+async function refresh(btn) {
+  btn.disabled = true; btn.classList.add('spin');
+  try {
+    await flush();
+    if (unsaved()) throw new Error('not saved');
+    const files = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && /\.(js|css|json)(\?|$)/.test(u));
+    await Promise.all([location.href.split('#')[0], ...new Set(files)].map(u => fetch(u, { cache: 'reload' }).then(r => r.blob())));
+    location.reload();
+  } catch (e) {
+    btn.disabled = false; btn.classList.remove('spin');
+    toast('Could not refresh: your changes are not saved yet, or there is no internet. Try again in a moment.', 'ac');
+  }
+}
+
 export function homeScreen(node, route = {}) {
   const S = state();
   const ec = S.endcap;
   node.classList.add('home');
-  node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('package')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
+  node.innerHTML = topbar([['Planogram']], `<a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('package')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button>`) + `
   <div class="home-head"><h1>Pick a store</h1><div class="sub mut">${S.stores.length} stores · or open the endcap you send to all of them</div></div>
   <div class="stores">${S.stores.map((st, i) => {
     const f = storeFill(st), dots = f >= 60 ? 3 : f >= 20 ? 2 : f > 0 ? 1 : 0;
@@ -56,6 +71,8 @@ export function homeScreen(node, route = {}) {
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
   so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });
+
+  $('[data-refresh]', node).addEventListener('click', e => refresh(e.currentTarget));
 
   const open = card => {
     const thumb = $('.thumb', card).getBoundingClientRect();

@@ -246,6 +246,8 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 /* motion only when the pointer is on the control that holds the icon, never on the card around it */
 :is(button,.pill,.tag,.chip,a):hover > .ic-arrow-right{transform:translateX(3px)}
 @keyframes ic-turn{to{transform:rotate(360deg)}}
+.pill.spin{opacity:1}
+.pill.spin .ic-refresh-cw{transform-origin:12px 12px;animation:ic-turn .8s linear infinite}
 @keyframes ic-rock{0%,100%{transform:rotate(0)}35%{transform:rotate(-22deg)}70%{transform:rotate(8deg)}}
 @keyframes ic-drop{0%{transform:translateY(-3px);opacity:.4}60%{transform:translateY(.8px);opacity:1}100%{transform:none}}
 @keyframes ic-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-2.5px)}}
