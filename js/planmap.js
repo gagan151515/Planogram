@@ -2,7 +2,7 @@
 // on the store map and in the layout editor.
 import { esc } from './util.js';
 import { sheetSvg } from './plansheet.js';
-import { body, caps, lookOf, cornerPath } from './plan.js';
+import { body, caps, lookOf, cornerPath, isBend, bendPoly } from './plan.js';
 import { cornersOf, outlinePath, drawPath } from './shapes.js';
 
 const LOOK = { cooler: ['#e6eceb', '#b9c9c8'], coldcap: ['#cfe3ec', '#2f6f8a'], multideck: ['#e6eceb', '#b9c9c8'], aisle: ['#fff', '#c4b9a9'], entrance: ['#8a2a2a', '#8a2a2a'] };
@@ -25,6 +25,7 @@ export function planSvg(plan, W, H, name, o = {}) {
     const b = body(it), [fill, line] = LOOK[o.real && it.kind === 'aisle' && lookOf(it) === 'freezer' ? 'cooler' : it.kind] || ['#efebe3', '#c4b9a9'];
     caps(it).forEach(c => { s += R(c, 'rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width=".8"'); });
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, ox + b.x * k, oy + b.y * k, b.w * k, b.h * k)}" fill="${fill}" stroke="${line}" stroke-width=".8" stroke-linejoin="round"/>`;
+    else if (isBend(it)) s += `<path d="M${bendPoly(it).map(p => `${X(p.x).toFixed(2)},${Y(p.y).toFixed(2)}`).join(' L')}Z" fill="${fill}" stroke="${line}" stroke-width=".8" stroke-linejoin="round"/>`;
     else if (it.shape) s += S(it.shape, b, `fill="${fill}" stroke="${line}" stroke-width=".8"`);
     else s += R(b, `rx="1" fill="${fill}" stroke="${line}" stroke-width=".8"`);
   });

@@ -11,7 +11,7 @@ import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
-import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, cornerShelves, bendShelves, isBend, joinBend, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -37,7 +37,7 @@ export function layoutScreen(node, route) {
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
     `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
-    <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-drawbtn" data-draw-on>${icon('pencil')} Draw</button><button class="chip lay-notebtn" data-note>${icon('clipboard-paste')} Write a note</button><button class="chip" data-comments hidden></button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
+    <div class="lay-add"><span class="mut">Add</span>${[...ADD, ...(cornerShelves(st) ? [['corner', 'Corner shelf']] : []), ...(bendShelves(st) ? [['bend', 'Corner shelf']] : [])].map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-drawbtn" data-draw-on>${icon('pencil')} Draw</button><button class="chip lay-notebtn" data-note>${icon('clipboard-paste')} Write a note</button><button class="chip" data-comments hidden></button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
     <div class="lay-drawbar" hidden><div class="seg-tg" role="group" aria-label="Line">${Object.entries(DRAW_TYPES).map(([k, l]) => `<button data-dt="${k}">${l}</button>`).join('')}</div><div class="seg-tg" role="group" aria-label="What it is">${Object.entries(DRAW_KINDS).map(([k, o]) => `<button data-dk="${k}">${o.label}</button>`).join('')}</div><span class="mut" data-dhint></span><button class="pill flat sm" data-draw-off>Done</button></div>
     <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div>
       <div class="lay-tools" hidden><button data-t="turn" title="Turn it 90 degrees (R)">${icon('refresh-cw')} Turn 90°</button><button data-t="shape" title="Move, round or cut its corners">${icon('move-diagonal')} Shape</button><button data-t="copy" title="Add another one next to it (Ctrl or Cmd + C, then V)">${icon('copy')} Copy</button><button data-t="del" title="Remove (Delete)" aria-label="Remove">${icon('trash-2')}</button></div>
@@ -511,7 +511,8 @@ export function layoutScreen(node, route) {
       else {
         const cap = it.kind === 'aisle' && it['cap' + endAt(it, true)] ? CAP : 0, room = (it.v ? plan.d - it.y : plan.w - it.x) - cap;
         const want = Math.min(room, act.len + (it.v ? dy : dx) / k);
-        if (isShelving(it)) it.n = Math.max(1, Math.min(60, Math.floor(room / it.secW + .01) || 1, Math.round(want / it.secW)));
+        if (isBend(it)) it.secW = Math.max(30, Math.min(room, 305, Math.round(want / 2.54) * 2.54));
+        else if (isShelving(it)) it.n = Math.max(1, Math.min(60, Math.floor(room / it.secW + .01) || 1, Math.round(want / it.secW)));
         else { const grid = unit === 'cm' ? 5 : 7.62; it.len = Math.max(30, Math.min(room, Math.round(want / grid) * grid)); }
       }
       draw(); values();
@@ -574,7 +575,7 @@ export function layoutScreen(node, route) {
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
     } else {
-      const S = isShelving(it), k = KINDS[it.kind], aisle = it.kind === 'aisle';
+      const S = isShelving(it), k = KINDS[it.kind], bend = isBend(it), aisle = it.kind === 'aisle';
       side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
         <div class="ttl lay-ttl"></div>
         <div class="row lay-acts"><button class="pill flat sm" data-turn>${icon('refresh-cw')} Turn 90°</button><button class="pill flat sm" data-dup>${icon('copy')} Copy</button>${shapeable(it) ? `<button class="pill flat sm" data-shape>${icon('move-diagonal')} Shape</button>` : ''}<button class="pill flat sm" data-del>${icon('trash-2')} Remove</button></div>
@@ -582,11 +583,12 @@ export function layoutScreen(node, route) {
         <div class="lay-warn"></div>
         ${it.kind === 'entrance' || it.kind === 'checkout' ? '' : field('name', 'Name', S ? 'optional' : '')}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
-        ${field('len', 'Length')}${field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
-        ${S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
-        ${it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
-        ${aisle ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('cap' + endAt(it, false), it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('cap' + endAt(it, true), it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
-        ${realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        ${bend ? field(it.v ? 'dep' : 'len', 'Side to side') + field(it.v ? 'len' : 'dep', 'Top to bottom') + field('a', 'Shelf depth', it.at[1] === 'r' ? 'left end' : 'right end') + field('b', 'Shelf depth', it.at[0] === 'b' ? 'top end' : 'bottom end') + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : field('len', 'Length') + field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
+        ${bend ? '' : S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
+        ${bend ? `<button class="pill flat sm" data-join style="margin-top:12px">${icon('move-diagonal')} Fit between the two shelves</button>` : ''}
+        ${bend || it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
+        ${aisle && !bend ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('cap' + endAt(it, false), it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('cap' + endAt(it, true), it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
+        ${!bend && realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
         <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>
         <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. R turns it. ${it.kind === 'coldcap' ? 'The thick blue line is the open front, where shoppers reach in. ' : ''}The red labels show the clear floor around it.</div>`;
@@ -596,6 +598,7 @@ export function layoutScreen(node, route) {
     $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); revealItem(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
     on('[data-turn]', turn); on('[data-dup]', () => duplicate()); on('[data-del]', remove);
+    on('[data-join]', () => { const x = clone(item()); if (!joinBend(plan, x, null, true)) { toast('No two wall shelves meet in a corner here. Drag it or type its sizes.', 'ac'); return; } base.hist.push(); Object.assign(item(), x); draw(); panel(); revealItem(); });
     $$('[data-f]', side).forEach(i => {
       i.addEventListener('focus', () => i.select());
       i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { values(); i.blur(); } });
@@ -607,7 +610,7 @@ export function layoutScreen(node, route) {
       if (c.dataset.c === 'two') { x.sides = c.checked ? 2 : 1; } else x[c.dataset.c] = c.checked;
       clampItem(plan, x); draw(); panel();
     }));
-    $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { base.hist.push(); item()[s.dataset.pick] = s.value; draw(); }));
+    $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { base.hist.push(); item()[s.dataset.pick] = s.value; draw(); if (s.dataset.pick === 'at') panel(); }));
     if (it && !shaping) showPics();
     $$('[data-cm]', side).forEach(b => b.addEventListener('click', () => { showNote(b.dataset.cm); const s = spot(plan.notes.find(n => n.id === openNote)); if (s && s.it) revealItem(s.it); else if (s) reveal(s.x, s.y); }));
     $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); const p = drawPoints(line()); reveal(...p[Math.floor(p.length / 2)]); }));
@@ -630,7 +633,7 @@ export function layoutScreen(node, route) {
   // Put the current numbers in the boxes without rebuilding them, so Tab moves on to the next box.
   function values() {
     const it = item(), b = it && bounds(it);
-    const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
+    const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), a: L(it.a || 0), b: L(it.b || 0), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
     $$('[data-f]', side).forEach(i => { i.value = v[i.dataset.f] ?? ''; });
     if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); if (!shaping) $('.lay-ttl', side).textContent = titleOf(plan, it); }
   }
@@ -640,7 +643,7 @@ export function layoutScreen(node, route) {
   }
 
   // Limits catch slips such as 48 typed for inches while the box expects feet.
-  const LIM = { W: [300, 15000], D: [300, 15000], len: [30, 9000], dep: [10, 1500], secW: [20, 610], shelfH: [8, 250], x: [0, 15000], y: [0, 15000] };
+  const LIM = { W: [300, 15000], D: [300, 15000], len: [30, 9000], dep: [10, 1500], secW: [20, 610], a: [10, 305], b: [10, 305], shelfH: [8, 250], x: [0, 15000], y: [0, 15000] };
   const COUNT = { n: 60, shelves: 12, no: 99 };
   function typed(f, text) {
     const it = item();
@@ -659,7 +662,7 @@ export function layoutScreen(node, route) {
     let size = null;
     if (run) {
       if (recent.id !== it.id) recent = { id: it.id, f: [] };
-      size = solveRun(it, f, v, recent.f.find(x => x !== f));
+      size = solveRun(it, f, v, isBend(it) ? 'n' : recent.f.find(x => x !== f));
       if (size.n > COUNT.n || size.secW < LIM.secW[0] || size.secW > LIM.secW[1]) { toast(`That gives ${size.n} ${KINDS[it.kind].unit.toLowerCase()}${size.n > 1 ? 's' : ''} of ${L(size.secW)}. Check the length and the number of ${KINDS[it.kind].unit.toLowerCase()}s.`, 'ac'); values(); return; }
       recent.f = [f, ...recent.f.filter(x => x !== f)].slice(0, 2);
     }
@@ -691,7 +694,10 @@ export function layoutScreen(node, route) {
     base.hist.push();
     const wall = b.dataset.add === 'wall', it = newItem(plan, wall ? 'aisle' : b.dataset.add);
     if (wall) Object.assign(it, { sides: 1, capA: false, capB: false, dep: 60.96, name: 'Wall shelf' });
-    placeFree(plan, it); put(it);
+    if (!isBend(it)) placeFree(plan, it);
+    else if (joinBend(plan, it, item())) toast('Added between the two shelves. Drag it or type its sizes to change it.');
+    else { placeFree(plan, it); toast('Drag it to its corner, then press Fit between the two shelves'); }
+    put(it);
   }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-copy]', node).addEventListener('click', async () => {

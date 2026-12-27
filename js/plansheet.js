@@ -4,7 +4,7 @@
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, lookOf, cornerPath, sideAt, endAt, runLen, fmtLen } from './plan.js';
+import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, lookOf, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, endAt, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
 import { cornersOf, inside, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
@@ -30,11 +30,11 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     return px(b);
   };
   // what a name must not cover; of a fixture with its own outline only that outline, so a name can stand in its cut out corner
-  const taken = plan.items.map(it => ({ ...px(bounds(it)), poly: it.shape && outlinePoly(cornersOf(it.shape, body(it))).map(p => ({ x: ox + p.x * k, y: oy + p.y * k })) })), names = [];
+  const taken = plan.items.map(it => ({ ...px(bounds(it)), poly: polyOf(it)?.map(p => ({ x: ox + p.x * k, y: oy + p.y * k })) })), names = [];
   const hits = (r, z) => r.x < z.x + z.w && z.x < r.x + r.w && r.y < z.y + z.h && z.y < r.y + r.h
     && (!z.poly || z.poly.some(p => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) || [0, .25, .5, .75, 1].some(u => [0, .5, 1].some(v => inside(z.poly, r.x + r.w * u, r.y + r.h * v))));
   let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan of ${esc(name)}">`;
-  const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
+  const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, line = l => l.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(2)},${Y(p.y).toFixed(2)}`).join(' '), path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
   s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
   plan.items.forEach(it => {
     const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = COOL.includes(it.kind) ? it.kind : '';
@@ -53,10 +53,18 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       s += '</g>'; return;
     }
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, b.x, b.y, b.w, b.h)}" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="fx"/>`;
+    else if (isBend(it)) s += `<path d="${line(bendPoly(it))}Z" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="aisle-body" data-fill="${fill}" data-line="${INK}"/>`;
     else if (it.shape) s += path(it.shape, body(it), `fill="${fill}" stroke="#a39a8c" stroke-width=".8" class="fx"`);
     else s += rect(b, `fill="${fill}" stroke="${isShelving(it) ? INK : '#a39a8c'}" stroke-width="${isShelving(it) ? 1.1 : .8}" ${no ? `class="aisle-body" data-fill="${fill}" data-line="${INK}"` : 'class="fx"'}`);
     if (isShelving(it)) {
-      const sides = no && it.sides !== 1 ? 2 : 1, step = (it.v ? b.h : b.w) / it.n, deep = (it.v ? b.w : b.h) / sides;
+      if (isBend(it)) {
+        // its code goes in the box between the back corner and the middle of the front
+        const f = bendFront(it), m = f[f.length >> 1], r = it.at[1] === 'r', l = it.at[0] === 'b', mx = X(m.x), my = Y(m.y), v = o.sideFills && (o.sideFills[no - 1] || [])[0];
+        s += label({ x: r ? mx : b.x, y: l ? my : b.y, w: r ? b.x + b.w - mx : mx - b.x, h: l ? b.y + b.h - my : my - b.y }, `${no}-01`, 9);
+        if (v) s += `<path d="${line(f)}" pathLength="100" stroke-dasharray="${Math.min(100, v)} 200" fill="none" stroke="${fillHex(v)}" stroke-width="2.5" pointer-events="none"/>`;
+        if (live) s += `<path d="${line(bendPoly(it))}Z" class="hit" data-side="A"/>`;
+      }
+      const sides = isBend(it) ? 0 : no && it.sides !== 1 ? 2 : 1, step = (it.v ? b.h : b.w) / it.n, deep = (it.v ? b.w : b.h) / sides;
       for (let j = 0; j < sides; j++) {
         const q = sides === 2 ? sideAt(it, j) : 'A';
         for (let i = 0; i < it.n; i++) {
@@ -72,7 +80,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       }
       // name on the floor beside it: the first clear place, else no name
       // in the editor an aisle without a name shows an empty box, to click and type in
-      const own = it.name || (no ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = `${fmtLen(runLen(it), o.unit)} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
+      const own = it.name || (no ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
       // no clear place at that size: smaller in the editor, where you can zoom in, so every aisle has a label to type on
       const find = (q, far = 0) => {
         const w = (Math.max(t.length * 5.9, size.length * 3.9) + 4) * q, h = (t ? 19 : 9) * q, cx = all.x + all.w / 2, cy = all.y + all.h / 2, gap = 2 * q + far;

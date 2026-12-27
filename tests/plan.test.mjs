@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
+import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
 import { fixturesOf, findFixture, coolerIds, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
@@ -442,4 +442,33 @@ test('a label stands beside its cooler, never on it, also in the cut out corner 
   const svg = planSvg(plan, 1000, 800, 'Test', { edit: true, unit: 'ft' }), at = svg.match(/translate\(([\d.]+),([\d.]+)\)[^>]*><g data-lab="cold"/);
   const k = Math.min(948 / 2000, 748 / 1500), y = ((800 - 1500 * k) / 2) + 350 * k;
   assert.ok(+at[2] > y + 90 * k && +at[2] < y + 90 * k + 15, 'right below the cooler');
+});
+
+test('a shelf around a corner joins two wall shelves, turns, and gets a planogram as wide as its front', () => {
+  const st = store(), p = { w: 2000, d: 2000, items: [], notes: [] }, wall = o => { const it = Object.assign(newItem(p, 'aisle'), { sides: 1, capA: false, capB: false, dep: 60, secW: 120, n: 1, shelves: 6 }, o); p.items.push(it); return it; };
+  wall({ v: false, n: 4, x: 1000, y: 70, from: 1 }); const side = wall({ v: true, x: 1520, y: 180, from: 2 }); // ends at 1480; back at 1580
+  const it = newItem(p, 'bend');
+  assert.ok(joinBend(p, it)); p.items.push(it);
+  assert.deepEqual([it.at, it.x, it.y, it.secW, it.dep, it.a, it.b, it.shelves], ['tr', 1480, 70, 100, 110, 60, 60, 6]);
+  const f = bendFront(it); // from the front of the one shelf to the front of the other
+  assert.deepEqual([f[0], f.at(-1)], [{ x: 1480, y: 130 }, { x: 1520, y: 180 }]);
+  const len = Math.hypot(40, 50), near = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} is not ${b}`);
+  near(bendLen(it), len); assert.ok(bendLen({ ...it, front: 'curved' }) > len);
+  assert.equal(problems(p).overlap.size, 0);
+  const box = Object.assign(newItem(p, 'box'), { x: 1481, y: 165, len: 12, dep: 12 }); p.items.push(box); // on the floor in front of it
+  assert.equal(problems(p).overlap.size, 0); p.items.pop();
+  const back = readPlan(JSON.stringify(p), store()).items.at(-1);
+  assert.deepEqual([back.at, back.front, back.a, back.b, back.secW, back.dep], ['tr', 'straight', 60, 60, 100, 110]);
+  const was = JSON.stringify(bendFront(it)); it.a = 50; const l2 = bendLen(it);
+  for (let i = 0; i < 4; i++) { turnPlan(p); near(bendLen(it), l2); }
+  it.a = 60; assert.equal(JSON.stringify(bendFront(it)), was);
+  assert.match(planSvg(p, 800, 600, 'x', {}), /class="hit" data-side="A"/); planSvg(p, 200, 100, 'x', { sm: true });
+  assert.match(planText('x', p, 'ft'), /around the top right corner/);
+  applyPlan(st, p);
+  near(st.aisles[2].sides.A[0].w, len); assert.equal(st.aisles[2].sides.A.length, 1); assert.equal(st.aisles[2].sides.B.length, 0);
+  st.aisles[2].sides.A[0].shelves[0].blocks.push({ id: 'z', f: 1 });
+  applyPlan(st, JSON.parse(JSON.stringify(st.plan))); assert.equal(st.aisles[2].sides.A[0].shelves[0].blocks[0].id, 'z'); // products stay
+  const moved = { ...it, x: it.x - 30, front: 'curved' }; // a copy of one that is on the plan already, moved a bit
+  assert.ok(joinBend(p, moved, null, true)); assert.equal(moved.x, it.x);
+  side.x = 100; assert.ok(!joinBend(p, newItem(p, 'bend')));
 });

@@ -7,6 +7,8 @@
 // (top = top of the plan). The entrance belongs at the bottom: entranceDown() turns a layout that has it elsewhere.
 //   Shelving (aisle, cooler, multideck): n sections of secW, `dep` deep, `shelves` shelves of `shelfH`.
 //   Everything else: `len` × `dep`. A corner shelf also has `at` (the corner it fills: tl, tr, bl, br) and `front`.
+//   An aisle with `at` is a shelf around a corner that joins two wall shelves: its box is secW × dep, `at` the corner its back
+//   fills, a and b how deep it is where it meets the shelf that runs side to side and the one that runs top to bottom.
 //   v = it runs front to back on the plan (vertical). shape = its own outline, else a rectangle (js/shapes.js).
 //   A cooler endcap also has `face`: the side it is open on (t, r, b, l).
 //   pics = photos picked by hand for this fixture, instead of the ones that came with the set (js/itempics.js).
@@ -49,6 +51,10 @@ export const ownHeights = st => OWN_HEIGHTS.includes(st.id);
 // Stores that can add shelves that fill a corner.
 const CORNERS = ['s5']; // LFM Maple Ridge (Lougheed)
 export const cornerShelves = st => CORNERS.includes(st.id);
+// Stores that can add a shelf around a corner with its own planogram.
+const BENDS = ['s3']; // LFM Pitt Meadows
+export const bendShelves = st => BENDS.includes(st.id);
+export const isBend = it => it.kind === 'aisle' && !!it.at;
 export const CORNER_AT = { tl: 'Top left', tr: 'Top right', br: 'Bottom right', bl: 'Bottom left' };
 export const FACES = { t: 'top', r: 'right', b: 'bottom', l: 'left' };
 export const CORNER_FRONT = { straight: 'Straight across', curved: 'Curved in' };
@@ -124,11 +130,46 @@ export function clampItem(plan, it) {
   it.x += Math.max(0, -b.x) || Math.min(0, Math.max(-b.x, plan.w - b.x - b.w));
   it.y += Math.max(0, -b.y) || Math.min(0, Math.max(-b.y, plan.d - b.y - b.h));
 }
+// The front edge of a shelf around a corner, from the end by the shelf that runs side to side to the other end, as points.
+export function bendFront(it) {
+  const { x, y, w, h } = body(it), right = it.at[1] === 'r', low = it.at[0] === 'b', a = Math.min(it.a, h), b = Math.min(it.b, w);
+  const n = it.front === 'curved' ? 24 : 2; // straight: only its middle and its end
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n, c = it.front === 'curved' ? [b, a] : [(w + b) / 2, (a + h) / 2], q = (p, m, z) => (1 - t) ** 2 * p + 2 * t * (1 - t) * m + t * t * z;
+    const u = q(w, c[0], b), v = q(a, c[1], h);
+    return { x: right ? x + w - u : x + u, y: low ? y + h - v : y + v };
+  });
+}
+export const bendLen = it => bendFront(it).reduce((t, p, i, l) => i ? t + Math.hypot(p.x - l[i - 1].x, p.y - l[i - 1].y) : 0, 0);
+export function bendPoly(it) {
+  const { x, y, w, h } = body(it), X = [x, x + w], Y = [y, y + h], r = +(it.at[1] === 'r'), l = +(it.at[0] === 'b');
+  return [{ x: X[r], y: Y[l] }, { x: X[1 - r], y: Y[l] }, ...bendFront(it), { x: X[r], y: Y[1 - l] }];
+}
+// The outline of a fixture that is not a plain box, else null.
+export const polyOf = it => it.shape ? outlinePoly(cornersOf(it.shape, body(it))) : isBend(it) ? bendPoly(it) : null;
+// Fit a shelf around a corner between two wall shelves that nearly meet in one, so the fronts run on from one to the next.
+// `by`: a wall shelf it has to join, if that one has a corner. Else the closest corner once it stands somewhere. Returns whether there was one.
+export function joinBend(plan, it, by, placed) {
+  const walls = plan.items.filter(o => o.kind === 'aisle' && o.sides === 1 && !o.at), me = body(it), found = [];
+  walls.filter(o => !o.v).forEach(H => walls.filter(o => o.v).forEach(V => Object.keys(CORNER_AT).forEach(at => {
+    const h = body(H), v = body(V), right = at[1] === 'r', low = at[0] === 'b';
+    const x1 = right ? h.x + h.w : v.x, x2 = right ? v.x + v.w : h.x, y1 = low ? v.y + v.h : h.y, y2 = low ? h.y + h.h : v.y;
+    const box = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    if (box.w < V.dep - 1 || box.h < H.dep - 1 || box.w > 10 * FT || box.h > 10 * FT) return;
+    const to = { at, v: false, n: 1, x: x1, y: y1, secW: box.w, dep: box.h, a: H.dep, b: V.dep, shelves: H.shelves, shelfH: H.shelfH }, len = bendLen({ ...it, ...to });
+    if (len < 20 || plan.items.some(o => o.id !== it.id && o !== H && o !== V && hit(box, bounds(o)))) return;
+    const far = placed ? Math.hypot(box.x + box.w / 2 - me.x - me.w / 2, box.y + box.h / 2 - me.y - me.h / 2) : 0;
+    found.push({ to, cost: len + far - (H === by || V === by ? 1e5 : 0) });
+  })));
+  if (!found.length) return false;
+  Object.assign(it, found.reduce((p, q) => q.cost < p.cost ? q : p).to);
+  return true;
+}
 const hit = (a, b, e = 1) => a.x + a.w > b.x + e && b.x + b.w > a.x + e && a.y + a.h > b.y + e && b.y + b.h > a.y + e;
 // Ids of fixtures that stand on top of each other or do not fit inside the walls.
 export function problems(plan) {
   const bs = plan.items.map(it => [it.id, bounds(it)]), overlap = new Set(), outside = new Set();
-  const poly = plan.items.map(it => it.shape ? outlinePoly(cornersOf(it.shape, body(it))) : null), floor = plan.shape && outlinePoly(cornersOf(plan.shape, { x: 0, y: 0, w: plan.w, h: plan.d }));
+  const poly = plan.items.map(polyOf), floor = plan.shape && outlinePoly(cornersOf(plan.shape, { x: 0, y: 0, w: plan.w, h: plan.d }));
   // with an outline of its own, a fixture may stand in the part that was cut away: look at points where the boxes meet
   const meet = (i, b, j, b2) => {
     if (!poly[i] && !poly[j]) return true;
@@ -172,7 +213,8 @@ function turnNote(n, w, d) {
 // Turn one fixture a quarter turn clockwise around its middle. Four turns bring it back.
 function turnKind(it) {
   if (it.kind === 'aisle') { const f = it.v ? 'flipE' : 'flipS'; if (it[f]) delete it[f]; else it[f] = true; }
-  if (it.kind === 'corner') it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
+  if (isBend(it)) [it.a, it.b] = [it.b, it.a];
+  if (it.at) it.at = { tl: 'tr', tr: 'br', br: 'bl', bl: 'tl' }[it.at];
   if (it.kind === 'coldcap') it.face = { t: 'r', r: 'b', b: 'l', l: 't' }[it.face];
   if (it.shape) it.shape = turnShape(it.shape);
   it.v = !it.v;
@@ -236,6 +278,7 @@ export function renumber(plan, it, no) {
 }
 export const newId = plan => 'f' + (Math.max(0, ...plan.items.map(i => +i.id.slice(1) || 0)) + 1);
 export function newItem(plan, kind) {
+  if (kind === 'bend') return { ...newItem(plan, 'aisle'), name: 'Corner shelf', n: 1, secW: 3.5 * FT, dep: 3.5 * FT, v: false, sides: 1, capA: false, capB: false, at: 'tl', front: 'straight', a: 2 * FT, b: 2 * FT }; // GUESS
   const { label, unit, ...k } = KINDS[kind];
   return { id: newId(plan), kind, name: '', x: 0, y: 0, ...k, ...(k.n ? { from: null } : {}) };
 }
@@ -318,6 +361,8 @@ function useHeights(secs, heights) {
   });
   return secs;
 }
+// A shelf around a corner is as wide, for its products, as its front edge.
+const sized = it => it && isBend(it) ? { ...it, secW: Math.max(20, bendLen(it)) } : it;
 // Work out the planograms a layout needs. Changes nothing: returns { plan, aisles, doors, bays, ends }.
 // Planograms on the ends of an aisle (aisle.ends) go along with the aisle; js/ends.js has the details.
 export function buildStore(st, src) {
@@ -325,9 +370,9 @@ export function buildStore(st, src) {
   const aisles = aislesOf(plan).map((it, i) => {
     const old = it.from ? st.aisles[it.from - 1] : null, sides = old ? old.sides : { A: [], B: [] };
     // sections with their own heights only change when this aisle's numbers were changed in the layout
-    const own = ownHeights(st), was = own && old && st.plan ? aislesOf(st.plan)[it.from - 1] : null, hs = own && it.heights || {};
+    const own = ownHeights(st), was = own && old && st.plan ? sized(aislesOf(st.plan)[it.from - 1]) : null, hs = own && it.heights || {};
     const side = q => {
-      const secs = fit(sides[q], it, {}, ice, was);
+      const secs = fit(sides[q], sized(it), {}, ice, was);
       return own ? useHeights(unknown(secs, st.plan ? sides[q].length : 0), hs[q]) : secs;
     };
     it.from = i + 1; delete it.heights;
@@ -418,6 +463,7 @@ export function readPlan(text, st) {
       if (from <= have[it.kind]) { it.from = from; if (it.kind !== 'aisle') it.had = Math.min(it.n, have[it.kind] - from + 1); }
       seen[it.kind] += it.kind === 'aisle' ? 1 : it.n;
       if (it.kind === 'aisle') { it.sides = o.sides === 1 ? 1 : 2; it.capA = !!o.capA; it.capB = !!o.capB; }
+      if (it.kind === 'aisle' && Object.hasOwn(CORNER_AT, o.at)) Object.assign(it, { at: o.at, front: Object.hasOwn(CORNER_FRONT, o.front) ? o.front : 'straight', a: num(o.a, 10, 305, 2 * FT), b: num(o.b, 10, 305, 2 * FT), n: 1, sides: 1, capA: false, capB: false });
       if (it.kind === 'aisle' && o.heights && ownHeights(st)) {
         const side = l => (Array.isArray(l) ? l : []).slice(0, it.n).map(hs => Array.isArray(hs) && hs.length && hs.length <= 12 && hs.every(h => h >= 8 && h <= 250) ? hs.map(Number) : null);
         it.heights = { A: side(o.heights.A), B: side(o.heights.B) };
@@ -478,7 +524,7 @@ export function planText(name, plan, unit, spot = n => spotOf(plan, n)) {
   const L = (v, s) => fmtLen(v, unit, s);
   const outline = (shape, b) => shape ? `, outline from its top left corner: ${cornersOf(shape, { x: 0, y: 0, w: b.w, h: b.h }).map(p => `(${L(p.x)}, ${L(p.y)}${p.r ? `, rounded ${L(p.r)}` : ''})`).join(' ')}` : '';
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep${outline(plan.shape, { w: plan.w, h: plan.d })}`, ...plan.items.map(it => {
-    const size = isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}${it.kind === 'coldcap' ? `, open to the ${FACES[it.face]}` : ''}`;
+    const size = isBend(it) ? `shelf around the ${CORNER_AT[it.at].toLowerCase()} corner, ${L(body(it).w)} × ${L(body(it).h)}, front ${CORNER_FRONT[it.front].toLowerCase()}, ${L(bendLen(it))} long, ${L(it.a)} deep at the ${it.at[1] === 'r' ? 'left' : 'right'} end and ${L(it.b)} at the ${it.at[0] === 'b' ? 'top' : 'bottom'} end, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}${it.kind === 'coldcap' ? `, open to the ${FACES[it.face]}` : ''}`;
     const extra = it.kind === 'aisle' ? `, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
     return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall${outline(it.shape, body(it))}`;
   }), ...(plan.draws || []).map((o, i) => {
