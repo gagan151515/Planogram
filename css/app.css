@@ -89,11 +89,8 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .edit-btn:hover{opacity:1!important}
 
 
-.ec-card{margin-top:24px;padding:22px 24px 22px 32px;background:var(--acc);color:#f3efe6;display:flex;gap:40px;align-items:center;cursor:pointer}
-.ec-card .tx{flex:1;min-width:0}.ec-card .say{color:#ecd9d3;font-size:16px;line-height:1.45;max-width:46ch}
-.ec-card .prev{background:var(--paper);border-radius:14px;padding:12px;width:52%;flex:none;color:var(--ink)}
-.ec-card .sign{background:var(--ink);color:#fff;text-align:center;font-size:12px;border-radius:6px 6px 0 0;padding:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ec-card .ttl{font-size:34px;font-weight:600;letter-spacing:-1px;margin:4px 0 8px}
+.ec-card .thumb{display:flex;gap:6px;min-width:0;overflow:hidden}.ec-card .thumb>div{flex:1;min-width:0}
+.ec-card .sign{color:#fff;text-align:center;font-size:10px;line-height:12px;border-radius:5px 5px 0 0;padding:3px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
 /* bays / shelves */
 .bay{display:flex;flex-direction:column;gap:4px;position:relative}
@@ -293,7 +290,7 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 .sync-pill[data-s=saved]{opacity:.8}
 
 /* Langley Farm Market theme: barn red + cream from the logo, Gloock serif for headings */
-h1,.ideas h2,.empty h3,.ec-card .ttl,.side-panel .ttl,.ed-head .big,.dlg h2,.store-card .nm,.ec-title,.help-card>b,.items-card b[style*="18px"]{font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:-.3px}
+h1,.ideas h2,.empty h3,.side-panel .ttl,.ed-head .big,.dlg h2,.store-card .nm,.ec-title,.help-card>b,.items-card b[style*="18px"]{font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:-.3px}
 h1{font-size:50px;color:var(--acc)}
 .crumb .logo{background:none;width:34px;height:30px;border-radius:0}
 .crumb .logo img{width:34px;height:auto;display:block}
@@ -338,8 +335,6 @@ h1{font-size:50px;color:var(--acc)}
 .zoom-ctl button{min-width:32px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:13px;padding:0 8px}
 .zoom-ctl button:hover{background:var(--soft)}
 .ec-main{position:absolute}
-.ec-card .prev.two{display:flex;gap:16px}
-.ec-card .prev.two>div{flex:1;min-width:0}
 
 /* endcap screen without side panels; × on items to delete */
 .ec-main{left:24px;right:24px}
