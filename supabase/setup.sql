@@ -39,11 +39,13 @@ revoke all on function private.is_staff() from public, anon;
 grant usage on schema private to authenticated;
 grant execute on function private.is_staff() to authenticated;
 
--- Staff can see the staff list (to know they are allowed); only the dashboard can change it.
+-- Each person sees only their own row on the staff list (enough for the site to know they are allowed);
+-- only the dashboard can change it.
 drop policy if exists "staff read staff" on public.staff;
-create policy "staff read staff" on public.staff
+drop policy if exists "staff read own row" on public.staff;
+create policy "staff read own row" on public.staff
   for select to authenticated
-  using ((select private.is_staff()));
+  using (email = lower(coalesce((select auth.jwt() ->> 'email'), '')));
 
 -- Staff can read and write every planogram document. Nobody else can.
 drop policy if exists "staff read docs" on public.planogram_docs;

@@ -3,6 +3,7 @@
 -- Replace PASTE_A_LONG_SECRET with the same secret as in the script. Only someone with the secret can send.
 create schema if not exists private;
 create table if not exists private.feed_secret (secret text primary key);
+alter table private.feed_secret enable row level security; -- no policy: only the functions below read it
 delete from private.feed_secret;
 insert into private.feed_secret (secret) values ('PASTE_A_LONG_SECRET');
 
