@@ -526,3 +526,11 @@ test('wall shelves joined by a corner are one aisle, keep their products, and co
   const p = { w: 1000, d: 1000, items: [], notes: [] }; for (const o of [{ v: false, x: 0, y: 0 }, { v: true, x: 180, y: 120 }]) p.items.push(Object.assign(newItem(p, 'aisle'), { sides: 1, capA: false, capB: false, dep: 60, secW: 120, n: 1 }, o));
   const c = newItem(p, 'bend'); joinBend(p, c); p.items.push(c); assert.equal(aislesOf(p).length, 1); delete c.one; assert.equal(aislesOf(p).length, 3);
 });
+
+test('a name on a section or door stays when the layout is made final again', () => {
+  const st = store(); applyPlan(st, defaultPlan(st));
+  st.aisles[0].sides.A[1].name = 'Milk'; st.cooler.doors[0].name = 'Juice';
+  const p = JSON.parse(JSON.stringify(st.plan)); p.items.find(o => o.kind === 'aisle' && o.from === 1).n += 1;
+  applyPlan(st, p);
+  assert.deepEqual(st.aisles[0].sides.A.map(s => s.name || '-').slice(0, 3), ['-', 'Milk', '-']); assert.equal(st.cooler.doors[0].name, 'Juice');
+});

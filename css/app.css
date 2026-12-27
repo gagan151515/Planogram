@@ -546,11 +546,15 @@ h1{font-size:50px;color:var(--acc)}
 .secclr .ic{width:13px;height:13px}
 .secclr:hover{background:var(--blush,#f4e6e2);color:var(--red)}
 .sec .h .secpct{font-weight:600;font-size:13px;margin-left:4px}
+.sec .h>b{display:flex;align-items:center;min-width:0}.sec .h .secpct,.sec .h .secr{flex:none}
+.secname{field-sizing:content;min-width:12px;max-width:100%;border:0;border-radius:6px;background:none;padding:3px 5px;margin:0 -1px 0 -5px;font-weight:700;text-overflow:ellipsis;cursor:text}
+.secname::placeholder{color:inherit;opacity:1}
+.secname:hover{background:var(--soft)}.secname:focus{background:var(--acc-soft);outline:2px solid var(--acc);outline-offset:-2px}.secname:focus::placeholder{opacity:.45}
 .zonesel{font:inherit;font-size:12px;border:1px solid var(--line,#e2dcd2);border-radius:6px;background:#fff;padding:1px 4px;color:var(--ink)}
 .secs.cool .sec .h{flex-wrap:wrap;row-gap:4px;column-gap:6px;align-items:center}
 .secs.cool .sec .h .secr{gap:4px}
 .secs.cool .secclr{padding:3px}
-.secs.cool.whole .secr,.secs.cool.whole .dw{display:none}
+.secs.cool.whole .secr{display:none}
 .secs.cool.whole .sec .h{justify-content:center}
 .secs.cool.whole{align-items:safe center;justify-content:safe center;gap:4px}
 .secs.cool.whole .sec .box{border-width:3px;padding:3px}.secs.cool.whole .sec .box::after{right:0;width:3px}
@@ -568,7 +572,7 @@ h1{font-size:50px;color:var(--acc)}
    The px heights are also in RUN (js/editors.js). --row = height of one shelf. */
 .secs.run{gap:0;padding:0 16px 6px;align-items:safe center;justify-content:safe center}
 .secs.run .sec .h{justify-content:center;gap:4px;white-space:nowrap;font-size:13px}
-.secs.run .sec .h .mut,.secs.slim .dw{display:none}
+.secs.run .sec .h .mut{display:none}
 .secs.run .secclr{padding:3px;font-size:0}.secs.run:not(.zoomed) .secr{display:none}
 .ed-card:has(.secs.run) .ed-head .mut{white-space:nowrap}
 .secs.run .sec .box{position:relative;border-radius:0;padding:0;background:none}
