@@ -29,7 +29,7 @@ input,select{font:inherit;color:inherit}
 .rail{position:fixed;left:0;top:0;bottom:0;width:64px;z-index:50;display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px 0;background:#fff;border-right:1px solid var(--line)}
 .rail img{width:40px;height:auto;margin-bottom:18px}
 .rail a{position:relative;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--ink);transition:background .15s}
-.rail a .ic{width:20px;height:20px}
+.rail a .ic{width:20px;height:20px}.rail a .ic-endcaps{width:23px;height:23px}.ic-endcaps .sg{fill:var(--acc)}.rail a[aria-current] .sg{fill:#fff}
 .rail a:hover{background:var(--soft)}.rail a[aria-current]{background:var(--acc);color:#fff}
 .rail a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rail-tip{position:absolute;left:54px;top:8px;padding:5px 11px;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;line-height:18px;white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity .15s,transform .15s}
@@ -67,8 +67,8 @@ a.pill{color:inherit;text-decoration:none}
 h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 
 /* home */
-/* the farm to store drawing stays at the foot of the page, behind the cards; the space below lets the last card scroll clear of it */
-.screen.home{overflow:auto;padding:104px 80px max(150px,11vw);background:url(../img/home-scene.svg) no-repeat bottom/100% auto}
+/* the valley drawing stays at the foot of the page, behind the cards; the space below lets the last card scroll clear of it */
+.screen.home{overflow:auto;padding:104px 80px max(150px,11vw);background:url(../img/home-valley.svg) no-repeat bottom/100% auto}
 .stores{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .store-card{display:flex;gap:16px;padding:12px;cursor:pointer;transition:box-shadow .2s ease,transform .16s var(--out),scale .16s var(--out)}
 .store-card:hover{box-shadow:0 0 0 2px var(--acc),var(--shadow)}
@@ -276,7 +276,7 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-refresh-cw,.ic-snowflake){transform-origin:12px 12px;animation:ic-turn .7s var(--ease)}
 :is(button,.pill,.tag,.chip,a):hover > .ic-undo-2{transform-origin:12px 12px;animation:ic-rock .5s var(--ease)}
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-save,.ic-download){animation:ic-drop .4s var(--ease)}
-:is(button,.pill,.tag,.chip,a):hover > :is(.ic-store,.ic-package,.ic-shopping-bag,.ic-cup-soda,.ic-cookie,.ic-popcorn,.ic-croissant,.ic-soup,.ic-wheat,.ic-droplet,.ic-flame,.ic-door-open,.ic-sheet,.ic-signpost,.ic-rows-3,.ic-shopping-cart){animation:ic-hop .45s var(--ease)}
+:is(button,.pill,.tag,.chip,a):hover > :is(.ic-store,.ic-shopping-bag,.ic-cup-soda,.ic-cookie,.ic-popcorn,.ic-croissant,.ic-soup,.ic-wheat,.ic-droplet,.ic-flame,.ic-door-open,.ic-sheet,.ic-signpost,.ic-rows-3,.ic-endcaps){animation:ic-hop .45s var(--ease)}
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-rocket,.ic-send){animation:ic-shoot .6s var(--ease)}
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-pencil,.ic-trash-2,.ic-tag,.ic-hand){transform-origin:12px 12px;animation:ic-wobble .5s var(--ease)}
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-map,.ic-move-horizontal,.ic-mouse-pointer-2,.ic-panel-left,.ic-panel-right,.ic-link,.ic-clipboard-paste,.ic-flask-conical){animation:ic-nudge .4s var(--ease)}
