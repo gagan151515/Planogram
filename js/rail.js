@@ -4,8 +4,8 @@ import { $$, el } from './util.js';
 // The icon strip on the left of every page. Sent endcaps is not here: it opens from the endcap page (History).
 const LINKS = [
   ['#/', 'store', 'All stores', ['home', 'map', 'layout', 'aisle', 'end', 'island', 'cooler', 'multideck']],
-  ['#/endcap', 'shopping-cart', 'Endcaps', ['endcap', 'history']],
-  ['#/items', 'package', 'Products', ['items', 'fix']],
+  ['#/endcap', 'endcaps', 'Endcaps', ['endcap', 'history']],
+  ['#/items', 'shopping-bag', 'Products', ['items', 'fix']],
   ['#/ideas', 'flask-conical', 'Future ideas', ['ideas']],
 ];
 let rail = null;
