@@ -25,7 +25,7 @@ input,select{font:inherit;color:inherit}
 .screen.over{background:var(--bg)}
 
 /* icon strip on the left of every page (js/rail.js) */
-.railed #app{left:64px}.railed .sync-pill{left:calc(50% + 32px)}
+.railed #app{left:64px}
 .rail{position:fixed;left:0;top:0;bottom:0;width:64px;z-index:50;display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px 0;background:#fff;border-right:1px solid var(--line)}
 .rail img{width:40px;height:auto;margin-bottom:18px}
 .rail a{position:relative;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--ink);transition:background .15s}
@@ -283,9 +283,8 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 :is(button,.pill,.tag,.chip,a):hover > :is(.ic-map,.ic-move-horizontal,.ic-mouse-pointer-2,.ic-panel-left,.ic-panel-right,.ic-link,.ic-clipboard-paste,.ic-flask-conical){animation:ic-nudge .4s var(--ease)}
 }
 
-.sync-pill{position:fixed;left:50%;translate:-50% 0;top:26px;z-index:40;font-size:12px;padding:6px 12px;color:var(--mut)}
-.sync-pill[data-s=error]{background:var(--red);color:#fff}
-.sync-pill[data-s=saved]{opacity:.8}
+.sync-pill{position:fixed;left:4px;bottom:14px;width:56px;z-index:51;font-size:12px;line-height:1.3;text-align:center;padding:7px 2px;border-radius:10px;color:var(--mut);cursor:default}
+.sync-pill:is([data-s=error],[data-s=clash]){background:var(--red);color:#fff;cursor:pointer}
 
 /* Langley Farm Market theme: barn red + cream from the logo, Gloock serif for headings */
 h1,.ideas h2,.empty h3,.side-panel .ttl,.ed-head .big,.dlg h2,.store-card .nm,.ec-title,.help-card>b,.items-card b[style*="18px"]{font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:-.3px}
