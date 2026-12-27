@@ -283,7 +283,6 @@ function sizeDialog(p, done) {
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
 // opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler, a freezer frozen items, an aisle dry items;
 //   a search says how many more there are outside it.
-// opts.cat: the choice it starts on.
 // opts.store: the store's place in the list. Only what it carries is offered, best sellers first. "Not carried" shows the
 //   others, the ones worth listing first.
 // opts.reasons: (scope) => opens the full list of what the store doesn't carry, with the reasons.
@@ -291,7 +290,7 @@ function sizeDialog(p, done) {
 // (they come back once removed), unless "Show placed" is ticked.
 const PAGE = 60;
 export function tray(node, onDrag, opts = {}) {
-  let q = '', cat = opts.cat || 'all', showPlaced = false, wide = false, not = false, ids = [], drawn = 0, list = [], sets = [];
+  let q = '', cat = 'all', showPlaced = false, wide = false, not = false, ids = [], drawn = 0, list = [], sets = [];
   const scope = () => (wide || !opts.scope ? undefined : opts.scope());
   const sold = p => (p.units && opts.store != null ? p.units[opts.store] : 0);
   // Without the products list nobody knows what a store carries: then everything is offered.
@@ -378,7 +377,7 @@ export function tray(node, onDrag, opts = {}) {
   const rs = $('[data-reasons]', node); if (rs) rs.addEventListener('click', () => opts.reasons(scope()));
   items.addEventListener('click', e => { if (e.target.closest('[data-flip]')) { cat = 'all'; swap(!not); } });
   items.addEventListener('click', e => { if (e.target.closest('[data-wide]')) { wide = true; cat = 'all'; setup(); draw(); } });
-  $('.search', node).addEventListener('input', e => { q = e.target.value; if (wide && !q.trim()) { wide = false; cat = opts.cat || 'all'; setup(); } draw(); });
+  $('.search', node).addEventListener('input', e => { q = e.target.value; if (wide && !q.trim()) { wide = false; cat = 'all'; setup(); } draw(); });
   const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); draw(); });
   chips.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) { pickCat(c.dataset.cat === cat ? 'all' : c.dataset.cat); draw(); } });
   setup();

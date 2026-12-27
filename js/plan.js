@@ -44,6 +44,8 @@ export const LOOKS = {
   cooler: { glass: 'Glass doors' },
   box: { plain: 'Plain', cheese: 'Cheese island', bakery: 'Bakery steps' }, // js/islands.js
 };
+// What a shelf is for, picked by hand (item.goods). Without a pick it follows from the kind and the look (scopeOf in js/goods.js).
+export const GOODS = { dry: 'Dry', cooler: 'Cooler', frozen: 'Frozen' };
 // Where the dry shelves hang over a frozen island or the cheese island, on the plan. GUESS: 2 ft deep on a frozen island.
 export function dryTop(it) {
   const look = lookOf(it), b = body(it);
@@ -517,6 +519,7 @@ export function readPlan(text, st) {
     const it = newItem(plan, o.kind);
     it.name = str(o.name, 40); it.v = !!o.v;
     if (Object.hasOwn(LOOKS[it.kind] || {}, o.look)) it.look = o.look;
+    if (isShelving(it) && Object.hasOwn(GOODS, o.goods)) it.goods = o.goods;
     it.x = num(o.x, 0, 15000, 0); it.y = num(o.y, 0, 15000, 0); it.dep = num(o.dep, 10, 1500, it.dep);
     if (isShelving(it)) {
       it.n = Math.round(num(o.n, 1, 60, it.n)); it.secW = num(o.secW, 20, 610, it.secW);
