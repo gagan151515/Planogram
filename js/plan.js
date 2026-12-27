@@ -312,6 +312,14 @@ export const aisleNo = (plan, it) => { const run = runOf(plan, it); return aisle
 export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
 // The number in its code on the drawing (C-14): multideck sections count on after the last cooler door, so no code is used twice.
 export const codeNo = (plan, it) => firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
+// The code of a unit of a frozen island, F-01 and on: side A, side B, then the freezers across its ends. at = 'A' or 'B' with the
+// section number, or 'end' with the end's letter. A second island counts on. Only for stores in realFixtures.
+export function iceCode(plan, it, at, no) {
+  const size = o => o.n * (o.sides === 1 ? 1 : 2), ice = plan.items.filter(o => o.kind === 'aisle' && lookOf(o) === 'freezer');
+  const before = ice.slice(0, ice.indexOf(it)).reduce((t, o) => t + size(o) + (o.capD ? !!o.capA + !!o.capB : 0), 0);
+  const n = at === 'end' ? size(it) + caps(it).findIndex(c => c.end === no) + 1 : (at === 'B' ? it.n : 0) + no;
+  return 'F-' + String(before + n).padStart(2, '0');
+}
 export function titleOf(plan, it) {
   if (it.kind === 'aisle') return `Aisle ${aisleNo(plan, it)}`;
   if (isShelving(it)) { const a = codeNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }

@@ -1,10 +1,10 @@
 // The store layout drawn like a store planner's floor plan: thin lines, every shelf section with its own code,
 // and the names and sizes on the floor beside the fixtures. js/planmap.js draws the small home cards.
-// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. CE1 = cooler endcap 1, with a thick line on its open side. C-04 = cooler door 4, and the sections of open coolers count on after the last door.
+// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. F-01 = first unit of the frozen island. CE1 = cooler endcap 1, with a thick line on its open side. C-04 = cooler door 4, and the sections of open coolers count on after the last door.
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, lookOf, dryTop, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, sectionNo, runLen, fmtLen } from './plan.js';
+import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, iceCode, lookOf, dryTop, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, sectionNo, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
 import { cornersOf, inside, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
@@ -47,7 +47,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       s += label(r, code, 9, e && e.promo ? 'style="fill:#fff"' : '');
     };
     // the ends of a frozen island are freezers turned sideways, part of the island and not endcaps
-    caps(it).forEach(c => o.real && it.capD && cold ? end(px(c), no + c.end, 'FREEZER', COLD) : end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
+    caps(it).forEach(c => o.real && it.capD && cold ? end(px(c), no + c.end, iceCode(plan, it, 'end', c.end), COLD) : end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
     const isle = o.real && it.kind === 'box' && !it.shape && ['cheese', 'bakery'].includes(lookOf(it)) ? lookOf(it) : '', top = o.real && (isle || cold) && dryTop(it) ? px(dryTop(it)) : null;
     if (it.kind === 'endcap' || it.kind === 'coldcap') {
       const key = endcapKey(plan, it), f = it.face;
@@ -84,7 +84,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
           const nth = no ? sectionNo(plan, it, i) : 0;
           s += rect(r, `fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"`);
           if (top) { const cut = (it.v ? top.w : top.h) / 2; if (it.v) { r.w -= cut; if (j) r.x += cut; } else { r.h -= cut; if (j) r.y += cut; } } // the code stands beside the dry shelves
-          s += label(r, no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `C-${two(codeNo(plan, it) + i)}`, 9);
+          s += label(r, no && cold ? iceCode(plan, it, q, nth) : no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `C-${two(codeNo(plan, it) + i)}`, 9);
         }
         // how full the side is: a thin line along its outer edge
         const v = no && o.sideFills && (o.sideFills[no - 1] || [])['AB'.indexOf(q)];

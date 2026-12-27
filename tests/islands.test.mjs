@@ -32,7 +32,7 @@ test('a frozen island becomes units with a sideways one on each end, and keeps e
   assert.deepEqual(idsIn(after).sort(), before);
   Object.values(a.sides).flat().forEach(s => { assert.ok(s.shelves[2].blocks.every(b => b.id[0] === 'f')); assert.ok(s.shelves.slice(0, 2).every(sh => sh.blocks.every(b => b.id[0] === 'd'))); });
   assert.ok(Object.values(a.ends).every(e => idsIn(e.sides.A).every(id => id[0] === 'f')));
-  assert.deepEqual(endsOf(st).map(e => [e.ice, e.title]), [[true, 'Frozen island · top end'], [true, 'Frozen island · bottom end']]);
+  assert.deepEqual(endsOf(st).map(e => [e.ice, e.title]), [[true, 'Frozen island · F-07'], [true, 'Frozen island · F-08']]);
 });
 test('that happens once, only at Pitt Meadows, and never undoes a later choice', () => {
   const st = store(); frozenUnits(st, width);
@@ -104,7 +104,8 @@ test('the lowest shelf of the cheese island is a well as wide as the island, als
 test('the ends of a frozen island are drawn as freezers, not as endcaps', () => {
   const st = store(); frozenUnits(st, width);
   const svg = planSvg(st.plan, 900, 600, 'Test', { real: true });
-  assert.equal(svg.split('>FREEZER<').length - 1, 2);
-  assert.ok(!/>1-E\d</.test(svg));
+  assert.deepEqual(svg.match(/>F-\d\d</g).sort(), [1, 2, 3, 4, 5, 6, 7, 8].map(n => `>F-0${n}<`));
+  assert.deepEqual(endsOf(st).filter(e => e.ice).map(e => e.title).sort(), ['Frozen island · F-07', 'Frozen island · F-08']);
+  assert.ok(!/>1(-E\d|[AB]-\d\d)</.test(svg));
   assert.match(planText('X', st.plan, 'ft'), /freezers turned sideways across the ends: top \+ bottom/);
 });

@@ -3,7 +3,7 @@
 // shared promo endcap design (#/endcap). Records are made when an endcap is first used:
 //   aisle.ends = { A, B } (A = top or left end, B = bottom or right end, unless the layout was turned: endAt in js/plan.js), st.ends = [own-standing ones]
 //   record = { promo?: true, sides: { A: [section] } }. No DOM here.
-import { aislesOf, endcapsOf, endcapKey, titleOf, endAt, lookOf, realFixtures } from './plan.js';
+import { aislesOf, endcapsOf, endcapKey, titleOf, endAt, iceCode, lookOf, realFixtures } from './plan.js';
 
 const W = 121.92;                          // 4 ft
 export const endShelfH = n => 213 / n - 4; // cm, GUESS: 7 ft endcap split evenly, as on the promo endcap
@@ -31,7 +31,7 @@ export function endsOf(st) {
       const far = q === endAt(it, true), where = it.v ? (far ? 'bottom' : 'top') : (far ? 'right' : 'left');
       const ice = isIce(st, it);
       out.push({
-        key: a.num + q, title: ice ? `${a.name || `Aisle ${a.num}`} · ${where} end` : `Aisle ${a.num} · ${where} end`, name: a.name || '', ice,
+        key: a.num + q, title: ice ? `${a.name || `Aisle ${a.num}`} · ${iceCode(st.plan, it, 'end', q)}` : `Aisle ${a.num} · ${where} end`, name: a.name || '', ice,
         rec: a.ends && a.ends[q] || null,
         make() { a.ends = a.ends || {}; const rec = a.ends[q] = a.ends[q] || (ice ? newIce(it.dep) : newEnd()); if (ice) rec.sides.A[0].w = it.dep; return rec; },
       });
