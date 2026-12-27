@@ -41,16 +41,17 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = COOL.includes(it.kind) ? it.kind : '';
     const cold = goes || (o.real && no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
     s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(x => x.kind === goes).indexOf(it) + 1}"` : ''}>`;
-    const end = (r, key, code, ice) => {
+    const end = (r, key, code, back = '#fff', edge = INK) => {
       const e = live && o.ends && o.ends[key];
-      s += rect(r, `fill="${e && e.promo ? RED : ice ? '#cfe3ec' : '#fff'}" stroke="${e && e.promo ? RED : ice ? ICE : INK}" stroke-width="1.1"${e ? ` class="ecspot" data-end="${key}" style="cursor:pointer"` : ''}`);
+      s += rect(r, `fill="${e && e.promo ? RED : back}" stroke="${e && e.promo ? RED : edge}" stroke-width="1.1"${e ? ` class="ecspot" data-end="${key}" style="cursor:pointer"` : ''}`);
       s += label(r, code, 9, e && e.promo ? 'style="fill:#fff"' : '');
     };
-    caps(it).forEach(c => end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`, o.real && it.capD && cold));
+    // the ends of a frozen island are freezers turned sideways, part of the island and not endcaps
+    caps(it).forEach(c => o.real && it.capD && cold ? end(px(c), no + c.end, 'FREEZER', COLD) : end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
     const isle = o.real && it.kind === 'box' && !it.shape && ['cheese', 'bakery'].includes(lookOf(it)) ? lookOf(it) : '', top = o.real && (isle || cold) && dryTop(it) ? px(dryTop(it)) : null;
     if (it.kind === 'endcap' || it.kind === 'coldcap') {
       const key = endcapKey(plan, it), f = it.face;
-      end(b, key, key, it.kind === 'coldcap');
+      if (it.kind === 'coldcap') end(b, key, key, '#cfe3ec', ICE); else end(b, key, key);
       if (it.kind === 'coldcap') s += rect({ x: f === 'r' ? b.x + b.w - 3 : b.x, y: f === 'b' ? b.y + b.h - 3 : b.y, w: f === 'l' || f === 'r' ? 3 : b.w, h: f === 't' || f === 'b' ? 3 : b.h }, `fill="${ICE}" pointer-events="none"`);
       s += '</g>'; return;
     }
