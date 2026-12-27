@@ -89,8 +89,6 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .edit-btn:hover{opacity:1!important}
 
 
-.ec-card .thumb{display:flex;gap:6px;min-width:0;overflow:hidden}.ec-card .thumb>div{flex:1;min-width:0}
-.ec-card .sign{color:#fff;text-align:center;font-size:10px;line-height:12px;border-radius:5px 5px 0 0;padding:3px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
 /* bays / shelves */
 .bay{display:flex;flex-direction:column;gap:4px;position:relative}
@@ -294,7 +292,7 @@ h1,.ideas h2,.empty h3,.side-panel .ttl,.ed-head .big,.dlg h2,.store-card .nm,.e
 h1{font-size:50px;color:var(--acc)}
 .crumb .logo{background:none;width:34px;height:30px;border-radius:0}
 .crumb .logo img{width:34px;height:auto;display:block}
-.ec-card .sign,.ec-sign{background:var(--acc)}
+.ec-sign{background:var(--acc)}
 .pill.dk{background:var(--acc)}
 .ec-title{font-size:24px!important}
 

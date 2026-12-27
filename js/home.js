@@ -4,7 +4,7 @@ import { remote, userEmail, signOut, flush, unsaved, countItems, listArchive } f
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
-import { topbar, endcapMini, bindNav } from './ui.js';
+import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 import { isSent } from './history.js';
 import { dueCount } from './ideas.js';
@@ -39,6 +39,15 @@ async function refresh(btn) {
   }
 }
 
+// The endcap card's picture: two endcaps, drawn like the store plans. It never shows what is on them.
+function endcapDrawing() {
+  const box = (x, y, w, h, fill, line, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${line}" stroke-width=".8"/>`;
+  const packs = [[[0, 11, 15], [13, 11, 15], [30, 8, 11], [40, 8, 11]], [[0, 8, 12], [10, 8, 12], [22, 15, 9], [39, 9, 14]], [[0, 16, 10], [18, 9, 15], [29, 9, 15], [40, 8, 10]]];
+  const unit = (x, flip) => box(x, 9, 64, 100, '#faf8f3', '#c4b9a9', 4) + `<rect x="${x + 5}" y="14" width="54" height="10" rx="3" fill="#8a2a2a"/>`
+    + packs.map((row, i) => { const y = 50 + i * 25; return row.map(([a, w, h], k) => box(x + 8 + (flip ? 48 - a - w : a), y - h, w, h, ...((i + k) % 3 ? ['#efebe3', '#c4b9a9'] : ['#e6eceb', '#b9c9c8']))).join('') + `<line x1="${x + 5}" x2="${x + 59}" y1="${y + 1}" y2="${y + 1}" stroke="#c4b9a9" stroke-width="2" stroke-linecap="round"/>`; }).join('');
+  return `<svg viewBox="0 0 170 118" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Drawing of two endcaps">${unit(15)}${unit(91, true)}</svg>`;
+}
+
 export function homeScreen(node, route = {}) {
   const S = state();
   const ec = S.endcap;
@@ -55,7 +64,7 @@ export function homeScreen(node, route = {}) {
     </div>`;
   }).join('')}
     <div class="card store-card ec-card" tabindex="0" role="button" aria-label="Open endcap">
-      <div class="thumb"><div><div class="sign">${esc(ec.sign)}</div>${endcapMini({ ...ec, shelves: ec.shelves.slice(0, 4) }, 130, 94)}</div><div><div class="sign">${esc(ec.sign2 || '')}</div>${endcapMini({ ...ec, shelves: (ec.shelves2 || []).slice(0, 4) }, 130, 94)}</div></div>
+      <div class="thumb">${endcapDrawing()}</div>
       <div class="tx"><div class="nm">${esc(ec.title)}</div>
       <div class="rg mut">Same for all ${S.stores.length} stores</div>
       <div class="foot"><div class="fl"><span data-sent></span>${icon('arrow-right')}</div></div></div>
