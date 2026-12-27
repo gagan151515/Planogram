@@ -53,19 +53,20 @@ export function homeScreen(node, route = {}) {
       <div class="rg mut">${st.aisles.length} aisles${st.plan ? '' : ', sample layout'}</div>
       <div class="foot"><div class="fl"><span>${f}% planned</span>${icon('arrow-right')}</div><span class="bar"><i style="width:${Math.min(100, f)}%;background:${fillColor(f)}"></i></span></div></div>
     </div>`;
-  }).join('')}</div>
-  <div class="card ec-card" tabindex="0" role="button" aria-label="Open endcap">
-    <div class="tx"><div class="ttl">${esc(ec.title)}</div>
-      <div class="say">Two endcaps side by side, designed together and sent to all ${S.stores.length} stores. Items come in from your ad sheet.</div>
-      <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><span class="pill" style="color:var(--ink)">${icon('shopping-cart')} Open endcap ${icon('arrow-right')}</span><span class="pill" data-sent style="display:none;background:var(--acc-deep);color:#f3efe6;box-shadow:none"></span></div></div>
-    <div class="prev two"><div><div class="sign">${esc(ec.sign)}</div>${endcapMini(ec, 130, 196)}</div><div><div class="sign">${esc(ec.sign2 || '')}</div>${endcapMini({ ...ec, shelves: ec.shelves2 || [] }, 130, 196)}</div></div>
+  }).join('')}
+    <div class="card store-card ec-card" tabindex="0" role="button" aria-label="Open endcap">
+      <div class="thumb"><div><div class="sign">${esc(ec.sign)}</div>${endcapMini({ ...ec, shelves: ec.shelves.slice(0, 4) }, 130, 94)}</div><div><div class="sign">${esc(ec.sign2 || '')}</div>${endcapMini({ ...ec, shelves: (ec.shelves2 || []).slice(0, 4) }, 130, 94)}</div></div>
+      <div class="tx"><div class="nm">${esc(ec.title)}</div>
+      <div class="rg mut">Same for all ${S.stores.length} stores</div>
+      <div class="foot"><div class="fl"><span data-sent></span>${icon('arrow-right')}</div></div></div>
+    </div>
   </div>`;
   bindNav(node, nav);
   countItems().then(n => { if (n) $('[data-count]', node).textContent = ` · ${n.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
   listArchive().then(rows => { // every time an endcap was sent, the newest last
     const sends = rows.filter(r => r.meta && r.meta.kind === 'endcap' && isSent(r)).flatMap(({ meta: m }) => [{ at: m.sentAt || m.at, to: m.sentTo }, ...(m.resent || [])]).sort((a, b) => a.at.localeCompare(b.at));
     const last = sends.pop(), n = last && last.to ? last.to.filter(x => x !== 'Head Office').length : 0, pill = $('[data-sent]', node);
-    pill.textContent = last ? `Last sent${n ? ` to ${n} store${n === 1 ? '' : 's'}` : ''} · ${new Date(last.at).toLocaleDateString()}` : 'Not sent yet'; pill.style.display = '';
+    pill.textContent = last ? `Last sent${n ? ` to ${n} store${n === 1 ? '' : 's'}` : ''} · ${new Date(last.at).toLocaleDateString()}` : 'Not sent yet';
   }).catch(() => { /* the card works without it */ });
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
@@ -77,7 +78,7 @@ export function homeScreen(node, route = {}) {
     const thumb = $('.thumb', card).getBoundingClientRect();
     nav(`#/store/${card.dataset.store}`, { kind: 'store-in', fromRect: thumb });
   };
-  $$('.store-card', node).forEach(card => {
+  $$('[data-store]', node).forEach(card => {
     card.addEventListener('click', e => { if (e.target.closest('[data-edit],[contenteditable=true]')) return; open(card); });
     card.addEventListener('keydown', e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(card); }; });
     $('[data-edit]', card).addEventListener('click', e => { e.stopPropagation(); rename(card); });
