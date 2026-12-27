@@ -56,9 +56,17 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     }
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, b.x, b.y, b.w, b.h)}" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="fx"/>`;
     else if (isBend(it)) s += `<path d="${line(bendPoly(it))}Z" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="aisle-body" data-fill="${fill}" data-line="${INK}"/>`;
-    else if (isle) s += rect(b, `fill="${isle === 'cheese' ? COLD : '#f3e6cf'}" stroke="${INK}" stroke-width="1.1" class="${live ? 'ecspot' : 'fx'}" data-island="${esc(it.id)}"${live ? ' style="cursor:pointer"' : ''}`);
+    else if (isle) {
+      s += rect(b, `fill="${isle === 'cheese' ? COLD : '#f3e6cf'}" stroke="${INK}" stroke-width="1.1" class="${live ? 'ecspot' : 'fx'}" data-island="${esc(it.id)}"${live ? ' style="cursor:pointer"' : ''}`);
+      // its four sides, like a roof seen from above: each one opens on its own
+      const m = Math.min(b.w, b.h), at = (l, tp, r, bt) => [[b.x + l, b.y + tp], [b.x + b.w - r, b.y + tp], [b.x + b.w - r, b.y + b.h - bt], [b.x + l, b.y + b.h - bt]];
+      const c = at(0, 0, 0, 0), n = top ? [[top.x, top.y], [top.x + top.w, top.y], [top.x + top.w, top.y + top.h], [top.x, top.y + top.h]] : at(m * .24, m * .24, m * .24, m * .24), h = at(m / 2, m / 2, m / 2, m / 2);
+      s += `<path d="${c.map((q, i) => `M${q}L${n[i]}`).join('')}${top ? '' : `M${n.join('L')}Z`}" fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"/>`;
+      if (live) s += (it.v ? 'CBDA' : 'ADBC').split('').map((q, i) => `<path d="M${[c[i], c[(i + 1) % 4], h[(i + 1) % 4], h[i]].join('L')}Z" class="dryspot" data-island="${esc(it.id)}" data-side="${q}"/>`).join('');
+    }
     else if (it.shape) s += path(it.shape, body(it), `fill="${fill}" stroke="#a39a8c" stroke-width=".8" class="fx"`);
     else s += rect(b, `fill="${fill}" stroke="${isShelving(it) ? INK : '#a39a8c'}" stroke-width="${isShelving(it) ? 1.1 : .8}" ${no ? `class="aisle-body" data-fill="${fill}" data-line="${INK}"` : 'class="fx"'}`);
+    if (isle && top) s += dryStrip(top, () => live ? rect(top, `class="dryspot" data-island="${esc(it.id)}" data-part="dry"`) : '');
     if (isShelving(it)) {
       if (isBend(it)) {
         // its code goes in the box between the back corner and the middle of the front
@@ -83,9 +91,11 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         if (live && no) s += rect(it.v ? { x: b.x + deep * j, y: b.y, w: deep, h: b.h } : { x: b.x, y: b.y + deep * j, w: b.w, h: deep }, `class="hit" data-side="${q}"`);
       }
       if (top) s += dryStrip(top, () => live ? ['A', 'B'].map((_, j) => rect(it.v ? { x: top.x + top.w / 2 * j, y: top.y, w: top.w / 2, h: top.h } : { x: top.x, y: top.y + top.h / 2 * j, w: top.w, h: top.h / 2 }, `class="hit" data-side="${sideAt(it, j)}" data-part="dry"`)).join('') : '');
+    }
+    if (isShelving(it) || isle) {
       // name on the floor beside it: the first clear place, else no name
       // in the editor an aisle without a name shows an empty box, to click and type in
-      const own = it.name || (no ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${o.real && it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
+      const own = it.name || (no || isle ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${o.real && it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
       // no clear place at that size: smaller in the editor, where you can zoom in, so every aisle has a label to type on
       const find = (q, far = 0) => {
         const w = (Math.max(t.length * 5.9, size.length * 3.9) + 4) * q, h = (t ? 19 : 9) * q, cx = all.x + all.w / 2, cy = all.y + all.h / 2, gap = 2 * q + far;
@@ -109,11 +119,6 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}${q < 1 ? ` scale(${q})` : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${live ? '' : `<g data-lab="${esc(it.id)}"><title>Click to change the name or the size</title><rect data-f="name" x="${-w / 2}" y="-9.5" width="${w}" height="11"/>${own ? '' : `<rect class="lay-blank" x="${-w / 2}" y="-9.5" width="${w}" height="11" rx="2" pointer-events="none"/>`}<rect data-f="len" x="${-w / 2}" y="1.5" width="${w}" height="8"/></g>`}${t ? `<text y="0" font-size="9"${own ? ' font-weight="700"' : ' fill="#a39a8c"'}>${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);
       }
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
-    else if (isle && top) { // the name in the cooler part, the dry shelf in the middle
-      const gap = top.y - b.y;
-      s += label({ x: b.x, y: b.y, w: b.w, h: gap }, titleOf(plan, it).toUpperCase(), 10, 'font-weight="600"', 0, .72);
-      s += dryStrip(top, () => live ? rect(top, `class="dryspot" data-island="${esc(it.id)}" data-part="dry"`) : '');
-    }
     else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), it.kind === 'entrance' ? 9 : 10, it.kind === 'entrance' ? 'font-weight="700" style="fill:#fff"' : 'font-weight="600"', 4, .72);
     s += '</g>';
   });

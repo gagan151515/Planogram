@@ -2,7 +2,7 @@
 // narrower toward the top. Records are made when an island is first opened:
 //   st.islands[id of the box] = { sides: { A, B, C, D } }, A and B the long sides (A = top or left), C and D the ends.
 //   Every side is one section, and every shelf in it has its own width (sh.w, cm). No DOM here.
-import { lookOf, realFixtures } from './plan.js';
+import { bounds, lookOf, realFixtures } from './plan.js';
 
 // GUESS, read off the store photos. From the bottom: how far each step stands back and how much its corners are cut,
 // and the clear space above it (cm). base = from the floor to the lowest shelf. dry: this shelf takes dry items.
@@ -13,6 +13,12 @@ export const STEPS = {
 const newSide = (look, w) => [{ w, shelves: STEPS[look].steps.map(s => ({ h: s.h, w: Math.max(20, w - 2 * (s.in + s.cut)), blocks: [], est: 'photo', ...(s.dry ? { dry: true } : {}) })).reverse() }];
 const lens = it => ({ A: it.len, B: it.len, C: it.dep, D: it.dep });
 export const sideNames = it => (it.v ? { A: 'Left side', B: 'Right side', C: 'Top end', D: 'Bottom end' } : { A: 'Top side', B: 'Bottom side', C: 'Left end', D: 'Right end' });
+
+// a small plan of the box with that side drawn thick
+export const sideIcon = (it, q) => {
+  const [w, h] = it.v ? [11, 16] : [18, 11], d = { t: `M1 1H${w - 1}`, b: `M1 ${h - 1}H${w - 1}`, l: `M1 1V${h - 1}`, r: `M${w - 1} 1V${h - 1}` }[(it.v ? { A: 'l', B: 'r', C: 't', D: 'b' } : { A: 't', B: 'b', C: 'l', D: 'r' })[q]];
+  return `<svg width="${w}" height="${h}" viewBox="-1 -1 ${w + 2} ${h + 2}" aria-hidden="true"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" opacity=".45"/><path d="${d}" stroke-width="3"/></svg>`;
+};
 
 // [{ id, title, look, it, rec, make }]: rec is null until the island is opened. make() returns the record, creates it
 // if needed, and makes the shelves as wide as the box is now.
@@ -30,6 +36,23 @@ export function islandsOf(st) {
       },
     };
   });
+}
+// What to measure, as a comment on every island, also the frozen one. Put there once (st.toMeasure), so one that is removed stays away.
+const SIDES = 'Sides at the floor:\n1 = \n2 = \n3 = \n4 = ', STEP = n => `${n}, from the bottom (length, depth, space above):\n${Array.from({ length: n[0] }, (_, i) => `${i + 1} = `).join('\n')}\nFloor to the lowest shelf = `;
+const MEASURE = {
+  freezer: `Measure the frozen island\n${SIDES}\nMiddle unit, length = \nUnits on each side = \nEnd unit, length = \nFreezer, depth inside = \nDry shelf 1 (depth, space above) = \nDry shelf 2 (depth, space above) = `,
+  cheese: `Measure the cheese island\n${SIDES}\n${STEP('3 cooler steps')}\nDry shelf on top (length, depth) = `,
+  bakery: `Measure the bakery\n${SIDES}\n${STEP('5 steps')}`,
+};
+export function measureNotes(st) {
+  if (!st.plan || !realFixtures(st) || st.toMeasure) return false;
+  [st.planDraft, st.plan].forEach(plan => plan && plan.items.forEach(it => {
+    const text = (it.kind === 'box' || it.capD) && MEASURE[lookOf(it)];
+    if (!text) return;
+    const notes = plan.notes = plan.notes || [], b = bounds(it);
+    notes.push({ id: 'n' + (Math.max(0, ...notes.map(n => +n.id.slice(1) || 0)) + 1), x: b.x + b.w, y: b.y, to: it.id, text });
+  }));
+  return st.toMeasure = true;
 }
 export const findIsland = (st, id) => islandsOf(st).find(x => x.id === id);
 export const islandSecs = st => islandsOf(st).filter(x => x.rec).flatMap(x => Object.values(x.rec.sides).flat());

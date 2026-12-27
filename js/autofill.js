@@ -120,12 +120,13 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
     const items = queue.shift();
     const sec = free[si]; if (!sec) { left.push(...items, ...queue.flat()); break; }
     const cap = sec.w * TARGET, n = nOf(sec);
-    const rows = chunk(items, n), w = Math.max(...rows.map(rowW));
-    if (w > cap && items.length > 1) { const h = Math.ceil(items.length / 2); queue.unshift(items.slice(0, h), items.slice(h)); continue; }  // too big: two blocks
+    const rows = chunk(items, n), need = Math.max(...rows.map(rowW)), w = Math.min(need, cap);
+    if (need > cap && items.length > 1) { const h = Math.ceil(items.length / 2); queue.unshift(items.slice(0, h), items.slice(h)); continue; }  // too big: two blocks
     if (usedW > 0 && (usedW + w > cap || (usedW + w / 2 > share && si < free.length - 1))) { si++; usedW = 0; queue.unshift(items); continue; }
+    if (items[0].w > sec.w) { left.push(...items); continue; }
     // an item too tall for its row moves down to the first row it fits
     for (let r = 0; r < n; r++) rows[r] = rows[r].filter(p => { if (stackFits(p, sec.shelves[r], 1)) return true; for (let q = r + 1; q < n; q++) if (stackFits(p, sec.shelves[q], 1)) { rows[q].push(p); return false; } left.push(p); return false; });
-    cols.push({ sec, w, segs: rows.map(row => row.map(p => ({ id: p.id, f: MINF }))) });
+    cols.push({ sec, w, segs: rows.map(row => row.map(p => ({ id: p.id, f: need > cap ? 1 : MINF }))) });
     usedW += w;
   }
   // 5) widen the columns evenly so each section ends up about 95% full, then add facings to match

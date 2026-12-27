@@ -6,6 +6,7 @@ import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown } from './plan.js';
 import { flowFill, wideOf } from './flow.js';
 import { frozenUnits } from './fixtures.js';
+import { measureNotes } from './islands.js';
 export { remote } from './storage.js';
 import { loadLibrary, libFor, useSizes, factsOf, syncItem, keepTypedSizes, applyToProducts } from './products.js';
 
@@ -213,7 +214,7 @@ function migrate(s) {
   if (!s.settings) s.settings = {};
   // Every layout has the entrance at the bottom. One that is already right is left alone, so this needs no marker.
   s.stores.forEach(st => [st.planDraft, st.plan].forEach(p => { if (p && entranceDown(p)) changed = true; }));
-  s.stores.forEach(st => { if (frozenUnits(st, widthOf)) changed = true; });
+  s.stores.forEach(st => { if (frozenUnits(st, widthOf)) changed = true; if (measureNotes(st)) changed = true; });
   // Sizes typed on endcap items belong to the product now, so planograms use them too. Done once: shared mode
   // always loads as v1, so the saved sizes themselves are the marker, not s.v.
   if (!s.settings.sizes) {
