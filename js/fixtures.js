@@ -33,6 +33,16 @@ export const placedIn = (st, widthOf, but = []) => new Set([
     .filter(l => !l.some(s => but.includes(s))).flatMap(l => idsOn(l, widthOf)),
   ...[...endsOf(st).filter(e => e.rec && !e.rec.promo).flatMap(e => e.rec.sides.A), ...islandSecs(st)].filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
 ]);
+// Every shelf of the store. A promo endcap is left out: it shows the shared design.
+const shelvesOf = st => [...fixturesOf(st).flatMap(f => f.secs()), ...st.aisles.flatMap(a => Object.values(a.sides).flat()), ...endsOf(st).filter(e => e.rec && !e.rec.promo).flatMap(e => e.rec.sides.A), ...islandSecs(st)].flatMap(s => s.shelves);
+export const spotsIn = st => shelvesOf(st).reduce((t, sh) => t + sh.blocks.length, 0);
+// Takes every product off the store. undo() puts them back, as long as the store is still empty and has the same shelves (can()).
+export function clearStore(st) {
+  const was = shelvesOf(st).filter(sh => sh.blocks.length).map(sh => [sh, sh.blocks]);
+  was.forEach(([sh]) => { sh.blocks = []; });
+  const can = () => { const now = new Set(shelvesOf(st)); return !spotsIn(st) && was.every(([sh]) => now.has(sh)); };
+  return { can, undo: () => can() && (was.forEach(([sh, b]) => { sh.blocks = b; }), true) };
+}
 export const aisleItem = (st, num) => st.plan ? aislesOf(st.plan)[num - 1] || null : null;
 
 // Change how many shelves hang above a glass-top freezer, on both sides. The freezer itself is always the lowest

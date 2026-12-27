@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, aisleNo, sectionNo, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
-import { fixturesOf, findFixture, placedIn, setAbove } from '../js/fixtures.js';
+import { fixturesOf, findFixture, placedIn, spotsIn, clearStore, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
 import { findPic } from '../js/sitepics.js';
@@ -426,6 +426,18 @@ test('every shelf of a store shares one list of placed products, only a promo en
   assert.equal(placedIn(st, width, cold).has('cola'), false);
   assert.equal(placedIn(st, width, st.cooler.doors).has('d1'), false);
   end.promo = true; assert.equal(placedIn(st, width).has('chips'), false);
+});
+
+test('clearing a store empties every shelf and can be undone while it is still empty', () => {
+  const st = store(), p = defaultPlan(st);
+  p.items.push(Object.assign(newItem(p, 'coldcap'), { x: 200, y: p.d - 120 })); applyPlan(st, p);
+  findEnd(st, 'CE1').make().sides.A[0].shelves[0].blocks.push({ id: 'cola', f: 1 });
+  const promo = endsOf(st).find(e => !e.cold).make(); promo.promo = true; promo.sides.A[0].shelves[0].blocks.push({ id: 'chips', f: 1 });
+  const was = JSON.stringify(st), c = clearStore(st);
+  assert.deepEqual([spotsIn(st), placedIn(st, width).size, promo.sides.A[0].shelves[0].blocks.length], [0, 0, 1]);
+  st.aisles[0].sides.A[0].shelves[0].blocks.push({ id: 'new', f: 1 }); assert.equal(c.undo(), false); // new work is never overwritten
+  st.aisles[0].sides.A[0].shelves[0].blocks = []; assert.equal(c.undo(), true);
+  assert.equal(JSON.stringify(st), was);
 });
 
 test('in the editor every aisle and cooler has a label to type on, also boxed in or without a name', () => {

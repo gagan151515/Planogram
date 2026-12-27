@@ -1,14 +1,16 @@
 import { icon } from './icons.js';
-import { findStore, aisleFill, sideFill, secsFill, fillColor, persist } from './data.js';
+import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
-import { fixturesOf } from './fixtures.js';
+import { fixturesOf, placedIn, spotsIn, clearStore } from './fixtures.js';
+import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
 import { realFixtures, lookOf, aislesOf } from './plan.js';
-import { esc, $, $$, toast } from './util.js';
+import { esc, $, $$, toast, clone, dialog } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
+const cleared = {}; // store id -> what Clear store took off, for Undo until the page is closed
 export function mapScreen(node, route, ctx = {}) {
   const st = findStore(route.store);
   if (!st) return { redirect: true };
@@ -21,7 +23,8 @@ export function mapScreen(node, route, ctx = {}) {
   st.aisles.forEach((a, i) => { if (isIce[i]) { sideFills[i] = [part(a.sides.A, false), part(a.sides.B, false)]; fills[i] = part([...a.sides.A, ...a.sides.B], false); } });
   const isles = islandsOf(st).flatMap(x => { const l = x.rec ? Object.values(x.rec.sides).flat() : [], f = dry => l.length ? secsFill(l.map(s => ({ ...s, shelves: s.shelves.filter(sh => !!sh.dry === dry) }))) : 0; return x.look === 'cheese' ? [{ ...x, part: '', fill: f(false) }, { ...x, part: 'dry', title: `${x.title} · dry on top`, fill: f(true) }] : [{ ...x, part: '', fill: f(false) }]; });
   const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
-  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${fixtures.some(f => f.kind === 'cooler' && !f.no) ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
+  const back = cleared[st.id] && cleared[st.id].can();
+  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${fixtures.some(f => f.kind === 'cooler' && !f.no) ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
   <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
@@ -41,6 +44,24 @@ export function mapScreen(node, route, ctx = {}) {
   </div>
   <div class="card tip"></div>`;
   bindNav(node, nav);
+  const again = () => nav(location.hash, { kind: 'stay', force: true });
+  const cl = $('[data-clearstore]', node), un = $('[data-unclear]', node);
+  if (un) un.addEventListener('click', () => { if (cleared[st.id].undo()) { persist(); toast('Everything is back on the shelves'); } delete cleared[st.id]; again(); });
+  if (cl) cl.addEventListener('click', () => {
+    const n = placedIn(st, widthOf).size;
+    dialog(`<h2>Clear all of ${esc(st.name)}?</h2><div class="mut" style="margin-top:6px">This takes ${n === 1 ? 'the 1 product' : `all ${n.toLocaleString()} products`} off every aisle, cooler, freezer, endcap and island of this store. The shelves, sizes and layout stay. Other stores and the shared promo endcap don't change.</div>
+      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>${icon('eraser')} Clear the whole store</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-ok]', d).addEventListener('click', async e => {
+        const btn = e.currentTarget; btn.disabled = true;
+        // keep a copy of the store as it is now, for when Undo is gone
+        try { await saveArchive(`archive:clear:${st.id}:${Date.now()}`, { kind: 'clear', store: st.id, name: st.name }, clone(st)); }
+        catch (err) { btn.disabled = false; toast('Could not save a copy of the store, so nothing was cleared: ' + err.message, 'ac'); return; }
+        cleared[st.id] = clearStore(st);
+        persist(); close(); toast(`${st.name} is empty. Undo clear store brings it back.`); again();
+      });
+    });
+  });
   const tip = $('.tip', node), card = $('.map-card', node);
   const born = performance.now();
 
