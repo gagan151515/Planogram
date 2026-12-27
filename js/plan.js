@@ -48,12 +48,9 @@ export const realFixtures = st => REAL.includes(st.id);
 // Stores where every section of an aisle has its own shelf heights (js/heights.js).
 const OWN_HEIGHTS = ['s4', 's5']; // LFM Maple Ridge (207 St) and LFM Maple Ridge (Lougheed)
 export const ownHeights = st => OWN_HEIGHTS.includes(st.id);
-// Stores that can add shelves that fill a corner.
+// Stores that have plain corner shapes on their layout, from before shelves around a corner had a planogram. New ones can't be added.
 const CORNERS = ['s5']; // LFM Maple Ridge (Lougheed)
 export const cornerShelves = st => CORNERS.includes(st.id);
-// Stores that can add a shelf around a corner with its own planogram.
-const BENDS = ['s3']; // LFM Pitt Meadows
-export const bendShelves = st => BENDS.includes(st.id);
 export const isBend = it => it.kind === 'aisle' && !!it.at;
 export const CORNER_AT = { tl: 'Top left', tr: 'Top right', br: 'Bottom right', bl: 'Bottom left' };
 export const FACES = { t: 'top', r: 'right', b: 'bottom', l: 'left' };
