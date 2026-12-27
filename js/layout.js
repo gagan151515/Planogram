@@ -602,7 +602,7 @@ export function layoutScreen(node, route) {
         ${bend ? `<button class="pill flat sm" data-join style="margin-top:12px">${icon('move-diagonal')} Fit between the two shelves</button>` : ''}
         ${bend || it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
         ${bend ? `<div class="lay-cs">${check('one', 'One aisle with the shelves it touches')}</div>` : ''}<div class="mut lay-note" data-run hidden></div>
-        ${aisle && !bend ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('cap' + endAt(it, false), it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('cap' + endAt(it, true), it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
+        ${aisle && !bend ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${[false, true].map(far => check('cap' + endAt(it, far), `${it.capD && realFixtures(st) && lookOf(it) === 'freezer' ? 'Sideways freezer' : 'Endcap'} at the ${it.v ? (far ? 'bottom' : 'top') : far ? 'right' : 'left'} end`)).join('')}</div>` : ''}
         ${!bend && realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
         <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>

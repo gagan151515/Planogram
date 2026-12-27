@@ -6,7 +6,7 @@ import { photoOf } from './photos.js';
 // crumbs: [[label, hash], ..., [label]]  (last is current)
 export function topbar(crumbs, actions = '') {
   const c = crumbs.map(([l, h], i) => i === crumbs.length - 1 ? `<em>${esc(l)}</em>` : `<a href="${h}" data-nav="${h}">${esc(l)}</a><span class="sep">/</span>`).join(' ');
-  // Back: to the page you came from (or one level up if you opened this page directly)
+  // Back: one page up (js/app.js)
   const back = crumbs.length > 1 ? `<button class="backbtn" data-back="${crumbs[crumbs.length - 2][1] || '#/'}" title="Back to the previous page" aria-label="Back">${icon('arrow-left')} Back</button>` : '';
   return `<div class="top"><div class="topl">${back}<div class="crumb"><a class="logo" href="#/" data-nav="#/" aria-label="Home"><img src="img/lfm-logo.png" alt="Langley Farm Market"></a>${c}</div></div><div class="actions">${actions}</div></div>`;
 }

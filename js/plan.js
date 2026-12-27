@@ -312,6 +312,14 @@ export const aisleNo = (plan, it) => { const run = runOf(plan, it); return aisle
 export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
 // The number in its code on the drawing (C-14): multideck sections count on after the last cooler door, so no code is used twice.
 export const codeNo = (plan, it) => firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
+// The code of a unit of a frozen island, F-01 and on: side A, side B, then the freezers across its ends. at = 'A' or 'B' with the
+// section number, or 'end' with the end's letter. A second island counts on. Only for stores in realFixtures.
+export function iceCode(plan, it, at, no) {
+  const size = o => o.n * (o.sides === 1 ? 1 : 2), ice = plan.items.filter(o => o.kind === 'aisle' && lookOf(o) === 'freezer');
+  const before = ice.slice(0, ice.indexOf(it)).reduce((t, o) => t + size(o) + (o.capD ? !!o.capA + !!o.capB : 0), 0);
+  const n = at === 'end' ? size(it) + caps(it).findIndex(c => c.end === no) + 1 : (at === 'B' ? it.n : 0) + no;
+  return 'F-' + String(before + n).padStart(2, '0');
+}
 export function titleOf(plan, it) {
   if (it.kind === 'aisle') return `Aisle ${aisleNo(plan, it)}`;
   if (isShelving(it)) { const a = codeNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
@@ -596,7 +604,7 @@ export function planText(name, plan, unit, spot = n => spotOf(plan, n)) {
   const outline = (shape, b) => shape ? `, outline from its top left corner: ${cornersOf(shape, { x: 0, y: 0, w: b.w, h: b.h }).map(p => `(${L(p.x)}, ${L(p.y)}${p.r ? `, rounded ${L(p.r)}` : ''})`).join(' ')}` : '';
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep${outline(plan.shape, { w: plan.w, h: plan.d })}`, ...plan.items.map(it => {
     const size = isBend(it) ? `shelf around the ${CORNER_AT[it.at].toLowerCase()} corner, ${L(body(it).w)} × ${L(body(it).h)}, front ${CORNER_FRONT[it.front].toLowerCase()}, ${L(bendLen(it))} long, ${L(it.a)} deep at the ${it.at[1] === 'r' ? 'left' : 'right'} end and ${L(it.b)} at the ${it.at[0] === 'b' ? 'top' : 'bottom'} end, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}${it.kind === 'coldcap' ? `, open to the ${FACES[it.face]}` : ''}`;
-    const run = runOf(plan, it), extra = it.kind === 'aisle' ? `${run.length > 1 ? `, part of one aisle with ${run.filter(o => o !== it).map(o => o.name || 'a shelf without a name').join(' and ')}` : ''}, ${it.sides === 1 ? 'one side' : 'two sides'}, endcaps: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
+    const run = runOf(plan, it), extra = it.kind === 'aisle' ? `${run.length > 1 ? `, part of one aisle with ${run.filter(o => o !== it).map(o => o.name || 'a shelf without a name').join(' and ')}` : ''}, ${it.sides === 1 ? 'one side' : 'two sides'}, ${it.capD && lookOf(it) === 'freezer' ? 'freezers turned sideways across the ends' : 'endcaps'}: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
     return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall${outline(it.shape, body(it))}`;
   }), ...(plan.draws || []).map((o, i) => {
     const p = o.type === 'pen' && o.p.length > 12 ? Array.from({ length: 12 }, (_, j) => o.p[Math.round(j * (o.p.length - 1) / 11)]) : o.p;

@@ -56,24 +56,24 @@ function parse() {
 
 const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen };
 
-// The pages visited in this tab, so Back returns to the page you came from.
-const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();
-function track() {
-  const h = location.hash || '#/';
-  if (trail[trail.length - 2] === h) trail.pop();
-  else if (trail[trail.length - 1] !== h) trail.push(h);
-  if (trail.length > 50) trail.splice(0, trail.length - 50);
-  try { sessionStorage.setItem('planogram.trail', JSON.stringify(trail)); } catch (e) { /* private mode */ }
+// Back goes one page up, as the path at the top shows it: not to the side, door or aisle that was open before. Only
+// Products or the promo endcap, opened from inside a store, go back to that spot in the store (kept for a reload).
+const FROM = 'planogram.from', inStore = h => h.startsWith('#/store/');
+function track(was) {
+  if (inStore(location.hash) || !was || was === location.hash) return;
+  try { if (inStore(was)) sessionStorage.setItem(FROM, was); else if (was === '#/') sessionStorage.removeItem(FROM); } catch (e) { /* private mode */ }
 }
 addEventListener('app-back', e => {
-  const prevHash = trail[trail.length - 2];
-  if (prevHash) nav(prevHash); else nav(e.detail || '#/');
+  let from = '';
+  try { from = sessionStorage.getItem(FROM) || ''; } catch (x) { /* private mode */ }
+  nav(e.detail === '#/' && !inStore(location.hash) && from ? from : e.detail);
 });
 
 function render() {
   const route = parse();
+  const was = current ? at || '#/' : '';
   at = location.hash;
-  track();
+  track(was);
   const ctx = pendingCtx || {};
   pendingCtx = null;
   // leaving without the guard (browser back): let the screen auto-save
