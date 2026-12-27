@@ -68,9 +68,7 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 
 /* home */
 .screen.home{overflow:auto;padding:104px 80px 40px}
-.home-head{position:relative}
-.home-head .sub{font-size:17px;margin-top:8px}
-.stores{margin-top:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.stores{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .store-card{display:flex;gap:16px;padding:12px;cursor:pointer;transition:box-shadow .2s ease,transform .16s var(--out),scale .16s var(--out)}
 .store-card:hover{box-shadow:0 0 0 2px var(--acc),var(--shadow)}
 .store-card .thumb{flex:0 0 47%;background:#f6f2ea;border-radius:12px;padding:6px}
