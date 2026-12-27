@@ -164,8 +164,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
   const unionOf = hs => { const set = new Set(also); hs.forEach(h => placedOn(h, flow).forEach(id => set.add(id))); return set; };
   const placed = unionOf([holder, ...others]);
   const offered = PIDS.map(id => P[id]).filter(p => fits(p, scope)), listed = offered.some(p => p.units);
-  const cats = choices(offered, scope).filter(c => c.key !== 'all' && c.key !== 'drinks');
-  if (scope === 'drinks') cats.unshift({ key: 'Beverage', label: 'Beverage', icon: 'cup-soda', has: p => p.cat === 'Beverage' });
+  const cats = choices(offered, scope).filter(c => c.key !== 'all');
   const C = Object.fromEntries(cats.map(c => [c.key, c]));
   let mine = listed && store != null; // only what this store carries
   const may = p => !mine || carried(p, store);

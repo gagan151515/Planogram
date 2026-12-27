@@ -19,10 +19,6 @@ test('a cooler offers only the chilled categories, by subcategory', () => {
   assert.deepEqual(all.filter(p => fits(p, 'cooler')).map(p => p.plu), ['1', '2', '3']);
   assert.deepEqual(choices(all, 'cooler').map(c => [c.label, c.n]), [['All cooler items', 3], ['Milk & Cream', 1], ['Butter', 1], ['Chilled drinks', 1]]);
 });
-test('a cooler endcap adds the drinks from the aisles', () => {
-  const all = toProducts(rows), drinks = choices(all, 'drinks').find(c => c.key === 'drinks');
-  assert.deepEqual(all.filter(drinks.has).map(p => p.plu), ['3', '4']);
-});
 test('an aisle offers everything, main categories first, chilled last', () => {
   assert.deepEqual(choices(toProducts(rows)).map(c => c.key), ['all', 'Beverage', 'Condiment', 'Chilled Dairy', 'Chilled (Non-Dairy)']);
 });
@@ -38,7 +34,7 @@ test('which part of the store a fixture is', () => {
   assert.equal(s('aisle', { name: 'Frozen foods', look: 'shelves' }), 'dry'); // picked by hand
   assert.equal(s('aisle', { look: 'freezer' }), 'frozen');
   assert.equal(s('end'), 'dry');
-  assert.equal(s('coldcap'), 'drinks');
+  assert.equal(s('coldcap'), 'cooler'); // pop and juice from the aisles stay out
   assert.equal(s('multideck', { name: 'Deli counter' }), 'cooler');
   assert.equal(s('cooler', { zones: ['Chilled', 'Dairy'] }), 'cooler');
   assert.equal(s('cooler', { zones: ['Frozen', 'Frozen'] }), 'frozen');

@@ -13,7 +13,6 @@ export const FITS = {
   cooler: COOLER,
   frozen: FROZEN,
   cold: [...COOLER, ...FROZEN], // one wall with both chilled and frozen doors
-  drinks: [...COOLER, 'Beverage'], // cooler endcaps: also the drinks that are on the shelves in the aisles
 };
 const LAST = [...COOLER, 'Frozen', 'Uncategorized']; // after the dry categories on an aisle
 const HIDE = /^Bottle Return$/;
@@ -29,7 +28,7 @@ const ICONS = {
 };
 
 export const fits = (p, scope) => (scope === 'dry' ? !FITS.cold.includes(p.cat) : !FITS[scope] || FITS[scope].includes(p.cat));
-export const SCOPE_NAME = { cooler: 'cooler items', drinks: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items' };
+export const SCOPE_NAME = { cooler: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items' };
 
 // A store carries an item if it sold any in the last 8 weeks. An item that isn't in the products list has no sales anywhere.
 export const carried = (p, store) => !!p.units && p.units[store] > 0;
@@ -42,7 +41,7 @@ export const goodsFor = kind => Object.entries(GOODS).filter(([g]) => kind === '
 // goods: picked by hand on the shelf or its layout, and wins over all of that.
 export function scopeOf({ kind, look = '', name = '', zones = [], goods }) {
   if (Object.hasOwn(GOODS, goods || '')) return goods;
-  if (kind === 'coldcap') return 'drinks';
+  if (kind === 'coldcap') return 'cooler';
   if (look === 'freezer' || kind !== 'end' && look !== 'shelves' && /freezer|frozen/i.test(name)) return 'frozen';
   if (kind !== 'cooler') return kind === 'multideck' ? 'cooler' : 'dry';
   const iced = zones.filter(z => z === 'Frozen').length;
@@ -56,12 +55,8 @@ export function choices(products, scope, cat) {
   const subs = (of, c) => count(p => p.sub, of.filter(p => p.cat === c)).sort((a, b) => /^Other/.test(a[0]) - /^Other/.test(b[0]) || b[1] - a[1])
     .map(([s, n]) => ({ key: `${c}|${s}`, label: s === 'Beverage' && c !== s ? 'Chilled drinks' : s, icon: '', n, has: p => p.cat === c && p.sub === s }));
   const main = (c, n) => ({ key: c, label: c, icon: ICONS[c] || 'shopping-bag', n, has: p => p.cat === c });
-  const all = { key: 'all', label: scope && scope !== 'drinks' ? `All ${SCOPE_NAME[scope]}` : 'All', icon: FITS[scope] ? 'snowflake' : 'shopping-bag', n: list.length, has: () => true };
+  const all = { key: 'all', label: scope ? `All ${SCOPE_NAME[scope]}` : 'All', icon: FITS[scope] ? 'snowflake' : 'shopping-bag', n: list.length, has: () => true };
   if (['cooler', 'frozen', 'cold'].includes(scope)) return [all, ...FITS[scope].flatMap(c => subs(list, c))];
-  if (scope === 'drinks') {
-    const isDrink = p => p.cat === 'Beverage' || p.cat === COOLER[1] && /^(Beverage|Juice)/.test(p.sub || '');
-    return [all, { key: 'drinks', label: 'Drinks', icon: 'cup-soda', n: list.filter(isDrink).length, has: isDrink }, ...FITS.cooler.flatMap(c => subs(list, c)).sort((a, b) => /Beverage|Juice/.test(b.key) - /Beverage|Juice/.test(a.key))];
-  }
   const mains = count(p => p.cat, list).sort((a, b) => LAST.indexOf(a[0]) - LAST.indexOf(b[0]) || b[1] - a[1]).map(([c, n]) => main(c, n));
   const open = mains.findIndex(m => cat === m.key || String(cat).startsWith(m.key + '|'));
   if (open >= 0) { const s = subs(list, mains[open].key); if (s.length > 1) mains.splice(open + 1, 0, ...s.map(x => ({ ...x, sub: true }))); }
