@@ -2,7 +2,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const MOVE = 'cubic-bezier(.65,0,.25,1)', OUT = 'cubic-bezier(.23,1,.32,1)'; // MOVE: something travels across the screen. OUT: something comes or goes, quick at the start
+export const MOVE = 'cubic-bezier(.32,.72,0,1)', OUT = 'cubic-bezier(.23,1,.32,1)'; // MOVE: something travels across the screen, off at once. OUT: something comes or goes, quick at the start
 // A date as 2027-01-04 on this computer's clock (toISOString is already tomorrow in the evening here).
 export const localDay = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 export const clone = o => JSON.parse(JSON.stringify(o));

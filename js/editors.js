@@ -366,7 +366,8 @@ export function aisleScreen(node, route) {
     mm.classList.toggle('all', w > .995);
     $$('[data-view]', node).forEach(b => b.classList.toggle('on', (b.dataset.view === 'whole') === whole));
     const note = $('.aisle-nav-note', node);
-    if (note) note.textContent = w > .995 ? `All ${secs().length} ${isCool ? 'doors' : ice ? 'units' : 'sections'} on screen · click one to zoom in` : joined ? 'Click or drag here to move along' : `Click or drag on the map to move along the ${isCool ? 'wall' : 'aisle'}`;
+    const say = w > .995 ? `All ${secs().length} ${isCool ? 'doors' : ice ? 'units' : 'sections'} on screen · click one to zoom in` : joined ? 'Click or drag here to move along' : `Click or drag on the map to move along the ${isCool ? 'wall' : 'aisle'}`;
+    if (note && note.textContent !== say) note.textContent = say; // writing it again would lay out the page at every step
   }
   function setView(v) {
     whole = v === 'whole';

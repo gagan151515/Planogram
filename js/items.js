@@ -20,10 +20,11 @@ const PAGE = 20;
 const byText = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 
 // Kept while the site is open, so coming back shows the same list. store: { 2: 'yes' } = carried by the third store, 'no' = not carried.
-const view = { q: '', text: {}, pick: {}, store: {}, sort: null, top: 0 };
+const view = { q: '', text: {}, pick: {}, store: {}, sort: null, top: 0, tall: [] };
+let ready = null; // the sorted list with its suggestions: worked out once, not at every visit
 
 // Open the list on what one store doesn't carry in these categories, best chances first. Used by the shelf screens.
-export function showNotCarried(store, cats) { Object.assign(view, { top: 0, q: '', text: {}, pick: { [CAT]: new Set(cats) }, store: { [store]: 'no' }, sort: { col: TIP, dir: -1 } }); }
+export function showNotCarried(store, cats) { Object.assign(view, { top: 0, tall: [], q: '', text: {}, pick: { [CAT]: new Set(cats) }, store: { [store]: 'no' }, sort: { col: TIP, dir: -1 } }); }
 
 const carries = (r, i) => r[UNITS][i] > 0;
 const picked = v => Object.keys(view.store).filter(i => view.store[i] === v).map(Number);
@@ -57,7 +58,7 @@ export const itemTabs = on => `<div class="seg-tg" role="group" aria-label="Prod
 
 export function itemsScreen(node) {
   const stores = state().stores, names = stores.map(s => s.name.replace(/^LFM\s+/, ''));
-  let rows = [], shown = [], drawn = 0, menu = null, tips = new Map();
+  let rows = [], shown = [], parts = [], menu = null, tips = new Map();
   node.innerHTML = topbar([['Planogram', '#/'], ['Products']], '') + `
   <div class="card items">
     <div class="it-bar">${itemTabs('list')}
@@ -67,21 +68,21 @@ export function itemsScreen(node) {
       <div class="it-sum"></div>
     </div>
     <div class="it-chips" role="group" aria-label="Filters and sorting that are on" hidden></div>
-    <div class="it-wrap"><table><thead></thead><tbody></tbody></table><div class="it-none mut">Loading the products…</div></div>
+    <div class="it-wrap"><table><thead></thead></table><div class="it-none mut">Loading the products…</div></div>
   </div>`;
   bindNav(node, nav);
-  const wrap = $('.it-wrap', node), body = $('tbody', node), none = $('.it-none', node);
+  const wrap = $('.it-wrap', node), table = $('table', node), none = $('.it-none', node);
 
   loadItems().then(d => {
     if (!d) { none.textContent = 'The product list is not here yet. It arrives every morning around 6 from your Google script “Products”. If it stays empty, run setupProducts there again.'; return; }
-    rows = d.items;
-    brand = brandsOf(rows.map(r => r[NAME]));
-    const advise = advisor(rows, d.weeks);
-    tips = new Map(rows.map(r => [r, stores.map((s, i) => (carries(r, i) ? null : advise(r, i)))]));
-    const top = view.top;
-    draw();
-    while (drawn < shown.length && wrap.scrollHeight < top + wrap.clientHeight) more(); // back to the spot it was at
-    wrap.scrollTop = top;
+    if (!ready || ready.d !== d) {
+      const sortedRows = d.items.slice().sort((a, b) => cool(a) - cool(b) || byText(a[CAT], b[CAT]) || byText(a[SUB], b[SUB]) || byText(a[NAME], b[NAME]));
+      brand = brandsOf(d.items.map(r => r[NAME]));
+      const advise = advisor(d.items, d.weeks);
+      ready = { d, rows: sortedRows, tips: new Map(sortedRows.map(r => [r, stores.map((s, i) => (carries(r, i) ? null : advise(r, i)))])) };
+    }
+    ({ rows, tips } = ready);
+    draw(true);
   }).catch(e => { none.textContent = `Could not load the product list. Check your internet, then reload the page. (${e.message})`; });
 
   // The suggestions that matter now: for the stores picked in "Not carried by", else for every store without the item.
@@ -101,13 +102,13 @@ export function itemsScreen(node) {
     });
   }
   function sorted(list) {
-    const s = view.sort, tie = (a, b) => cool(a) - cool(b) || byText(a[CAT], b[CAT]) || byText(a[SUB], b[SUB]) || byText(a[NAME], b[NAME]);
-    if (!s) return list.sort(tie);
+    const s = view.sort; // the rows come in their usual order, and sorting keeps it between equals
+    if (!s) return list;
     if (s.col === TIP) {
       const best = new Map(list.map(r => [r, Math.max(-1, ...tipsOf(r).map(t => (2 - SAY.indexOf(t.say)) * 1e6 + t.money))]));
-      return list.sort((a, b) => best.get(b) - best.get(a) || tie(a, b));
+      return list.sort((a, b) => best.get(b) - best.get(a));
     }
-    return list.sort((a, b) => s.dir * byText(a[s.col], b[s.col]) || tie(a, b));
+    return list.sort((a, b) => s.dir * byText(a[s.col], b[s.col]));
   }
 
   function head() {
@@ -131,11 +132,26 @@ export function itemsScreen(node) {
     const lead = t.slice().sort((a, b) => SAY.indexOf(a.say) - SAY.indexOf(b.say) || b.money - a.money)[0];
     return `${lines}<small>${esc(one || t.length === 1 ? lead.why : lead.why.replace(/, about .* expected here$/, '').replace(/ here$/, ' there'))}</small>`;
   }
-  function more() {
-    const part = shown.slice(drawn, drawn + PAGE);
-    drawn += part.length;
-    body.insertAdjacentHTML('beforeend', part.map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1">${esc(r[NAME])}</td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
-      stores.map((s, i) => (carries(r, i) ? `<td class="st yes" aria-label="Carried">${icon('check')}</td>` : '<td class="st no" aria-label="Not carried">–</td>')).join('')}<td class="sug">${tipCell(r)}</td></tr>`).join(''));
+  // Only the rows near the screen are on the page: thousands of them make scrolling lag. The table is cut in parts of PAGE rows,
+  // and a part that is far away is one empty row, as tall as it was (or 100 px a row until it has been seen).
+  const ROW = 100, NEAR = 1200;
+  const gap = i => `<tr aria-hidden="true"><td colspan="${HEAD.length + stores.length + 2}" style="height:${view.tall[i] || Math.min(PAGE, shown.length - i * PAGE) * ROW}px;padding:0;border:0"></td></tr>`;
+  function fill() {
+    const top = wrap.scrollTop, end = top + wrap.clientHeight + NEAR, add = [];
+    let y = 0;
+    parts.forEach((p, i) => {
+      const h = view.tall[i] || Math.min(PAGE, shown.length - i * PAGE) * ROW, near = y + h > top - NEAR && y < end;
+      y += h;
+      if (near === p.on) return;
+      p.on = near;
+      if (near) { p.body.innerHTML = lines(i); add.push(i); } else p.body.innerHTML = gap(i);
+    });
+    add.map(i => [i, parts[i].body.offsetHeight]).forEach(([i, h]) => { view.tall[i] = h; });
+    return add.length;
+  }
+  function lines(i) {
+    return shown.slice(i * PAGE, (i + 1) * PAGE).map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1">${esc(r[NAME])}</td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
+      stores.map((s, i) => (carries(r, i) ? `<td class="st yes" aria-label="Carried">${icon('check')}</td>` : '<td class="st no" aria-label="Not carried">–</td>')).join('')}<td class="sug">${tipCell(r)}</td></tr>`).join('');
   }
   // Every filter that is on: [key, its heading, what it is set to]. The key goes to clear().
   function filtersOn() {
@@ -154,10 +170,16 @@ export function itemsScreen(node) {
     else { delete view.text[k.slice(1)]; delete view.pick[k.slice(1)]; }
     $('#it-q', node).value = view.q; closeMenu(); draw();
   }
-  function draw() {
+  // back: the same list as last time, at the spot it was at
+  function draw(back) {
+    const top = back === true ? view.top : 0;
+    if (!top) view.tall = [];
     shown = sorted(filtered());
-    drawn = 0; body.innerHTML = ''; wrap.scrollTop = 0;
-    head(); more();
+    parts.forEach(p => p.body.remove());
+    parts = Array.from({ length: Math.ceil(shown.length / PAGE) }, (_, i) => { const body = document.createElement('tbody'); body.innerHTML = gap(i); return { body, on: false }; });
+    head(); table.append(...parts.map(p => p.body));
+    wrap.scrollTop = view.top = top;
+    fill();
     none.textContent = shown.length ? '' : 'No items match these filters. Take one off above, or press Clear all.';
     $('.it-sum', node).innerHTML = `<b>${shown.length.toLocaleString()} ${shown.length === 1 ? 'item' : 'items'}</b>`;
     const on = filtersOn(), chips = $('.it-chips', node);
@@ -165,7 +187,7 @@ export function itemsScreen(node) {
     chips.innerHTML = on.map(([k, label, what]) => `<button class="chip" data-off="${k}" title="Remove" aria-label="Remove ${esc(label)}: ${esc(what)}"><span>${esc(label)}: <b>${esc(what)}</b></span>${icon('x')}</button>`).join('') + `<button class="pill ac sm" data-off="all">${icon('x')} Clear all</button>`;
     placeMenu(on);
   }
-  wrap.addEventListener('scroll', () => { view.top = wrap.scrollTop; if (drawn < shown.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 2500) more(); });
+  wrap.addEventListener('scroll', () => { view.top = wrap.scrollTop; fill(); }, { passive: true });
 
   $('#it-q', node).addEventListener('input', e => { view.q = e.target.value.trim(); if (rows.length) draw(); });
   node.addEventListener('click', e => {
