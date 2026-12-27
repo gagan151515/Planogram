@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { islandsOf, findIsland, measureNotes, sideNames } from '../js/islands.js';
-import { frozenUnits, coolerIds, aisleIds } from '../js/fixtures.js';
+import { frozenUnits, placedIn } from '../js/fixtures.js';
 import { endsOf } from '../js/ends.js';
 import { applyPlan, changes, newItem, lookOf, runLen, bounds, readPlan, dryTop } from '../js/plan.js';
 import { overRows, cutRows } from '../js/flow.js';
@@ -69,7 +69,7 @@ test('an island keeps its products while its box is on the layout, and its steps
   const st = store(), box = st.plan.items[1];
   const rec = islandsOf(st)[0].make(), top = rec.sides.A[0].shelves[0].w;
   rec.sides.A[0].shelves[3].blocks = [block('brie')];
-  assert.ok(coolerIds(st, width).has('brie')); assert.ok(aisleIds(st, width).has('brie')); assert.ok(!coolerIds(st, width, rec.sides.A).has('brie'));
+  assert.ok(placedIn(st, width).has('brie')); assert.ok(!placedIn(st, width, rec.sides.A).has('brie'));
   const plan = JSON.parse(JSON.stringify(st.plan)); plan.items[1].len = box.len / 2;
   assert.equal(changes(st, plan, width).removed, 0);
   applyPlan(st, plan);
@@ -91,4 +91,11 @@ test('every island gets one comment on what to measure, once', () => {
   assert.ok(st.plan.notes.every(n => n.text.length <= 1000));
   st.plan.notes = []; assert.equal(measureNotes(st), false); assert.equal(st.plan.notes.length, 0);
   assert.equal(measureNotes(store('s4')), false);
+});
+test('the lowest shelf of the cheese island is a well as wide as the island, also in a record made before', () => {
+  const st = store(), low = r => r.sides.A[0].shelves[3], rec = islandsOf(st)[0].make();
+  Object.assign(low(rec), { w: 342.72, h: 22, blocks: [block('brie')] });
+  islandsOf(st)[0].make();
+  assert.ok(Math.abs(low(rec).w - 414.72) < .01); assert.equal(low(rec).h, 30); assert.equal(low(rec).blocks.length, 1);
+  low(rec).h = 22; delete low(rec).est; islandsOf(st)[0].make(); assert.equal(low(rec).h, 22); // a typed height stays
 });

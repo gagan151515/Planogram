@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, aisleNo, sectionNo, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
-import { fixturesOf, findFixture, coolerIds, setAbove } from '../js/fixtures.js';
+import { fixturesOf, findFixture, placedIn, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
 import { findPic } from '../js/sitepics.js';
@@ -413,14 +413,17 @@ test('the open side of a cooler endcap turns with it and survives a layout file'
   assert.match(planSvg(p, 900, 600, 'Test', {}), />CE1</);
 });
 
-test('all coolers of a store share one list of placed products; aisles are not in it', () => {
+test('every shelf of a store shares one list of placed products, only a promo endcap stays out', () => {
   const st = store(), p = defaultPlan(st);
   p.items.push(Object.assign(newItem(p, 'coldcap'), { x: 200, y: p.d - 120 })); applyPlan(st, p);
-  assert.equal(coolerIds(st, width).has('cola'), false); // an endcap nobody opened yet has no record
-  const end = findEnd(st, 'CE1').make().sides.A; end[0].shelves[0].blocks.push({ id: 'cola', f: 1 });
-  assert.deepEqual([...coolerIds(st, width)].sort(), ['cola', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'm1']);
-  assert.deepEqual([...coolerIds(st, width, st.cooler.doors)].sort(), ['cola', 'm1']);
-  assert.equal(coolerIds(st, width, end).has('cola'), false);
+  const idsOf = l => l.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)));
+  assert.deepEqual([...placedIn(st, width)].sort(), [...new Set([...st.aisles.flatMap(a => Object.values(a.sides).flatMap(idsOf)), ...idsOf(st.cooler.doors), ...idsOf(st.multideck.sides.A)])].sort());
+  const cold = findEnd(st, 'CE1').make().sides.A; cold[0].shelves[0].blocks.push({ id: 'cola', f: 1 });
+  const end = endsOf(st).find(e => !e.cold).make(); end.sides.A[0].shelves[0].blocks.push({ id: 'chips', f: 1 });
+  assert.ok(placedIn(st, width).has('cola') && placedIn(st, width).has('chips'));
+  assert.equal(placedIn(st, width, cold).has('cola'), false);
+  assert.equal(placedIn(st, width, st.cooler.doors).has('d1'), false);
+  end.promo = true; assert.equal(placedIn(st, width).has('chips'), false);
 });
 
 test('in the editor every aisle and cooler has a label to type on, also boxed in or without a name', () => {

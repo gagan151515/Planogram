@@ -157,9 +157,9 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
 // The steps of an island are not all as wide: each one is filled as a section of its own. A view on the real shelves.
 export const stepsOf = secs => secs.flatMap(s => s.shelves.some(sh => sh.w) ? s.shelves.map(sh => ({ w: wideOf(s, sh), shelves: [sh] })) : [s]);
 
-export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, where = 'on any aisle of this store', defCats, scope, store }) {
+export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, defCats, scope, store }) {
   const secs = holder.sides[side];
-  // products already on any aisle of this store. also: ids that are on its other coolers
+  // products that already have a place in this store. also: ids on its other fixtures
   const others = aisles.filter(a => a !== holder);
   const unionOf = hs => { const set = new Set(also); hs.forEach(h => placedOn(h, flow).forEach(id => set.add(id))); return set; };
   const placed = unionOf([holder, ...others]);
@@ -170,10 +170,10 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
   let mine = listed && store != null; // only what this store carries
   const may = p => !mine || carried(p, store);
   const free = k => offered.filter(p => C[k].has(p) && may(p) && !placed.has(p.id));
-  const onAisle = new Set([...placed].map(id => P[id] && P[id].cat).filter(Boolean));
+  const onAisle = new Set([holder, ...others].flatMap(h => [...placedOn(h, flow)]).map(id => P[id] && P[id].cat).filter(Boolean));
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
   dialog(`<h2>${icon('wand-sparkles')} Auto-fill ${esc(label || 'Side ' + side)}</h2>
-    <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't ${esc(where)} yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
+    <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on a shelf in this store yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
     <b style="font-size:14px">Which products?</b>
     <div class="af-cats">${cats.map(({ key: k, icon: ic, label: l }) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${esc(k)}" ${n && (defCats ? defCats.includes(k) : onAisle.has(k)) ? 'checked' : ''} ${n ? '' : 'disabled'}>${ic ? icon(ic) : ''} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
     ${mine ? `<label class="af-mine"><input type="checkbox" data-mine checked> Only products this store carries <span class="mut">· sold here in the last 8 weeks</span></label>` : ''}
@@ -203,7 +203,8 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       const pool = clear ? unionOf([{ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) }, ...others]) : placed;
       const all = ks.flatMap(k => offered.filter(p => C[k].has(p) && may(p) && !pool.has(p.id)).map(p => p.id)
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
-      const list = stepsOf(secs), fill = $('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs, order = pickForShelves(all, clear ? list.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ ...sh, blocks: [] })) })) : list, store, fill, fill === fillRetail ? 2 : 1);
+      const list = stepsOf(secs), begun = !clear && list.length > secs.length && list.some(s => s.shelves[0].blocks.length); // brand blocks only go on empty steps: once one is begun, spread the products over all of them
+      const fill = $('[name=afs]:checked', d).value === 'retail' && !begun ? fillRetail : fillSecs, order = pickForShelves(all, clear ? list.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ ...sh, blocks: [] })) })) : list, store, fill, fill === fillRetail ? 2 : 1);
       let skipped = all.length - order.length;
       hist.push();
       const old = new Set(clear ? [] : secs.flatMap(sec => sec.shelves.flatMap(sh => sh.blocks)));

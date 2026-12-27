@@ -6,8 +6,9 @@ import { bounds, lookOf, realFixtures } from './plan.js';
 
 // GUESS, read off the store photos. From the bottom: how far each step stands back and how much its corners are cut,
 // and the clear space above it (cm). base = from the floor to the lowest shelf. dry: this shelf takes dry items.
+// well: the lowest shelf is an open well behind a low glass front, nearly as wide as the island.
 export const STEPS = {
-  cheese: { base: 50, takes: 'cooler', dep: 32, steps: [{ in: 0, cut: 42, h: 22 }, { in: 34, cut: 14, h: 24 }, { in: 44, cut: 9, h: 25 }, { in: 62, cut: 7, h: 30, dry: true }] },
+  cheese: { base: 38, takes: 'cooler', dep: 32, well: true, steps: [{ in: 0, cut: 6, h: 30 }, { in: 34, cut: 14, h: 24 }, { in: 44, cut: 9, h: 25 }, { in: 62, cut: 7, h: 30, dry: true }] },
   bakery: { base: 18, takes: 'dry', dep: 30, steps: [{ in: 0, cut: 0, h: 22 }, { in: 13, cut: 0, h: 22 }, { in: 24, cut: 0, h: 22 }, { in: 36, cut: 0, h: 22 }, { in: 48, cut: 0, h: 30 }] },
 };
 const newSide = (look, w) => [{ w, shelves: STEPS[look].steps.map(s => ({ h: s.h, w: Math.max(20, w - 2 * (s.in + s.cut)), blocks: [], est: 'photo', ...(s.dry ? { dry: true } : {}) })).reverse() }];
@@ -32,6 +33,8 @@ export function islandsOf(st) {
         st.islands = st.islands || {};
         const rec = st.islands[it.id] = st.islands[it.id] || { sides: Object.fromEntries(Object.entries(lens(it)).map(([q, w]) => [q, newSide(look, w)])) };
         Object.entries(lens(it)).forEach(([q, w]) => rec.sides[q].forEach(s => { if (Math.abs(s.w - w) < .05) return; s.shelves.forEach(sh => { sh.w = Math.max(20, (sh.w || s.w) * w / s.w); }); s.w = w; }));
+        // records from before the well was drawn have a short lowest shelf with less room above it
+        if (STEPS[look].well) Object.values(rec.sides).flat().forEach(s => { const low = s.shelves[s.shelves.length - 1], { cut, h } = STEPS[look].steps[0]; low.w = Math.max(20, s.w - 2 * cut); if (low.est && low.h === 22) low.h = h; });
         return rec;
       },
     };
