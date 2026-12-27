@@ -1,8 +1,9 @@
 // The coolers and fridges of a store, one entry for each one on the map, so what opens has the same
 // sections as the map shows. All cooler doors are saved in one list, and so are all fridge sections:
 // a fixture is its own part of that list, in the order of the layout. No DOM here.
-import { firstNo, lookOf, aislesOf, realFixtures } from './plan.js';
-import { endsOf } from './ends.js';
+import { firstNo, lookOf, aislesOf, realFixtures, isBend, runLen } from './plan.js';
+import { endsOf, newIce } from './ends.js';
+import { islandSecs } from './islands.js';
 import { idsOn } from './flow.js';
 
 // [{ kind, no, path, title, look, it, secs() }]: path goes in the address (cooler/2). A store with
@@ -29,7 +30,12 @@ export const findFixture = (st, kind, no) => { const l = fixturesOf(st).filter(f
 // but: sections to leave out.
 export const coolerIds = (st, widthOf, but = []) => new Set([
   ...fixturesOf(st).flatMap(f => f.kind === 'cooler' ? f.secs().map(d => [d]) : [f.secs()]).filter(l => !l.some(s => but.includes(s))).flatMap(l => idsOn(l, widthOf)),
-  ...endsOf(st).filter(e => e.cold && e.rec).flatMap(e => e.rec.sides.A).filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
+  ...[...endsOf(st).filter(e => e.cold && e.rec).flatMap(e => e.rec.sides.A), ...islandSecs(st)].filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
+]);
+// The products that have a place outside the coolers: on an aisle, an island, or the end of a frozen island.
+export const aisleIds = (st, widthOf, but = []) => new Set([
+  ...st.aisles.flatMap(a => Object.values(a.sides)).filter(l => !l.some(s => but.includes(s))).flatMap(l => idsOn(l, widthOf)),
+  ...[...endsOf(st).filter(e => e.ice && e.rec).flatMap(e => e.rec.sides.A), ...islandSecs(st)].filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
 ]);
 export const aisleItem = (st, num) => st.plan ? aislesOf(st.plan)[num - 1] || null : null;
 
@@ -40,4 +46,33 @@ export function setAbove(aisle, n) {
   if (secs.some(s => s.shelves.slice(0, off(s)).some(sh => sh.blocks.length))) return false;
   secs.forEach(s => { s.shelves.splice(0, off(s)); while (s.shelves.length < n + 1) s.shelves.unshift({ h: s.shelves[0].h, blocks: [] }); });
   return true;
+}
+
+// Once per frozen island: it was drawn as one long freezer. In the store it is separate units on both long sides, one
+// more turned sideways across each end, and 2 dry shelves over the units in the middle. capD on the layout item says it is done.
+// Its products move along: what no longer fits on the freezers of a side goes in the unit at that end.
+const UNIT = 223.5; // cm, GUESS: 3 units per side in the photos of Pitt Meadows, on a layout length that is a guess too
+export function frozenUnits(st, widthOf) {
+  if (!realFixtures(st)) return false;
+  let did = false;
+  [st.planDraft, st.plan].forEach(plan => plan && plan.items.forEach(it => {
+    const deep = it.dep / 2, mid = it.kind === 'aisle' ? runLen(it) - it.dep : 0;
+    if (mid < UNIT / 2 || isBend(it) || it.capD || it.capA || it.capB || it.sides === 1 || lookOf(it) !== 'freezer') return;
+    const n = Math.max(1, Math.round(mid / UNIT)), a = plan === st.plan && st.aisles[aislesOf(plan).indexOf(it)];
+    Object.assign(it, { n, secW: mid / n, shelves: Math.max(3, it.shelves), capA: true, capB: true, capD: deep });
+    it[it.v ? 'y' : 'x'] += deep;
+    did = true;
+    if (a) ['A', 'B'].forEach(q => {
+      const old = a.sides[q], ice = old.flatMap(s => s.shelves[s.shelves.length - 1].blocks), dry = old.flatMap(s => s.shelves.slice(0, -1)).flatMap(sh => sh.blocks);
+      const secs = a.sides[q] = Array.from({ length: n }, () => ({ w: it.secW, shelves: Array.from({ length: it.shelves }, () => ({ h: it.shelfH, blocks: [] })) })), end = newIce(it.dep);
+      const lay = (blocks, spots) => { // [[shelf, cm]]: fill one after the other, the last one takes the rest
+        let i = 0, used = 0;
+        blocks.forEach(b => { const w = widthOf(b.id) * b.f; while (i < spots.length - 1 && used + w > spots[i][1]) { i++; used = 0; } spots[i][0].blocks.push(b); used += w; });
+      };
+      lay(ice, [...secs.map(s => [s.shelves[it.shelves - 1], s.w]), [end.sides.A[0].shelves[0], it.dep]]);
+      lay(dry, Array.from({ length: it.shelves - 1 }, (_, i) => it.shelves - 2 - i).flatMap(i => secs.map(s => [s.shelves[i], s.w])));
+      if (end.sides.A[0].shelves[0].blocks.length) a.ends = { ...a.ends, [q]: end };
+    });
+  }));
+  return did;
 }

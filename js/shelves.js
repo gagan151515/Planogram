@@ -4,7 +4,7 @@ import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts, ad
 import { choices, fits, unitsDeep, carried } from './goods.js';
 import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
-import { runAt, placeRow, rowCap, rowUsed } from './flow.js';
+import { runAt, placeRow, rowCap, rowUsed, wideOf } from './flow.js';
 import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog } from './util.js';
 import { SCOPE_NAME } from './goods.js';
 
@@ -18,7 +18,7 @@ export function bayHTML(sec, si, o = {}) {
   const n = sec.shelves.length;
   return `<div class="bay" data-sec="${si}">` + sec.shelves.map((sh, i) => {
     const run = o.flow ? runAt(o.flow, si) : null;
-    const cap = run ? rowCap(o.flow, run) : sec.w, last = !run || run[run.length - 1] === si;
+    const cap = run ? rowCap(o.flow, run, i) : wideOf(sec, sh), last = !run || run[run.length - 1] === si;
     const used = run ? rowUsed(o.flow, run, i, wOf) : shelfUsed(sh);
     const fill = Math.round(100 * used / cap);
     const eye = o.eye && o.eye.includes(i);
@@ -31,7 +31,7 @@ export function bayHTML(sec, si, o = {}) {
       x += w;
       return over > w - .01 ? '' : blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k, cut: over > .05 ? 1 - over / w : 0, off: at && !bi ? (at.x - at.sec) / sec.w * 100 : 0 });
     }).join('');
-    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : 'flex:1;min-height:0'}"><div class="row">${blocks}</div>${o.gauge !== false && last ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
+    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : 'flex:1;min-height:0'}${sh.w ? `;margin:0 ${50 - 50 * sh.w / sec.w}%` : ''}"><div class="row">${blocks}</div>${o.gauge !== false && last ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
   }).join('') + '</div>';
 }
 
@@ -43,7 +43,7 @@ function blockHTML(b, sec, sh, key, o) {
   if (!p) return '';
   const st = b.s || 1;
   const sk = o.k || 1;
-  const wPct = (p.w * b.f) / sec.w * 100 * sk;
+  const wPct = (p.w * b.f) / wideOf(sec, sh) * 100 * sk;
   const one = 100 / b.f / (o.cut || 1); // cut: only this part of it is still on the shelf
   const unit = p.src ? `<img src="${p.src}" alt="" decoding="async">` : `<span class="ph" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}"></span>`;
   const col = `<span class="col" style="width:${one}%${o.cut ? ';flex:none' : ''}">${unit.repeat(st)}</span>`;
@@ -62,7 +62,7 @@ export function shelfEditor(cfg) {
   let selected = null, dropKey = null;
   // The sections that share a shelf with section si, and the free space on that shelf.
   const runOf = si => cfg.flow ? runAt(cfg.getSecs(), si) : [si];
-  const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run) - rowUsed(secs, run, i, wOf) + .01; };
+  const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run, i) - rowUsed(secs, run, i, wOf) + .01; };
   const notHere = p => cfg.store != null && goodsState === 'ready' && !carried(p, cfg.store);
   const ed = {
     render(stagger) {

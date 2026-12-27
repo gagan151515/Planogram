@@ -11,7 +11,7 @@ import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
-import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -510,7 +510,7 @@ export function layoutScreen(node, route) {
       if (!it) return;
       if (act.how === 'move') { it.x = act.x + dx / k; it.y = act.y + dy / k; snap(it); clampItem(plan, it); }
       else {
-        const cap = it.kind === 'aisle' && it['cap' + endAt(it, true)] ? CAP : 0, room = (it.v ? plan.d - it.y : plan.w - it.x) - cap;
+        const cap = it.kind === 'aisle' && it['cap' + endAt(it, true)] ? capOf(it) : 0, room = (it.v ? plan.d - it.y : plan.w - it.x) - cap;
         const want = Math.min(room, act.len + (it.v ? dy : dx) / k);
         if (isBend(it)) it.secW = Math.max(30, Math.min(room, 305, Math.round(want / 2.54) * 2.54));
         else if (isShelving(it)) it.n = Math.max(1, Math.min(60, Math.floor(room / it.secW + .01) || 1, Math.round(want / it.secW)));

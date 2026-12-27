@@ -23,7 +23,7 @@ export function planSvg(plan, W, H, name, o = {}) {
   s += plan.shape ? S(plan.shape, all, 'fill="#faf8f3" stroke="#bfb5a5" stroke-width="1" data-floor') : R(all, 'rx="3" fill="#faf8f3" stroke="#bfb5a5" stroke-width="1" data-floor');
   plan.items.forEach(it => {
     const b = body(it), [fill, line] = LOOK[o.real && it.kind === 'aisle' && lookOf(it) === 'freezer' ? 'cooler' : it.kind] || ['#efebe3', '#c4b9a9'];
-    caps(it).forEach(c => { s += R(c, 'rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width=".8"'); });
+    caps(it).forEach(c => { s += R(c, o.real && it.capD && lookOf(it) === 'freezer' ? `rx="1" fill="${fill}" stroke="${line}" stroke-width=".8"` : 'rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width=".8"'); });
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, ox + b.x * k, oy + b.y * k, b.w * k, b.h * k)}" fill="${fill}" stroke="${line}" stroke-width=".8" stroke-linejoin="round"/>`;
     else if (isBend(it)) s += `<path d="M${bendPoly(it).map(p => `${X(p.x).toFixed(2)},${Y(p.y).toFixed(2)}`).join(' L')}Z" fill="${fill}" stroke="${line}" stroke-width=".8" stroke-linejoin="round"/>`;
     else if (it.shape) s += S(it.shape, b, `fill="${fill}" stroke="${line}" stroke-width=".8"`);

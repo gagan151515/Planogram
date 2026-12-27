@@ -3,7 +3,7 @@
 // shared promo endcap design (#/endcap). Records are made when an endcap is first used:
 //   aisle.ends = { A, B } (A = top or left end, B = bottom or right end, unless the layout was turned: endAt in js/plan.js), st.ends = [own-standing ones]
 //   record = { promo?: true, sides: { A: [section] } }. No DOM here.
-import { aislesOf, endcapsOf, endcapKey, titleOf, endAt } from './plan.js';
+import { aislesOf, endcapsOf, endcapKey, titleOf, endAt, lookOf, realFixtures } from './plan.js';
 
 const W = 121.92;                          // 4 ft
 export const endShelfH = n => 213 / n - 4; // cm, GUESS: 7 ft endcap split evenly, as on the promo endcap
@@ -15,8 +15,12 @@ const newEnd = (n = 6) => ({ sides: { A: [{ w: W, shelves: Array.from({ length: 
 export const COLD = { w: 187.5, h: 206, deck: 38.4, lip: 49.8, shelfDep: 40, spaces: [32, 25.5, 25.5, 25.5, 28.5] };
 const newCold = () => ({ cold: true, sides: { A: [{ w: COLD.w, shelves: COLD.spaces.map(h => ({ h, blocks: [], est: 'photo' })) }] } });
 
+// The sideways freezer across the end of a frozen island: one freezer shelf, as wide as the island.
+export const newIce = w => ({ sides: { A: [{ w, shelves: [{ h: 34, blocks: [] }] }] } });
+export const isIce = (st, it) => !!it && !!it.capD && realFixtures(st) && lookOf(it) === 'freezer';
+
 // [{ key, title, name, rec, make }]: key goes in the address (4A, or E1 for one that stands on its own),
-// cold = an open cooler (never a promo endcap),
+// cold = an open cooler, ice = the end of a frozen island (neither can be a promo endcap),
 // rec is null until the endcap is used, make() returns the record and creates it if needed.
 export function endsOf(st) {
   const out = [], items = st.plan ? aislesOf(st.plan) : null;
@@ -25,10 +29,11 @@ export function endsOf(st) {
     ['A', 'B'].forEach(q => {
       if (!it || !it['cap' + q]) return;
       const far = q === endAt(it, true), where = it.v ? (far ? 'bottom' : 'top') : (far ? 'right' : 'left');
+      const ice = isIce(st, it);
       out.push({
-        key: a.num + q, title: `Aisle ${a.num} · ${where} end`, name: a.name || '',
+        key: a.num + q, title: ice ? `${a.name || `Aisle ${a.num}`} · ${where} end` : `Aisle ${a.num} · ${where} end`, name: a.name || '', ice,
         rec: a.ends && a.ends[q] || null,
-        make() { a.ends = a.ends || {}; return a.ends[q] = a.ends[q] || newEnd(); },
+        make() { a.ends = a.ends || {}; const rec = a.ends[q] = a.ends[q] || (ice ? newIce(it.dep) : newEnd()); if (ice) rec.sides.A[0].w = it.dep; return rec; },
       });
     });
   });

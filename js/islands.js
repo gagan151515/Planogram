@@ -1,0 +1,35 @@
+// The cheese island and the bakery: a box on the layout that opens with four sides, each a stack of steps that get
+// narrower toward the top. Records are made when an island is first opened:
+//   st.islands[id of the box] = { sides: { A, B, C, D } }, A and B the long sides (A = top or left), C and D the ends.
+//   Every side is one section, and every shelf in it has its own width (sh.w, cm). No DOM here.
+import { lookOf, realFixtures } from './plan.js';
+
+// GUESS, read off the store photos. From the bottom: how far each step stands back and how much its corners are cut,
+// and the clear space above it (cm). base = from the floor to the lowest shelf. dry: this shelf takes dry items.
+export const STEPS = {
+  cheese: { base: 50, takes: 'cooler', dep: 32, steps: [{ in: 0, cut: 42, h: 22 }, { in: 34, cut: 14, h: 24 }, { in: 44, cut: 9, h: 25 }, { in: 62, cut: 7, h: 30, dry: true }] },
+  bakery: { base: 18, takes: 'dry', dep: 30, steps: [{ in: 0, cut: 0, h: 22 }, { in: 13, cut: 0, h: 22 }, { in: 24, cut: 0, h: 22 }, { in: 36, cut: 0, h: 22 }, { in: 48, cut: 0, h: 30 }] },
+};
+const newSide = (look, w) => [{ w, shelves: STEPS[look].steps.map(s => ({ h: s.h, w: Math.max(20, w - 2 * (s.in + s.cut)), blocks: [], est: 'photo', ...(s.dry ? { dry: true } : {}) })).reverse() }];
+const lens = it => ({ A: it.len, B: it.len, C: it.dep, D: it.dep });
+export const sideNames = it => (it.v ? { A: 'Left side', B: 'Right side', C: 'Top end', D: 'Bottom end' } : { A: 'Top side', B: 'Bottom side', C: 'Left end', D: 'Right end' });
+
+// [{ id, title, look, it, rec, make }]: rec is null until the island is opened. make() returns the record, creates it
+// if needed, and makes the shelves as wide as the box is now.
+export function islandsOf(st) {
+  if (!st.plan || !realFixtures(st)) return [];
+  return st.plan.items.filter(it => it.kind === 'box' && STEPS[lookOf(it)]).map(it => {
+    const look = lookOf(it), all = st.islands || {};
+    return {
+      id: it.id, title: it.name || (look === 'cheese' ? 'Cheese island' : 'Bakery'), look, it, rec: all[it.id] || null,
+      make() {
+        st.islands = st.islands || {};
+        const rec = st.islands[it.id] = st.islands[it.id] || { sides: Object.fromEntries(Object.entries(lens(it)).map(([q, w]) => [q, newSide(look, w)])) };
+        Object.entries(lens(it)).forEach(([q, w]) => rec.sides[q].forEach(s => { if (Math.abs(s.w - w) < .05) return; s.shelves.forEach(sh => { sh.w = Math.max(20, (sh.w || s.w) * w / s.w); }); s.w = w; }));
+        return rec;
+      },
+    };
+  });
+}
+export const findIsland = (st, id) => islandsOf(st).find(x => x.id === id);
+export const islandSecs = st => islandsOf(st).filter(x => x.rec).flatMap(x => Object.values(x.rec.sides).flat());

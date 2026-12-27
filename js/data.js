@@ -4,7 +4,8 @@ import { advisor } from './suggest.js';
 import { loadState, saveState, loadItems } from './storage.js';
 import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown } from './plan.js';
-import { flowFill } from './flow.js';
+import { flowFill, wideOf } from './flow.js';
+import { frozenUnits } from './fixtures.js';
 export { remote } from './storage.js';
 import { loadLibrary, libFor, useSizes, factsOf, syncItem, keepTypedSizes, applyToProducts } from './products.js';
 
@@ -212,6 +213,7 @@ function migrate(s) {
   if (!s.settings) s.settings = {};
   // Every layout has the entrance at the bottom. One that is already right is left alone, so this needs no marker.
   s.stores.forEach(st => [st.planDraft, st.plan].forEach(p => { if (p && entranceDown(p)) changed = true; }));
+  s.stores.forEach(st => { if (frozenUnits(st, widthOf)) changed = true; });
   // Sizes typed on endcap items belong to the product now, so planograms use them too. Done once: shared mode
   // always loads as v1, so the saved sizes themselves are the marker, not s.v.
   if (!s.settings.sizes) {
@@ -250,7 +252,7 @@ export const shelfUsed = sh => sh.blocks.reduce((t, b) => t + (P[b.id] ? P[b.id]
 export const shelfFill = (sh, w) => Math.round(100 * shelfUsed(sh) / w);
 export function secsFill(secs) {
   let used = 0, cap = 0;
-  secs.forEach(s => s.shelves.forEach(sh => { used += Math.min(shelfUsed(sh), s.w); cap += s.w; }));
+  secs.forEach(s => s.shelves.forEach(sh => { const w = wideOf(s, sh); used += Math.min(shelfUsed(sh), w); cap += w; }));
   return cap ? Math.round(100 * used / cap) : 0;
 }
 export const widthOf = id => (P[id] ? P[id].w : 10);
