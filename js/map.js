@@ -3,7 +3,7 @@ import { findStore, aisleFill, sideFill, secsFill, fillColor, persist } from './
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
 import { fixturesOf } from './fixtures.js';
-import { islandsOf } from './islands.js';
+import { islandsOf, sideNames } from './islands.js';
 import { realFixtures, lookOf, aislesOf } from './plan.js';
 import { esc, $, $$, toast } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -87,12 +87,13 @@ export function mapScreen(node, route, ctx = {}) {
     z.addEventListener('mouseleave', () => { tip.classList.remove('on'); spot && spot.classList.remove('hl'); });
   });
   $$('[data-island]', node).forEach(z => {
-    const x = isles.find(i => i.id === z.dataset.island && i.part === (z.dataset.part || '')), spot = $(`.ecspot[data-island="${x.id}"]`, card);
-    z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/A${x.part ? '/dry' : ''}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
+    const x = isles.find(i => i.id === z.dataset.island && i.part === (z.dataset.part || '')), side = z.dataset.side, spot = $(`.ecspot[data-island="${x.id}"]`, card);
+    z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/${side || 'A'}${x.part ? '/dry' : ''}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
     z.addEventListener('mouseenter', () => {
       spot.classList.add('hl');
       if (!z.closest('svg') || performance.now() - born < 900) return;
-      tip.innerHTML = `<b style="font-size:18px">${esc(x.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${x.part ? 'Dry shelf' : x.look === 'cheese' ? 'Open cooler with steps' : 'Wooden steps'}, ${x.fill}% full. Shop from 4 sides.</div><div class="pill ac">Open ${icon('arrow-right')}</div>`;
+      const full = !side ? x.fill : x.rec ? secsFill(x.rec.sides[side].map(s => ({ ...s, shelves: s.shelves.filter(sh => !sh.dry) }))) : 0;
+      tip.innerHTML = `<b style="font-size:18px">${esc(x.title)}${side ? ` · ${sideNames(x.it)[side]}` : ''}</b><div class="mut" style="font-size:14px;margin-top:4px">${x.part ? 'Dry shelf' : x.look === 'cheese' ? 'Open cooler with steps' : 'Wooden steps'}, ${full}% full. ${side ? 'Click any of the 4 sides.' : 'Shop from 4 sides.'}</div><div class="pill ac">Open${side ? ' ' + sideNames(x.it)[side].toLowerCase() : ''} ${icon('arrow-right')}</div>`;
       const r = spot.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let left = r.right + 14 - nr.left;
       if (left + 260 > nr.width - 370) left = r.left - 264 - nr.left;

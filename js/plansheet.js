@@ -56,7 +56,14 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     }
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, b.x, b.y, b.w, b.h)}" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="fx"/>`;
     else if (isBend(it)) s += `<path d="${line(bendPoly(it))}Z" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="aisle-body" data-fill="${fill}" data-line="${INK}"/>`;
-    else if (isle) s += rect(b, `fill="${isle === 'cheese' ? COLD : '#f3e6cf'}" stroke="${INK}" stroke-width="1.1" class="${live ? 'ecspot' : 'fx'}" data-island="${esc(it.id)}"${live ? ' style="cursor:pointer"' : ''}`);
+    else if (isle) {
+      s += rect(b, `fill="${isle === 'cheese' ? COLD : '#f3e6cf'}" stroke="${INK}" stroke-width="1.1" class="${live ? 'ecspot' : 'fx'}" data-island="${esc(it.id)}"${live ? ' style="cursor:pointer"' : ''}`);
+      // its four sides, like a roof seen from above: each one opens on its own
+      const m = Math.min(b.w, b.h), at = (l, tp, r, bt) => [[b.x + l, b.y + tp], [b.x + b.w - r, b.y + tp], [b.x + b.w - r, b.y + b.h - bt], [b.x + l, b.y + b.h - bt]];
+      const c = at(0, 0, 0, 0), n = top ? [[top.x, top.y], [top.x + top.w, top.y], [top.x + top.w, top.y + top.h], [top.x, top.y + top.h]] : at(m * .24, m * .24, m * .24, m * .24), h = at(m / 2, m / 2, m / 2, m / 2);
+      s += `<path d="${c.map((q, i) => `M${q}L${n[i]}`).join('')}${top ? '' : `M${n.join('L')}Z`}" fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"/>`;
+      if (live) s += (it.v ? 'CBDA' : 'ADBC').split('').map((q, i) => `<path d="M${[c[i], c[(i + 1) % 4], h[(i + 1) % 4], h[i]].join('L')}Z" class="dryspot" data-island="${esc(it.id)}" data-side="${q}"/>`).join('');
+    }
     else if (it.shape) s += path(it.shape, body(it), `fill="${fill}" stroke="#a39a8c" stroke-width=".8" class="fx"`);
     else s += rect(b, `fill="${fill}" stroke="${isShelving(it) ? INK : '#a39a8c'}" stroke-width="${isShelving(it) ? 1.1 : .8}" ${no ? `class="aisle-body" data-fill="${fill}" data-line="${INK}"` : 'class="fx"'}`);
     if (isShelving(it)) {

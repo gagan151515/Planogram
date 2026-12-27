@@ -861,6 +861,7 @@ h1{font-size:50px;color:var(--acc)}
 .secs.look-open .sec .box,.secs.look-open .sec:first-child .box,.secs.look-open .sec:last-child .box{box-shadow:none}
 .secs.look-open .sec .box .bay .shf:not(.drop){background:none}
 .secs.look-open .sec:not(:first-child) .bay::before{display:none}
+.side-tg button{display:flex;align-items:center;gap:7px}.side-tg svg{fill:none;stroke:currentColor;flex:none}.side-tg b{font-weight:500;opacity:.7}
 .part-tg button .ic{width:15px;height:15px}
 .dryspot{fill:transparent;cursor:pointer}.dryspot:hover{fill:rgba(138,42,42,.1)}
 

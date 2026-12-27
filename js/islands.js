@@ -14,6 +14,12 @@ const newSide = (look, w) => [{ w, shelves: STEPS[look].steps.map(s => ({ h: s.h
 const lens = it => ({ A: it.len, B: it.len, C: it.dep, D: it.dep });
 export const sideNames = it => (it.v ? { A: 'Left side', B: 'Right side', C: 'Top end', D: 'Bottom end' } : { A: 'Top side', B: 'Bottom side', C: 'Left end', D: 'Right end' });
 
+// a small plan of the box with that side drawn thick
+export const sideIcon = (it, q) => {
+  const [w, h] = it.v ? [11, 16] : [18, 11], d = { t: `M1 1H${w - 1}`, b: `M1 ${h - 1}H${w - 1}`, l: `M1 1V${h - 1}`, r: `M${w - 1} 1V${h - 1}` }[(it.v ? { A: 'l', B: 'r', C: 't', D: 'b' } : { A: 't', B: 'b', C: 'l', D: 'r' })[q]];
+  return `<svg width="${w}" height="${h}" viewBox="-1 -1 ${w + 2} ${h + 2}" aria-hidden="true"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" opacity=".45"/><path d="${d}" stroke-width="3"/></svg>`;
+};
+
 // [{ id, title, look, it, rec, make }]: rec is null until the island is opened. make() returns the record, creates it
 // if needed, and makes the shelves as wide as the box is now.
 export function islandsOf(st) {
