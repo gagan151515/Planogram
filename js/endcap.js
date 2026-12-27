@@ -141,7 +141,7 @@ export function endcapScreen(node) {
       const bar = el(`<div class="selbar card"><span class="nm">Sign holder</span><button class="szb" data-edit>${icon('pencil')} Type on the sign</button></div>`);
       document.body.appendChild(bar);
       const r = n.getBoundingClientRect(), bw = bar.offsetWidth;
-      bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+      bar.style.left = Math.max(72, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
       bar.style.top = Math.max(8, r.top - bar.offsetHeight - 10) + 'px';
       bar.addEventListener('pointerdown', e => e.stopPropagation());
       $('[data-edit]', bar).addEventListener('click', () => signDialog(it));
@@ -154,7 +154,7 @@ export function endcapScreen(node) {
       <button class="szb" data-size title="Width × height on the shelf${it.est ? ' (estimated, click to correct)' : ''}">${Math.round(itemW(it))} × ${Math.round(itemH(it))} cm${it.est ? ' ~' : ''}</button></div>`);
     document.body.appendChild(bar);
     const r = n.getBoundingClientRect(), bw = bar.offsetWidth;
-    bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+    bar.style.left = Math.max(72, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
     bar.style.top = Math.max(8, r.top - bar.offsetHeight - 10) + 'px';
     bar.addEventListener('pointerdown', e => e.stopPropagation());
     $$('[data-f]', bar).forEach(b => b.addEventListener('click', () => setF(it, it.f + +b.dataset.f)));
