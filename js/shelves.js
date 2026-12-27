@@ -186,7 +186,7 @@ export function shelfEditor(cfg) {
       <button data-a="del" aria-label="Delete">${icon('trash-2')}</button>${notHere(p) ? `<div class="why"><b>Not carried here.</b> ${sayHTML(adviceFor(p, cfg.store))}</div>` : ''}</div>`);
     document.body.appendChild(bar);
     const r = node.getBoundingClientRect(), bw = bar.offsetWidth;
-    bar.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+    bar.style.left = Math.max(72, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
     bar.style.top = Math.max(8, r.top - bar.offsetHeight - 8) + 'px';
     bar.addEventListener('pointerdown', e => e.stopPropagation());
     $$('[data-a]', bar).forEach(x => x.addEventListener('click', () => {

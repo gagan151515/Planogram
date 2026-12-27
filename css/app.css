@@ -24,6 +24,17 @@ input,select{font:inherit;color:inherit}
 .screen{position:absolute;inset:0;overflow:hidden;contain:layout paint}
 .screen.over{background:var(--bg)}
 
+/* icon strip on the left of every page (js/rail.js) */
+.railed #app{left:64px}.railed .sync-pill{left:calc(50% + 32px)}
+.rail{position:fixed;left:0;top:0;bottom:0;width:64px;z-index:50;display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px 0;background:#fff;border-right:1px solid var(--line)}
+.rail img{width:40px;height:auto;margin-bottom:18px}
+.rail a{position:relative;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--ink);transition:background .15s}
+.rail a .ic{width:20px;height:20px}
+.rail a:hover{background:var(--soft)}.rail a[aria-current]{background:var(--acc);color:#fff}
+.rail a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.rail-tip{position:absolute;left:54px;top:8px;padding:5px 11px;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;line-height:18px;white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity .15s,transform .15s}
+.rail a:hover .rail-tip,.rail a:focus-visible .rail-tip{opacity:1;transform:none}
+
 /* top bar */
 .top{position:absolute;left:24px;right:24px;top:20px;display:flex;justify-content:space-between;align-items:center;z-index:30;gap:12px}
 .crumb{display:flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:6px 14px 6px 6px;box-shadow:var(--lift);font-size:14px;white-space:nowrap}

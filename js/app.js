@@ -12,6 +12,7 @@ import { ideasScreen } from './ideas.js';
 import { itemsScreen } from './items.js';
 import { fixScreen } from './fixlist.js';
 import { layoutScreen } from './layout.js';
+import { addRail, markRail } from './rail.js';
 
 const app = $('#app');
 let current = null;      // { node, api, route }
@@ -85,6 +86,7 @@ function render() {
   if (!api.ok && api.redirect) { location.replace('#/'); return; }
   app.appendChild(node);
   current = { node, api, route };
+  markRail(route.name);
   transition(prev, current, ctx);
 }
 
@@ -228,6 +230,7 @@ document.addEventListener('visibilitychange', async () => {
     await boot(t => msg && (msg.textContent = t));
     msg && msg.remove();
     syncPill();
+    addRail(nav);
     render();
   } catch (e) {
     console.error(e);
