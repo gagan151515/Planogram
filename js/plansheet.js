@@ -4,7 +4,7 @@
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, lookOf, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, endAt, runLen, fmtLen } from './plan.js';
+import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, lookOf, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, sectionNo, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
 import { cornersOf, inside, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
@@ -60,7 +60,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       if (isBend(it)) {
         // its code goes in the box between the back corner and the middle of the front
         const f = bendFront(it), m = f[f.length >> 1], r = it.at[1] === 'r', l = it.at[0] === 'b', mx = X(m.x), my = Y(m.y), v = o.sideFills && (o.sideFills[no - 1] || [])[0];
-        s += label({ x: r ? mx : b.x, y: l ? my : b.y, w: r ? b.x + b.w - mx : mx - b.x, h: l ? b.y + b.h - my : my - b.y }, `${no}-01`, 9);
+        s += label({ x: r ? mx : b.x, y: l ? my : b.y, w: r ? b.x + b.w - mx : mx - b.x, h: l ? b.y + b.h - my : my - b.y }, `${no}-${two(sectionNo(plan, it, 0))}`, 9);
         if (v) s += `<path d="${line(f)}" pathLength="100" stroke-dasharray="${Math.min(100, v)} 200" fill="none" stroke="${fillHex(v)}" stroke-width="2.5" pointer-events="none"/>`;
         if (live) s += `<path d="${line(bendPoly(it))}Z" class="hit" data-side="A"/>`;
       }
@@ -69,7 +69,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         const q = sides === 2 ? sideAt(it, j) : 'A';
         for (let i = 0; i < it.n; i++) {
           const r = it.v ? { x: b.x + deep * j, y: b.y + step * i, w: deep, h: step } : { x: b.x + step * i, y: b.y + deep * j, w: step, h: deep };
-          const nth = no && endAt(it, false) === 'B' ? it.n - i : i + 1;
+          const nth = no ? sectionNo(plan, it, i) : 0;
           s += rect(r, `fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"`);
           s += label(r, no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `C-${two(codeNo(plan, it) + i)}`, 9);
         }

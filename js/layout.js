@@ -11,7 +11,7 @@ import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
-import { KINDS, LOOKS, lookOf, realFixtures, isBend, joinBend, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, CAP, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -21,6 +21,7 @@ export function layoutScreen(node, route) {
   const st = findStore(route.store);
   if (!st) return { redirect: true };
   let plan = clone(st.planDraft || st.plan || defaultPlan(st));
+  plan.items.forEach(it => { if (isBend(it) && it.one == null) it.one = true; }); // corner shelves from before they could join
   let sel = null, unit = 'ft', recent = { id: null, f: [] }; // recent: the run sizes typed last for this fixture
   try { unit = localStorage.getItem(UKEY) || 'ft'; } catch (e) { /* private mode */ }
   const item = () => plan.items.find(i => i.id === sel);
@@ -587,6 +588,7 @@ export function layoutScreen(node, route) {
         ${bend ? '' : S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
         ${bend ? `<button class="pill flat sm" data-join style="margin-top:12px">${icon('move-diagonal')} Fit between the two shelves</button>` : ''}
         ${bend || it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
+        ${bend ? `<div class="lay-cs">${check('one', 'One aisle with the shelves it touches')}</div>` : ''}<div class="mut lay-note" data-run hidden></div>
         ${aisle && !bend ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${check('cap' + endAt(it, false), it.v ? 'Endcap at the top end' : 'Endcap at the left end')}${check('cap' + endAt(it, true), it.v ? 'Endcap at the bottom end' : 'Endcap at the right end')}</div>` : ''}
         ${!bend && realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-sub">Where it stands</div>
@@ -635,7 +637,12 @@ export function layoutScreen(node, route) {
     const it = item(), b = it && bounds(it);
     const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), a: L(it.a || 0), b: L(it.b || 0), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
     $$('[data-f]', side).forEach(i => { i.value = v[i.dataset.f] ?? ''; });
-    if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); if (!shaping) $('.lay-ttl', side).textContent = titleOf(plan, it); }
+    if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB, one: it.one }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); if (!shaping) $('.lay-ttl', side).textContent = titleOf(plan, it); }
+    const run = it ? runOf(plan, it) : [], note = $('[data-run]', side);
+    if (note) {
+      note.hidden = run.length < 2 && !(isBend(it) && it.one);
+      note.textContent = run.length > 1 ? `Part of one long aisle with ${run.filter(o => o !== it).map(o => o.name || 'a shelf without a name').join(' and ')}.` : 'It touches no wall shelf yet, or that shelf has an endcap, so it is an aisle of its own.';
+    }
   }
   function status() {
     const s = $('.lay-state', side);
@@ -672,6 +679,7 @@ export function layoutScreen(node, route) {
     else if (f === 'no') renumber(plan, it, v);
     else if (f === 'x' || f === 'y') it[f] += v - bounds(it)[f];
     else if (run) Object.assign(it, size);
+    else if (it.kind === 'aisle' && f.startsWith('shel') && !ownHeights(st)) runOf(plan, it).forEach(o => { o[f] = v; }); // shelves run on through the whole aisle
     else it[f] = v;
     if (it) { const b = bounds(it); if (b.w <= plan.w && b.h <= plan.d) clampItem(plan, it); }
     draw(); values();
@@ -683,7 +691,7 @@ export function layoutScreen(node, route) {
   function duplicate(it = item()) {
     base.hist.push();
     const c = { ...clone(it), id: newId(plan), ...(isShelving(it) ? { from: null } : {}) };
-    delete c.had; delete c.pics; if (isShelving(c)) c.name = '';
+    delete c.had; delete c.off; delete c.pics; if (isShelving(c)) c.name = '';
     placeNext(plan, c, it); put(c);
     toast(isShelving(c) ? `${titleOf(plan, c)} added with empty shelves` : `${titleOf(plan, c)} copied. Drag it where it goes.`);
   }
