@@ -6,14 +6,14 @@ import { P, PIDS, shelfUsed } from './data.js';
 import { choices, fits, carried } from './goods.js';
 import { esc, $, $$, dialog, toast } from './util.js';
 import { stackFits } from './shelves.js';
-import { trimRows, cutRows, idsOn } from './flow.js';
+import { trimRows, cutRows, idsOn, wideOf } from './flow.js';
 
 const TARGET = .95;
 const kindOf = p => p.sub ? `${p.cat}|${p.sub}` : p.cat;
 
 // More products than the shelves can hold: keep the ones this store sells most of, in the given order.
 export function bestThatFit(ids, secs, store, facings = 2, share = .9) {
-  const room = secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + Math.max(0, s.w * TARGET - shelfUsed(sh)), 0), 0) * share;
+  const room = secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + Math.max(0, wideOf(s, sh) * TARGET - shelfUsed(sh)), 0), 0) * share;
   const sold = id => (P[id].units ? P[id].units[store] || 0 : 0), keep = new Set();
   let used = 0;
   for (const id of ids.slice().sort((a, b) => sold(b) - sold(a))) { used += P[id].w * facings; if (used > room) break; keep.add(id); }
@@ -153,6 +153,9 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
+// The steps of an island are not all as wide: each one is filled as a section of its own. A view on the real shelves.
+export const stepsOf = secs => secs.flatMap(s => s.shelves.some(sh => sh.w) ? s.shelves.map(sh => ({ w: wideOf(s, sh), shelves: [sh] })) : [s]);
+
 export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, where = 'on any aisle of this store', defCats, scope, store }) {
   const secs = holder.sides[side];
   // products already on any aisle of this store. also: ids that are on its other coolers
@@ -199,14 +202,14 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       const pool = clear ? unionOf([{ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) }, ...others]) : placed;
       const all = ks.flatMap(k => offered.filter(p => C[k].has(p) && may(p) && !pool.has(p.id)).map(p => p.id)
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
-      const fill = $('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs, order = pickForShelves(all, clear ? secs.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ ...sh, blocks: [] })) })) : secs, store, fill, fill === fillRetail ? 2 : 1);
+      const list = stepsOf(secs), fill = $('[name=afs]:checked', d).value === 'retail' ? fillRetail : fillSecs, order = pickForShelves(all, clear ? list.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ ...sh, blocks: [] })) })) : list, store, fill, fill === fillRetail ? 2 : 1);
       let skipped = all.length - order.length;
       hist.push();
       const old = new Set(clear ? [] : secs.flatMap(sec => sec.shelves.flatMap(sh => sh.blocks)));
-      const r = fill(secs, order, { clear });
+      const r = fill(list, order, { clear });
       if (listed && fill === fillRetail) { // brand blocks leave shelves empty here and there: the next best sellers go there
         const on = new Set(secs.flatMap(x => x.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), rest = all.filter(id => !on.has(id));
-        const gaps = fillSecs(secs, bestThatFit(rest, secs, store, 1, .7));
+        const gaps = fillSecs(list, bestThatFit(rest, list, store, 1, .7));
         r.placed += gaps.placed; r.facings += gaps.facings;
         r.left = [];
         skipped = rest.length - gaps.placed;

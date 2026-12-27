@@ -3,7 +3,8 @@ import { findStore, aisleFill, sideFill, secsFill, fillColor, persist } from './
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
 import { fixturesOf } from './fixtures.js';
-import { realFixtures } from './plan.js';
+import { islandsOf } from './islands.js';
+import { realFixtures, lookOf, aislesOf } from './plan.js';
 import { esc, $, $$, toast } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
@@ -14,16 +15,23 @@ export function mapScreen(node, route, ctx = {}) {
   const fills = st.aisles.map(aisleFill);
   const sideFills = st.aisles.map(a => [sideFill(a.sides.A), sideFill(a.sides.B)]);
   const fixtures = fixturesOf(st), real = realFixtures(st);
-  const every = endsOf(st), ends = every.filter(e => !e.cold), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
+  // A frozen island: its freezers and the dry shelves over them are shown and filled apart. dry = the dry part of a side.
+  const isIce = st.aisles.map((a, i) => { const it = real && st.plan && aislesOf(st.plan)[i]; return !!it && lookOf(it) === 'freezer' && a.sides.A[0].shelves.length > 1; });
+  const part = (l, dry) => sideFill(l.map(s => ({ ...s, shelves: dry ? s.shelves.slice(0, -1) : s.shelves.slice(-1) })));
+  st.aisles.forEach((a, i) => { if (isIce[i]) { sideFills[i] = [part(a.sides.A, false), part(a.sides.B, false)]; fills[i] = part([...a.sides.A, ...a.sides.B], false); } });
+  const isles = islandsOf(st).flatMap(x => { const l = x.rec ? Object.values(x.rec.sides).flat() : [], f = dry => l.length ? secsFill(l.map(s => ({ ...s, shelves: s.shelves.filter(sh => !!sh.dry === dry) }))) : 0; return x.look === 'cheese' ? [{ ...x, part: '', fill: f(false) }, { ...x, part: 'dry', title: `${x.title} · dry on top`, fill: f(true) }] : [{ ...x, part: '', fill: f(false) }]; });
+  const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${fixtures.some(f => f.kind === 'cooler' && !f.no) ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
   <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
     <div class="mut" style="margin:20px 0 4px;font-size:13px">Aisles</div>
-    <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>`).join('')}
+    <div class="alist">${st.aisles.map((a, i) => `<button class="arow" data-aisle="${a.num}"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)}</span><span class="bar"><i style="width:${Math.min(100, fills[i])}%;background:${fillColor(fills[i])}"></i></span><span class="pct mut">${fills[i]}%</span></button>${isIce[i] ? `<button class="arow" data-aisle="${a.num}" data-part="dry"><span class="num">${a.num}</span><span class="lbl">${esc(a.name || 'Aisle ' + a.num)} · dry on top</span><span class="mut" style="font-size:13px">${part([...a.sides.A, ...a.sides.B], true)}%</span></button>` : ''}`).join('')}
       ${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : real ? 'section' : 'bay'; return `<button class="arow" data-go="${f.kind}" data-no="${f.no}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(f.title)}</span><span class="mut" style="font-size:13px">${n} ${u}${n > 1 ? 's' : ''} · ${f.kind === 'cooler' ? secsFill(f.secs()) : sideFill(f.secs())}%</span></button>`; }).join('')}
     </div>
+    ${ices.length || isles.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Islands</div>
+    <div class="alist">${ices.map(e => `<button class="arow" data-end="${e.key}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${endInfo[e.key].fill}%</span></button>`).join('')}${isles.map(x => `<button class="arow" data-island="${x.id}"${x.part ? ' data-part="dry"' : ''}><span class="num${x.look === 'cheese' && !x.part ? ' cool' : ''}">${icon(x.look === 'cheese' && !x.part ? 'snowflake' : x.look === 'bakery' ? 'croissant' : 'shopping-bag')}</span><span class="lbl">${esc(x.title)}</span><span class="mut" style="font-size:13px">${x.fill}%</span></button>`).join('')}</div>` : ''}
     ${colds.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Cooler endcaps</div>
     <div class="alist">${colds.map(e => `<button class="arow" data-end="${e.key}"><span class="num cool">${icon('snowflake')}</span><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${endInfo[e.key].fill}%</span></button>`).join('')}</div>` : ''}
     ${ends.length ? `<div class="mut" style="margin:20px 0 4px;font-size:13px">Endcaps</div>
@@ -36,9 +44,9 @@ export function mapScreen(node, route, ctx = {}) {
   const tip = $('.tip', node), card = $('.map-card', node);
   const born = performance.now();
 
-  const openSide = (n, side, rectNode) => {
+  const openSide = (n, side, rectNode, dry) => {
     const r = rectNode ? rectNode.getBoundingClientRect() : null;
-    nav(`#/store/${st.id}/aisle/${n}/${side}`, { kind: r ? 'zoom-in' : '', focus: r });
+    nav(`#/store/${st.id}/aisle/${n}/${side}${dry ? '/dry' : ''}`, { kind: r ? 'zoom-in' : '', focus: r });
   };
   const wide = n => { const b = $(`[data-aisle="${n}"] .aisle-body`, card).getBoundingClientRect(); return b.width > b.height; }; // runs side to side
   const go = (kind, no) => {
@@ -47,11 +55,11 @@ export function mapScreen(node, route, ctx = {}) {
   };
 
   $$('.hit', card).forEach(h => {
-    const n = +h.closest('[data-aisle]').dataset.aisle, side = h.dataset.side, a = st.aisles[n - 1];
+    const n = +h.closest('[data-aisle]').dataset.aisle, side = h.dataset.side, a = st.aisles[n - 1], dry = !!h.dataset.part;
     h.addEventListener('mouseenter', () => {
       if (performance.now() - born < 900) return; // ignore while zooming in
-      const f = sideFill(a.sides[side]);
-      tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">Aisle ${n} · Side ${side}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A on the top side, B on the bottom side' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
+      const f = isIce[n - 1] ? part(a.sides[side], dry) : sideFill(a.sides[side]);
+      tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">${isIce[n - 1] ? `${dry ? 'Dry on top' : 'Frozen'} · Side ${side}` : `Aisle ${n} · Side ${side}`}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A on the top side, B on the bottom side' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
       const r = h.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
       if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
@@ -61,7 +69,7 @@ export function mapScreen(node, route, ctx = {}) {
       highlight(n);
     });
     h.addEventListener('mouseleave', () => { tip.classList.remove('on'); highlight(null); });
-    h.addEventListener('click', () => openSide(n, side, h));
+    h.addEventListener('click', () => openSide(n, side, h, dry));
   });
   $$('[data-end]', node).forEach(z => {
     const i = endInfo[z.dataset.end], onMap = !!z.closest('svg'), spot = $(`.ecspot[data-end="${i.key}"]`, card);
@@ -69,7 +77,7 @@ export function mapScreen(node, route, ctx = {}) {
     z.addEventListener('mouseenter', () => {
       spot && spot.classList.add('hl');
       if (!onMap || performance.now() - born < 900) return;
-      tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.cold ? `Chilled drinks, ${i.fill}% full` : i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open endcap ${icon('arrow-right')}</div>`;
+      tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.ice ? `Freezer turned sideways, ${i.fill}% full` : i.cold ? `Chilled drinks, ${i.fill}% full` : i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open ${i.ice ? 'freezer' : 'endcap'} ${icon('arrow-right')}</div>`;
       const r = z.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
       if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
@@ -77,6 +85,21 @@ export function mapScreen(node, route, ctx = {}) {
       tip.classList.add('on');
     });
     z.addEventListener('mouseleave', () => { tip.classList.remove('on'); spot && spot.classList.remove('hl'); });
+  });
+  $$('[data-island]', node).forEach(z => {
+    const x = isles.find(i => i.id === z.dataset.island && i.part === (z.dataset.part || '')), spot = $(`.ecspot[data-island="${x.id}"]`, card);
+    z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/A${x.part ? '/dry' : ''}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
+    z.addEventListener('mouseenter', () => {
+      spot.classList.add('hl');
+      if (!z.closest('svg') || performance.now() - born < 900) return;
+      tip.innerHTML = `<b style="font-size:18px">${esc(x.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${x.part ? 'Dry shelf' : x.look === 'cheese' ? 'Open cooler with steps' : 'Wooden steps'}, ${x.fill}% full. Shop from 4 sides.</div><div class="pill ac">Open ${icon('arrow-right')}</div>`;
+      const r = spot.getBoundingClientRect(), nr = node.getBoundingClientRect();
+      let left = r.right + 14 - nr.left;
+      if (left + 260 > nr.width - 370) left = r.left - 264 - nr.left;
+      tip.style.left = left + 'px'; tip.style.top = Math.max(90, r.top + r.height / 2 - 60 - nr.top) + 'px';
+      tip.classList.add('on');
+    });
+    z.addEventListener('mouseleave', () => { tip.classList.remove('on'); spot.classList.remove('hl'); });
   });
   $$('[data-promo]', node).forEach(b => b.addEventListener('click', () => {
     const e = ends.find(x => x.key === b.dataset.promo), rec = e.make(), top = $('.side-panel', node).scrollTop;
@@ -88,7 +111,7 @@ export function mapScreen(node, route, ctx = {}) {
   $$('[data-go]', node).forEach(z => z.addEventListener('click', e => { e.stopPropagation(); go(z.dataset.go, +z.dataset.no || 0); }));
   $$('.arow[data-aisle]', node).forEach(r => {
     const n = +r.dataset.aisle;
-    r.addEventListener('click', () => openSide(n, 'A', $(`[data-aisle="${n}"] .hit[data-side="A"]`, card)));
+    r.addEventListener('click', () => openSide(n, 'A', $(`[data-aisle="${n}"] .hit[data-side="A"]${r.dataset.part ? '[data-part]' : ''}`, card), !!r.dataset.part));
     r.addEventListener('mouseenter', () => highlight(n));
     r.addEventListener('mouseleave', () => highlight(null));
   });

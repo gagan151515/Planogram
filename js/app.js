@@ -31,8 +31,9 @@ export function nav(hash, ctx = {}) {
 function parse() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'store' && parts[1]) {
-    if (parts[2] === 'aisle') return { name: 'aisle', store: parts[1], aisle: +parts[3] || 1, side: parts[4] === 'B' ? 'B' : 'A' };
+    if (parts[2] === 'aisle') return { name: 'aisle', store: parts[1], aisle: +parts[3] || 1, side: parts[4] === 'B' ? 'B' : 'A', part: parts[5] || '' };
     if (parts[2] === 'end') return { name: 'end', store: parts[1], end: parts[3] || '' };
+    if (parts[2] === 'island') return { name: 'island', store: parts[1], id: parts[3] || '', side: 'BCD'.includes(parts[4] || '-') ? parts[4] : 'A', part: parts[5] || '' };
     if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1], no: +parts[3] || 0 };
     if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1], no: +parts[3] || 0 };
     if (parts[2] === 'layout') {
@@ -53,7 +54,7 @@ function parse() {
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, endcap: endcapScreen, history: historyScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen };
 
 // The pages visited in this tab, so Back returns to the page you came from.
 const trail = (() => { try { return JSON.parse(sessionStorage.getItem('planogram.trail') || '[]'); } catch (e) { return []; } })();

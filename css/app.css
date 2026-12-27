@@ -741,7 +741,7 @@ h1{font-size:50px;color:var(--acc)}
 .it-menu input[type=checkbox],.it-menu input[type=radio]{accent-color:var(--acc);width:15px;height:15px;flex:none}
 .it-link{display:inline-flex;align-items:center;gap:4px;color:var(--acc);font-size:13px;font-weight:500;padding:4px 0}
 .it-link:hover{text-decoration:underline}
-.it-link .ic{width:13px;height:13px}
+.it-link .ic{width:13px;height:13px}.it-link[hidden]{display:none}
 .it-wrap{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line);scrollbar-width:thin}
 .it-wrap table{width:100%;min-width:1420px;border-collapse:separate;border-spacing:0;font-size:14px}
 .it-wrap th{height:1px;position:sticky;top:0;z-index:2;background:var(--soft);padding:0;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
@@ -841,6 +841,28 @@ h1{font-size:50px;color:var(--acc)}
 .secs.look-case .sec .box .bay .shf:not(.drop){background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,0) 22px)}
 .secs.look-case .sec .bay::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--k)*11.4px);background:linear-gradient(rgba(35,38,40,.28),rgba(35,38,40,.42));border-top:2px solid rgba(35,38,40,.6);pointer-events:none;z-index:3}
 .secs.look-case .sec:not(:last-child) .box::after{top:calc(var(--k)*18px);bottom:calc(var(--k)*38.4px);right:-2px;width:4px;background:rgba(140,152,157,.55)}
+
+/* the cheese island and the bakery, drawn to scale: steps that get narrower toward the top, the back wall behind them (js/islands.js) */
+.secs.look-steps{align-items:safe center;justify-content:safe center;padding:0 40px 6px}
+.secs.look-steps .sec .box{height:100%;border-radius:0;box-shadow:none;background:none;padding:calc(var(--k)*6px) 0 calc(var(--k)*var(--base)*1px);position:relative}
+.secs.look-steps .sec .box .bay{background:none;border:0;border-radius:0;box-shadow:none;padding:0;position:relative;height:auto}
+.secs.look-steps .sec .box .bay .shf{background:none;border:0;overflow:visible}
+.secs.look-steps .sec .box .bay .shf::before{content:"";position:absolute;inset:0 calc(var(--k)*9px) 10px;pointer-events:none;background:var(--riser)}
+.secs.look-steps .sec .box .bay .shf:first-child::before{background:none}
+.secs.look-steps .sec .box .bay .shf .row{position:relative}
+.secs.look-steps .sec .box .bay .shf::after{background:var(--edge)}
+.secs.look-steps .sec .box .bay .shf.drop{background:rgba(138,42,42,.14)}
+.secs.look-steps .sec .box::after{content:"";display:block;position:absolute;inset:auto 0 0;width:auto;max-height:none;height:calc(var(--k)*var(--base)*1px);pointer-events:none;background:var(--foot)}
+.look-cheese{--riser:linear-gradient(#0e0f10,#2b2e30);--edge:linear-gradient(#e6eaec,#8d9397 40%,#4b5054);--foot:linear-gradient(#34383a,#1f2223 30%,#c9ccce 31% 37%,#232628 38% 78%,#0b0b0b 79%)}
+.look-bakery{--riser:linear-gradient(#5b3f21,#83603a);--edge:linear-gradient(#e3c48f,#b98548 55%,#9c6c36);--foot:linear-gradient(90deg,transparent 4%,#1a1816 4% 96%,transparent 96%)}
+.secs.look-steps .shf .gauge{right:-34px;top:auto;bottom:12px;background:none}
+/* the dry shelves over a frozen island: open on both sides, on posts */
+.secs.look-open .sec .box{background:linear-gradient(90deg,transparent calc(50% - 7px),#7d8286 calc(50% - 7px),#a3a8ac 50%,#7d8286 calc(50% + 7px),transparent calc(50% + 7px));padding:6px 0 26px}
+.secs.look-open .sec .box,.secs.look-open .sec:first-child .box,.secs.look-open .sec:last-child .box{box-shadow:none}
+.secs.look-open .sec .box .bay .shf:not(.drop){background:none}
+.secs.look-open .sec:not(:first-child) .bay::before{display:none}
+.part-tg button .ic{width:15px;height:15px}
+.dryspot{fill:transparent;cursor:pointer}.dryspot:hover{fill:rgba(138,42,42,.1)}
 
 /* product tray: choices scroll on their own, so the search box stays */
 .tray .bar1{overflow:visible}

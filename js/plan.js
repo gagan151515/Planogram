@@ -42,7 +42,15 @@ export const LOOKS = {
   aisle: { shelves: 'Shelves', freezer: 'Glass-top freezer' },
   multideck: { fridge: 'Open fridge', case: 'Open cooler, black case', counter: 'Service counter' },
   cooler: { glass: 'Glass doors' },
+  box: { plain: 'Plain', cheese: 'Cheese island', bakery: 'Bakery steps' }, // js/islands.js
 };
+// Where the dry shelves hang over a frozen island or the cheese island, on the plan. GUESS: 2 ft deep on a frozen island.
+export function dryTop(it) {
+  const look = lookOf(it), b = body(it);
+  if (it.kind === 'aisle' && look === 'freezer' && it.sides !== 1 && it.shelves > 1) { const d = Math.min(2 * FT, it.dep / 2); return it.v ? { x: b.x + (b.w - d) / 2, y: b.y, w: d, h: b.h } : { x: b.x, y: b.y + (b.h - d) / 2, w: b.w, h: d }; }
+  if (it.kind === 'box' && look === 'cheese') { const c = Math.min(62, b.w * .34, b.h * .34); return { x: b.x + c, y: b.y + c, w: b.w - 2 * c, h: b.h - 2 * c }; }
+  return null;
+}
 // Stores whose fridges, service counters and freezers open one by one and look like the real ones. The other stores
 // keep one multideck and plain aisles until that is asked for: add their id here then. Glass coolers do it in every store.
 const REAL = ['s3']; // LFM Pitt Meadows
@@ -61,6 +69,7 @@ export function lookOf(it) {
   if (it.look && Object.hasOwn(LOOKS[it.kind] || {}, it.look)) return it.look;
   if (it.kind === 'aisle') return /freezer|frozen/i.test(it.name || '') ? 'freezer' : 'shelves';
   if (it.kind === 'multideck') return /counter/i.test(it.name || '') ? 'counter' : /dairy|drinks/i.test(it.name || '') ? 'case' : 'fridge';
+  if (it.kind === 'box') return /cheese/i.test(it.name || '') ? 'cheese' : /^bakery$/i.test((it.name || '').trim()) ? 'bakery' : 'plain';
   return 'glass';
 }
 // Outline of a corner shelf in the box x, y, w, h: its back fills the corner `at`, its front faces the opposite one.
@@ -109,10 +118,12 @@ export const body = it => ({ x: it.x, y: it.y, w: it.v ? it.dep : runLen(it), h:
 // Which side (A or B) an aisle has at the left or top (far = false) or at the right or bottom (far = true). Same for its ends.
 export const sideAt = (it, far) => !!it.flipS === !!far ? 'A' : 'B';
 export const endAt = (it, far) => !!it.flipE === !!far ? 'A' : 'B';
-// Endcaps sit on the ends of an aisle: capA = it has one on end A, capB = on end B.
+// Endcaps sit on the ends of an aisle: capA = it has one on end A, capB = on end B. capD = how far they stick out: on a
+// frozen island they are freezers that stand sideways across the ends.
+export const capOf = it => it.capD || CAP;
 export function caps(it) {
   if (it.kind !== 'aisle') return [];
-  const b = body(it), out = [];
+  const b = body(it), out = [], CAP = capOf(it);
   const a = endAt(it, false), z = endAt(it, true);
   if (it['cap' + a]) out.push(it.v ? { end: a, x: b.x, y: b.y - CAP, w: b.w, h: CAP } : { end: a, x: b.x - CAP, y: b.y, w: CAP, h: b.h });
   if (it['cap' + z]) out.push(it.v ? { end: z, x: b.x, y: b.y + b.h, w: b.w, h: CAP } : { end: z, x: b.x + b.w, y: b.y, w: CAP, h: b.h });
@@ -415,7 +426,7 @@ function buildAisle(st, it) {
   delete it.heights;
   return out;
 }
-// Work out the planograms a layout needs. Changes nothing: returns { plan, aisles, doors, bays, ends }.
+// Work out the planograms a layout needs. Changes nothing: returns { plan, aisles, doors, bays, ends, islands }.
 // Planograms on the ends of an aisle (aisle.ends) go along with the aisle; js/ends.js has the details.
 export function buildStore(st, src) {
   const plan = JSON.parse(JSON.stringify(src)), doors = [], bays = [];
@@ -436,17 +447,19 @@ export function buildStore(st, src) {
   run('multideck', st.multideck.sides.A, bays);
   const before = st.plan ? endcapsOf(st.plan) : [];
   const ends = endcapsOf(plan).map(it => (st.ends || [])[before.findIndex(o => o.id === it.id)] || null);
-  return { plan, aisles, doors, bays, ends };
+  const islands = Object.fromEntries(Object.entries(st.islands || {}).filter(([id]) => plan.items.some(it => it.id === id && it.kind === 'box')));
+  return { plan, aisles, doors, bays, ends, islands };
 }
 const allSecs = (aisles, doors, bays, ends) => [...aisles.flatMap(a => [...a.sides.A, ...a.sides.B, ...Object.values(a.ends || {}).flatMap(e => e.sides.A)]), ...doors, ...bays, ...(ends || []).flatMap(e => e ? e.sides.A : [])];
 const countBlocks = secs => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0);
 // Shelves with more than fits. Products may cross sections on an aisle or a fridge, not between doors or on an endcap.
 const countOver = (aisles, doors, bays, ends, widthOf) => [...aisles.flatMap(a => [a.sides.A, a.sides.B, ...Object.values(a.ends || {}).map(e => e.sides.A)]), ...doors.map(d => [d]), bays, ...(ends || []).map(e => e ? e.sides.A : [])].reduce((t, l) => t + overRows(l, widthOf), 0);
+const onIslands = l => countBlocks(Object.values(l || {}).flatMap(r => Object.values(r.sides).flat()));
 // What making this layout final would do to the planograms.
 export function changes(st, plan, widthOf) {
   const b = buildStore(st, plan), now = allSecs(st.aisles, st.cooler.doors, st.multideck.sides.A, st.ends), next = allSecs(b.aisles, b.doors, b.bays, b.ends);
   return {
-    removed: countBlocks(now) - countBlocks(next),
+    removed: countBlocks(now) - countBlocks(next) + onIslands(st.islands) - onIslands(b.islands),
     over: Math.max(0, countOver(b.aisles, b.doors, b.bays, b.ends, widthOf) - countOver(st.aisles, st.cooler.doors, st.multideck.sides.A, st.ends, widthOf)),
     aisles: [st.aisles.length, b.aisles.length], doors: [st.cooler.doors.length, b.doors.length], bays: [st.multideck.sides.A.length, b.bays.length],
   };
@@ -457,6 +470,7 @@ export function applyPlan(st, plan) {
   st.cooler.doors = b.doors;
   st.multideck.sides.A = b.bays;
   if (b.ends.some(Boolean)) st.ends = b.ends; else delete st.ends;
+  if (Object.keys(b.islands).length) st.islands = b.islands; else delete st.islands;
   st.plan = { ...b.plan, finalAt: new Date().toISOString() };
   delete st.planDraft;
 }
@@ -510,7 +524,7 @@ export function readPlan(text, st) {
       const from = seen[it.kind] + 1;
       if (from <= have[it.kind]) { it.from = from; if (it.kind !== 'aisle') it.had = Math.min(it.n, have[it.kind] - from + 1); }
       seen[it.kind] += it.kind === 'aisle' ? 1 : it.n;
-      if (it.kind === 'aisle') { it.sides = o.sides === 1 ? 1 : 2; it.capA = !!o.capA; it.capB = !!o.capB; }
+      if (it.kind === 'aisle') { it.sides = o.sides === 1 ? 1 : 2; it.capA = !!o.capA; it.capB = !!o.capB; if (Number.isFinite(o.capD)) it.capD = num(o.capD, 30, 305); }
       if (it.kind === 'aisle' && Object.hasOwn(CORNER_AT, o.at)) Object.assign(it, { at: o.at, front: Object.hasOwn(CORNER_FRONT, o.front) ? o.front : 'straight', a: num(o.a, 10, 305, 2 * FT), b: num(o.b, 10, 305, 2 * FT), one: o.one !== false, n: 1, sides: 1, capA: false, capB: false });
       if (it.kind === 'aisle' && o.heights && ownHeights(st)) {
         const side = l => (Array.isArray(l) ? l : []).slice(0, it.n).map(hs => Array.isArray(hs) && hs.length && hs.length <= 12 && hs.every(h => h >= 8 && h <= 250) ? hs.map(Number) : null);

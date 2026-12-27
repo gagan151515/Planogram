@@ -66,7 +66,7 @@ export function itemsScreen(node) {
       <button class="pill flat" data-h="no" aria-haspopup="dialog"></button>
       <div class="it-sum"></div>
     </div>
-    <div class="it-chips" role="group" aria-label="Filters that are on" hidden></div>
+    <div class="it-chips" role="group" aria-label="Filters and sorting that are on" hidden></div>
     <div class="it-wrap"><table><thead></thead><tbody></tbody></table><div class="it-none mut">Loading the products…</div></div>
   </div>`;
   bindNav(node, nav);
@@ -140,10 +140,12 @@ export function itemsScreen(node) {
     return [...(view.q ? [['q', 'Search', view.q]] : []),
       ...[NAME, PLU].filter(c => view.text[c]).map(c => ['c' + c, label(c), view.text[c]]),
       ...[CAT, SUB, TIP].filter(c => view.pick[c]).map(c => ['c' + c, label(c), some(view.pick[c])]),
-      ...[['yes', 'Carried by'], ['no', 'Not carried by']].flatMap(([v, l]) => picked(v).map(i => ['s' + i, l, names[i]]))];
+      ...[['yes', 'Carried by'], ['no', 'Not carried by']].flatMap(([v, l]) => picked(v).map(i => ['s' + i, l, names[i]])),
+      ...(view.sort ? [['sort', 'Sorted by', `${label(view.sort.col)}, ${view.sort.col === TIP ? 'best chances first' : (view.sort.col === PLU ? ['low to high', 'high to low'] : ['A to Z', 'Z to A'])[view.sort.dir < 0 ? 1 : 0]}`]] : [])];
   }
   function clear(k) {
-    if (k === 'all') Object.assign(view, { q: '', text: {}, pick: {}, store: {} });
+    if (k === 'all') Object.assign(view, { q: '', text: {}, pick: {}, store: {}, sort: null });
+    else if (k === 'sort') view.sort = null;
     else if (k === 'q') view.q = '';
     else if (k[0] === 's') delete view.store[k.slice(1)];
     else { delete view.text[k.slice(1)]; delete view.pick[k.slice(1)]; }
@@ -157,7 +159,7 @@ export function itemsScreen(node) {
     $('.it-sum', node).innerHTML = `<b>${shown.length.toLocaleString()} ${shown.length === 1 ? 'item' : 'items'}</b>`;
     const on = filtersOn(), chips = $('.it-chips', node);
     chips.hidden = !on.length;
-    chips.innerHTML = on.map(([k, label, what]) => `<button class="chip" data-off="${k}" title="Remove this filter" aria-label="Remove the filter ${esc(label)}: ${esc(what)}"><span>${esc(label)}: <b>${esc(what)}</b></span>${icon('x')}</button>`).join('') + `<button class="pill ac sm" data-off="all">${icon('x')} Clear all filters</button>`;
+    chips.innerHTML = on.map(([k, label, what]) => `<button class="chip" data-off="${k}" title="Remove" aria-label="Remove ${esc(label)}: ${esc(what)}"><span>${esc(label)}: <b>${esc(what)}</b></span>${icon('x')}</button>`).join('') + `<button class="pill ac sm" data-off="all">${icon('x')} Clear all</button>`;
     placeMenu(on);
   }
   wrap.addEventListener('scroll', () => { if (drawn < shown.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 2500) more(); });
@@ -173,11 +175,13 @@ export function itemsScreen(node) {
     if (h) { const same = menu && menu.key === h.dataset.h; closeMenu(); if (!same) openMenu(h); }
   });
 
-  // Under its button, which moves down when the row of filters appears. "Clear this filter" shows only when it is on.
+  // Under its button, which moves down when the row of filters appears. "Clear this filter" and "Clear sorting" show only when they are on.
   function placeMenu(on) {
     if (!menu) return;
-    const { box } = menu, r = $(`[data-h="${menu.key}"]`, node).getBoundingClientRect(), n = node.getBoundingClientRect(), off = $('[data-off]', box);
-    if (off) off.parentNode.hidden = !on.some(f => f[0] === off.dataset.off);
+    const { box } = menu, r = $(`[data-h="${menu.key}"]`, node).getBoundingClientRect(), n = node.getBoundingClientRect();
+    for (const b of $$('[data-off]', box)) b.hidden = b.dataset.off === 'sort' ? !view.sort || String(view.sort.col) !== menu.key : !on.some(f => f[0] === b.dataset.off);
+    const row = $('.it-off', box);
+    if (row) row.hidden = $$('[data-off]', row).every(b => b.hidden);
     box.style.top = r.bottom - n.top + 6 + 'px';
     box.style.left = Math.max(12, Math.min(r.left - n.left, n.width - box.offsetWidth - 28)) + 'px';
   }
@@ -204,7 +208,7 @@ export function itemsScreen(node) {
         + `<div class="it-opts">${[...n].sort(order).map(([v, c]) => `<label><input type="checkbox" value="${esc(v)}"${!on || on.has(v) ? ' checked' : ''}> <span>${esc(v)}</span><em>${c.toLocaleString()}</em></label>`).join('')}</div>`
         + links(col === TIP ? [['data-sort="-1"', 'Best chances first']] : [['data-sort="1"', 'Sort A to Z'], ['data-sort="-1"', 'Sort Z to A']]);
     }
-    if (!many) box.insertAdjacentHTML('beforeend', `<div class="it-az"><button class="it-link" data-off="${st != null ? key : 'c' + key}">${icon('x')} Clear this filter</button></div>`);
+    if (!many) box.insertAdjacentHTML('beforeend', `<div class="it-az it-off"><button class="it-link" data-off="${st != null ? key : 'c' + key}">${icon('x')} Clear this filter</button><button class="it-link" data-off="sort">${icon('x')} Clear sorting</button></div>`);
     node.appendChild(box);
     menu = { key, box };
     placeMenu(filtersOn());

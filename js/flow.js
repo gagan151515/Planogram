@@ -12,7 +12,9 @@ export function runsOf(secs) {
 }
 export const runAt = (secs, si) => runsOf(secs).find(r => r.includes(si));
 const lenOf = (sh, widthOf) => sh.blocks.reduce((t, b) => t + widthOf(b.id) * b.f, 0);
-export const rowCap = (secs, run) => run.reduce((t, si) => t + secs[si].w, 0);
+// A shelf is as wide as its section, unless it has its own width (the steps of an island).
+export const wideOf = (sec, sh) => sh.w || sec.w;
+export const rowCap = (secs, run, i) => run.reduce((t, si) => t + (i == null ? secs[si].w : wideOf(secs[si], secs[si].shelves[i])), 0);
 export const rowUsed = (secs, run, i, widthOf) => run.reduce((t, si) => t + lenOf(secs[si].shelves[i], widthOf), 0);
 
 // Where each section's products start on shelf i, in cm from the start of the run: { si: { sec, x, len } }.
@@ -54,14 +56,14 @@ export function coverOf(secs, widthOf) {
   return used.map((u, si) => Math.round(100 * u / (secs[si].w * secs[si].shelves.length)));
 }
 // Shelves that hold more than fits.
-export const overRows = (secs, widthOf) => runsOf(secs).reduce((t, run) => t + secs[run[0]].shelves.filter((sh, i) => rowUsed(secs, run, i, widthOf) > rowCap(secs, run) + .01).length, 0);
+export const overRows = (secs, widthOf) => runsOf(secs).reduce((t, run) => t + secs[run[0]].shelves.filter((sh, i) => rowUsed(secs, run, i, widthOf) > rowCap(secs, run, i) + .01).length, 0);
 
 // Take facings off the shelves that hold too much, always from the product with the most, until they fit.
 // Every product keeps at least one. `may` limits which products can shrink. Returns how many facings came off.
 export function trimRows(secs, widthOf, may = () => true) {
   let off = 0;
   runsOf(secs).forEach(run => secs[run[0]].shelves.forEach((sh, i) => {
-    const cap = rowCap(secs, run);
+    const cap = rowCap(secs, run, i);
     let used = rowUsed(secs, run, i, widthOf);
     while (used > cap + .01) {
       const b = run.flatMap(si => secs[si].shelves[i].blocks).filter(x => x.f > 1 && may(x)).sort((p, q) => q.f - p.f || widthOf(q.id) - widthOf(p.id))[0];
@@ -78,7 +80,7 @@ export function cutRows(secs, widthOf) {
   const gone = [];
   let facings = 0;
   runsOf(secs).forEach(run => secs[run[0]].shelves.forEach((sh, i) => {
-    let room = rowCap(secs, run) + .01, full = false;
+    let room = rowCap(secs, run, i) + .01, full = false;
     run.forEach(si => {
       const shelf = secs[si].shelves[i];
       shelf.blocks = shelf.blocks.filter(b => {
@@ -94,7 +96,7 @@ export function cutRows(secs, widthOf) {
 }
 // The products that are really on the shelves, without what runs past the end. Changes nothing.
 export function idsOn(secs, widthOf) {
-  const copy = secs.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ h: sh.h, blocks: (sh.blocks || []).map(b => ({ ...b })) })) }));
+  const copy = secs.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ h: sh.h, w: sh.w, blocks: (sh.blocks || []).map(b => ({ ...b })) })) }));
   cutRows(copy, widthOf);
   return copy.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)));
 }

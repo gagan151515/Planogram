@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { islandsOf, findIsland, sideNames } from '../js/islands.js';
+import { frozenUnits, coolerIds, aisleIds } from '../js/fixtures.js';
+import { endsOf } from '../js/ends.js';
+import { applyPlan, changes, newItem, lookOf, runLen, bounds, readPlan, dryTop } from '../js/plan.js';
+import { overRows, cutRows } from '../js/flow.js';
+import { stepsOf } from '../js/autofill.js';
+
+const width = () => 10;
+const put = (plan, kind, o) => { const it = Object.assign(newItem(plan, kind), o); plan.items.push(it); return it; };
+const block = (id, f = 1) => ({ id, f });
+function store(id = 's3') {
+  const plan = { w: 4000, d: 2000, items: [], notes: [] };
+  put(plan, 'aisle', { name: 'Frozen island', x: 500, y: 300, n: 7, secW: 121.92, dep: 182.88, v: true, shelves: 2, shelfH: 34, sides: 2, capA: false, capB: false, from: 1 });
+  put(plan, 'box', { name: 'Cheese island', x: 1500, y: 300, len: 426.72, dep: 182.88, v: false });
+  put(plan, 'box', { name: 'Bakery', x: 2500, y: 300, len: 274.32, dep: 152.4, v: true });
+  put(plan, 'box', { name: 'Bakery corner', x: 3000, y: 300 });
+  const side = q => Array.from({ length: 7 }, (_, i) => ({ w: 121.92, shelves: [{ h: 34, blocks: [block(`d${q}${i}`, 12)] }, { h: 34, blocks: [block(`f${q}${i}`, 12)] }] }));
+  return { id, name: 'Test', plan, aisles: [{ num: 1, name: 'Frozen island', sides: { A: side('A'), B: side('B') } }], cooler: { doors: [] }, multideck: { sides: { A: [] } } };
+}
+const idsIn = l => l.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)));
+
+test('a frozen island becomes units with a sideways one on each end, and keeps every product', () => {
+  const st = store(), it = st.plan.items[0], was = bounds(it), before = idsIn(Object.values(st.aisles[0].sides).flat()).sort();
+  assert.equal(frozenUnits(st, width), true);
+  assert.deepEqual([it.n, it.shelves, it.capA, it.capB], [3, 3, true, true]);
+  const now = bounds(it);
+  for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(was[k] - now[k]) < .01, k);
+  const a = st.aisles[0], after = [...Object.values(a.sides).flat(), ...Object.values(a.ends).flatMap(e => e.sides.A)];
+  assert.deepEqual(idsIn(after).sort(), before);
+  Object.values(a.sides).flat().forEach(s => { assert.ok(s.shelves[2].blocks.every(b => b.id[0] === 'f')); assert.ok(s.shelves.slice(0, 2).every(sh => sh.blocks.every(b => b.id[0] === 'd'))); });
+  assert.ok(Object.values(a.ends).every(e => idsIn(e.sides.A).every(id => id[0] === 'f')));
+  assert.deepEqual(endsOf(st).map(e => [e.ice, e.title]), [[true, 'Frozen island · top end'], [true, 'Frozen island · bottom end']]);
+});
+test('that happens once, only at Pitt Meadows, and never undoes a later choice', () => {
+  const st = store(); frozenUnits(st, width);
+  st.plan.items[0].shelves = 2; const was = JSON.stringify(st);
+  assert.equal(frozenUnits(st, width), false); assert.equal(JSON.stringify(st), was);
+  assert.equal(frozenUnits(store('s4'), width), false);
+});
+test('the layout file keeps the depth of the sideways units', () => {
+  const st = store(); frozenUnits(st, width);
+  const it = readPlan(JSON.stringify(st.plan), st).items[0];
+  assert.equal(it.capD, 91.44); assert.ok(Math.abs(runLen(it) + 2 * it.capD - 853.44) < .01);
+});
+test('the cheese island and the bakery open with four sides of steps', () => {
+  const st = store();
+  assert.deepEqual(st.plan.items.map(lookOf), ['freezer', 'cheese', 'bakery', 'plain']);
+  const [cheese, bakery] = islandsOf(st);
+  const c = cheese.make().sides, b = bakery.make().sides;
+  assert.deepEqual([c.A[0].shelves.length, b.A[0].shelves.length], [4, 5]);
+  assert.deepEqual(c.C[0].shelves.map(sh => !!sh.dry), [true, false, false, false]);
+  assert.deepEqual([c.A[0].w, c.C[0].w], [426.72, 182.88]);
+  for (const s of [c.A[0], c.C[0], b.A[0], b.C[0]]) for (let i = 1; i < s.shelves.length; i++) assert.ok(s.shelves[i - 1].w < s.shelves[i].w);
+  assert.deepEqual(sideNames(bakery.it).A, 'Left side');
+  assert.deepEqual(islandsOf(store('s4')), []);
+});
+test('a step holds what fits its own width', () => {
+  const s = findIsland(store(), store().plan.items[2].id).make().sides.A;
+  const top = s[0].shelves[0];
+  top.blocks = [block('x', Math.floor(top.w / 10) + 1)];
+  assert.equal(overRows(s, width), 1);
+  cutRows(s, width);
+  assert.equal(top.blocks[0].f, Math.floor(top.w / 10));
+  assert.deepEqual(stepsOf(s).map(x => x.w), s[0].shelves.map(sh => sh.w));
+});
+test('an island keeps its products while its box is on the layout, and its steps follow the size', () => {
+  const st = store(), box = st.plan.items[1];
+  const rec = islandsOf(st)[0].make(), top = rec.sides.A[0].shelves[0].w;
+  rec.sides.A[0].shelves[3].blocks = [block('brie')];
+  assert.ok(coolerIds(st, width).has('brie')); assert.ok(aisleIds(st, width).has('brie')); assert.ok(!coolerIds(st, width, rec.sides.A).has('brie'));
+  const plan = JSON.parse(JSON.stringify(st.plan)); plan.items[1].len = box.len / 2;
+  assert.equal(changes(st, plan, width).removed, 0);
+  applyPlan(st, plan);
+  assert.ok(Math.abs(islandsOf(st)[0].make().sides.A[0].shelves[0].w - top / 2) < .01);
+  const gone = JSON.parse(JSON.stringify(st.plan)); gone.items.splice(1, 1);
+  assert.equal(changes(st, gone, width).removed, 1);
+  applyPlan(st, gone); assert.equal(st.islands, undefined);
+});
+test('the dry shelves lie inside their island on the plan', () => {
+  const st = store(); frozenUnits(st, width);
+  st.plan.items.slice(0, 2).forEach(it => { const t = dryTop(it), b = bounds(it); assert.ok(t.w > 0 && t.h > 0 && t.x > b.x && t.x + t.w < b.x + b.w); });
+  assert.equal(dryTop(st.plan.items[2]), null);
+});
