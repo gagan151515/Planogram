@@ -6,7 +6,7 @@ import { fillHex } from './data.js';
 import { esc } from './util.js';
 import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, lookOf, cornerPath, sideAt, endAt, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
-import { cornersOf, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
+import { cornersOf, inside, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
 const INK = '#2a1f1c', RED = '#8a2a2a', COLD = '#e6eceb', ICE = '#2f6f8a', COOL = ['cooler', 'multideck'];
 const two = n => String(n).padStart(2, '0');
@@ -29,7 +29,10 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     }
     return px(b);
   };
-  const taken = plan.items.map(it => px(bounds(it))), names = [];
+  // what a name must not cover; of a fixture with its own outline only that outline, so a name can stand in its cut out corner
+  const taken = plan.items.map(it => ({ ...px(bounds(it)), poly: it.shape && outlinePoly(cornersOf(it.shape, body(it))).map(p => ({ x: ox + p.x * k, y: oy + p.y * k })) })), names = [];
+  const hits = (r, z) => r.x < z.x + z.w && z.x < r.x + r.w && r.y < z.y + z.h && z.y < r.y + r.h
+    && (!z.poly || z.poly.some(p => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) || [0, .25, .5, .75, 1].some(u => [0, .5, 1].some(v => inside(z.poly, r.x + r.w * u, r.y + r.h * v))));
   let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan of ${esc(name)}">`;
   const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
   s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
@@ -71,22 +74,26 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       // in the editor an aisle without a name shows an empty box, to click and type in
       const own = it.name || (no ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = `${fmtLen(runLen(it), o.unit)} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
       // no clear place at that size: smaller in the editor, where you can zoom in, so every aisle has a label to type on
-      const find = q => {
-        const w = (Math.max(t.length * 5.9, size.length * 3.9) + 4) * q, h = (t ? 19 : 9) * q, cx = all.x + all.w / 2, cy = all.y + all.h / 2;
-        const flat = [[cx - w / 2, all.y + all.h + 2 * q, w, h], [cx - w / 2, all.y - h - 2 * q, w, h]], tall = [[all.x + all.w + 2 * q, cy - w / 2, h, w], [all.x - h - 2 * q, cy - w / 2, h, w]];
+      const find = (q, far = 0) => {
+        const w = (Math.max(t.length * 5.9, size.length * 3.9) + 4) * q, h = (t ? 19 : 9) * q, cx = all.x + all.w / 2, cy = all.y + all.h / 2, gap = 2 * q + far;
+        const flat = [[cx - w / 2, all.y + all.h + gap, w, h], [cx - w / 2, all.y - h - gap, w, h]], tall = [[all.x + all.w + gap, cy - w / 2, h, w], [all.x - h - gap, cy - w / 2, h, w]];
         // no clear place in the middle: move it along the fixture
         const room = Math.max(0, (it.v ? all.h : all.w) - w) / 2, along = [.25, -.25, .5, -.5, .75, -.75, 1, -1].flatMap(f => (it.v ? tall : flat).map(([x, y, w, h]) => it.v ? [x, y + f * room, w, h] : [x + f * room, y, w, h]));
-        const spot = (it.v ? [...tall, ...flat] : [...flat, ...tall]).concat(along).map(([x, y, w, h]) => ({ x, y, w, h })).find(r => r.x > ox + 1 && r.y > oy + 1 && r.x + r.w < ox + plan.w * k - 1 && r.y + r.h < oy + plan.d * k - 1 && !taken.some(z => r.x < z.x + z.w && z.x < r.x + r.w && r.y < z.y + z.h && z.y < r.y + r.h));
-        return spot && { ...spot, q };
+        const spot = (it.v ? [...tall, ...flat] : [...flat, ...tall]).concat(along).map(([x, y, w, h]) => ({ x, y, w, h })).find(r => r.x > ox + 1 && r.y > oy + 1 && r.x + r.w < ox + plan.w * k - 1 && r.y + r.h < oy + plan.d * k - 1 && !taken.some(z => hits(r, z)));
+        return spot && { ...spot, q, far };
       };
       let spot = null;
       for (const q of live ? [1] : [1, .75, .55, .4]) if ((spot = find(q))) break;
-      const over = !spot && !live; // boxed in on all sides: on the fixture itself
-      if (over) { const w = Math.max(t.length * 5.9, size.length * 3.9) + 4, q = Math.min(.55, Math.max(all.w, all.h) / w, Math.min(all.w, all.h) / 19), a = all.h > all.w; spot = { q, w: (a ? 19 : w) * q, h: (a ? w : 19) * q }; spot.x = all.x + (all.w - spot.w) / 2; spot.y = all.y + (all.h - spot.h) / 2; }
+      // boxed in on all sides: the closest clear place further away, with a line to its fixture. Never on top of a fixture.
+      for (let far = 8; !live && !spot && far < Math.max(W, H); far += 8) spot = find(.75, far);
       if (spot) {
-        if (!over) taken.push(spot);
+        taken.push(spot);
         const { q } = spot, w = Math.max(t.length * 5.9, size.length * 3.9) + 4;
-        names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}${q < 1 ? ` scale(${q})` : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${over ? `<rect x="${-w / 2}" y="-9.5" width="${w}" height="19" rx="3" fill="#fff"/>` : ''}${live ? '' : `<g data-lab="${esc(it.id)}"><title>Click to change the name or the size</title><rect data-f="name" x="${-w / 2}" y="-9.5" width="${w}" height="11"/>${own ? '' : `<rect class="lay-blank" x="${-w / 2}" y="-9.5" width="${w}" height="11" rx="2" pointer-events="none"/>`}<rect data-f="len" x="${-w / 2}" y="1.5" width="${w}" height="8"/></g>`}${t ? `<text y="0" font-size="9"${own ? ' font-weight="700"' : ' fill="#a39a8c"'}>${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);
+        if (spot.far) {
+          const near = (c, a, len) => Math.max(a, Math.min(a + len, c)), sx = spot.x + spot.w / 2, sy = spot.y + spot.h / 2, x = near(sx, all.x, all.w), y = near(sy, all.y, all.h);
+          names.push(`<line x1="${x}" y1="${y}" x2="${near(x, spot.x, spot.w)}" y2="${near(y, spot.y, spot.h)}" stroke="#a39a8c" stroke-width=".8" pointer-events="none"/>`);
+        }
+        names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}${q < 1 ? ` scale(${q})` : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${live ? '' : `<g data-lab="${esc(it.id)}"><title>Click to change the name or the size</title><rect data-f="name" x="${-w / 2}" y="-9.5" width="${w}" height="11"/>${own ? '' : `<rect class="lay-blank" x="${-w / 2}" y="-9.5" width="${w}" height="11" rx="2" pointer-events="none"/>`}<rect data-f="len" x="${-w / 2}" y="1.5" width="${w}" height="8"/></g>`}${t ? `<text y="0" font-size="9"${own ? ' font-weight="700"' : ' fill="#a39a8c"'}>${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);
       }
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
     else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), it.kind === 'entrance' ? 9 : 10, it.kind === 'entrance' ? 'font-weight="700" style="fill:#fff"' : 'font-weight="600"', 4, .72);
