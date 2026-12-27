@@ -195,13 +195,13 @@ async function staffOrSignOut(msg) {
   return false;
 }
 
-// Small save-status pill (shared mode).
+// The save status, at the foot of the icon strip: the top bar is full on some pages (shared mode).
 function syncPill() {
   if (!remote) return;
-  const p = el(`<button class="pill sync-pill" title="Saving to the shared database"></button>`);
+  const p = el(`<button class="sync-pill"><span role="status"></span></button>`);
   document.body.appendChild(p);
-  const txt = { loading: 'Loading…', saving: 'Saving…', saved: 'All changes saved', error: 'Not saved, click to retry', clash: 'Not saved, click to choose', idle: '' };
-  onStatus(s => { p.textContent = txt[s] || ''; p.dataset.s = s; p.style.display = s === 'idle' ? 'none' : ''; if (s === 'clash') askClash(); });
+  const txt = { loading: ['Loading…'], saving: ['Saving…'], saved: ['Saved', 'All changes saved'], error: ['Not saved. Retry', 'Not saved, click to retry'], clash: ['Not saved. Choose', 'Not saved, click to choose'], idle: [''] };
+  onStatus(s => { const [short, long = short] = txt[s] || ['']; $('span', p).textContent = short; p.title = long; p.dataset.s = s; p.style.display = s === 'idle' ? 'none' : ''; if (s === 'clash') askClash(); });
   p.addEventListener('click', () => { if (p.dataset.s === 'error') { persist(); flush(); } if (p.dataset.s === 'clash') askClash(); });
   addEventListener('beforeunload', e => { if (['saving', 'error', 'clash'].includes(p.dataset.s)) { flush(); e.preventDefault(); e.returnValue = ''; } });
 }
