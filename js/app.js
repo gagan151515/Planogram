@@ -96,22 +96,22 @@ async function transition(prev, next, ctx) {
   if (!prev || reduced() || ctx.kind === 'stay') { done(); next.api.entered && next.api.entered(); return; }
   prev.node.style.pointerEvents = 'none';
   prev.node.classList.add('leaving');
-  const T = 420, zoom = { easing: MOVE }; // fast zooms: snappy but still smooth
+  const T = 340, zoom = { easing: MOVE }; // fast zooms: snappy but still smooth
   if (ctx.kind === 'store-in' && ctx.fromRect) {
     // home card thumbnail grows into the floor map
     const card = next.node.querySelector('.map-card');
     const r = card.getBoundingClientRect(), f = ctx.fromRect;
-    animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 300, zoom);
+    animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 200);
     const grow = animate(card, [
       { transform: `translate(${f.left - r.left}px,${f.top - r.top}px) scale(${f.width / r.width},${f.height / r.height})`, borderRadius: '40px' },
       { transform: 'none', borderRadius: '20px' }], T, zoom);
-    next.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 0, transform: 'translateX(16px)' }, { opacity: 1, transform: 'none' }], 280, { delay: 140 }));
+    next.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 0, transform: 'translateX(16px)' }, { opacity: 1, transform: 'none' }], 220, { delay: 80 }));
     await grow;
   } else if (ctx.kind === 'store-out' && ctx.toRect) {
     const card = prev.node.querySelector('.map-card');
     const r = card.getBoundingClientRect();
     const t = typeof ctx.toRect === 'function' ? ctx.toRect(next.node) : ctx.toRect;
-    animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 300, { delay: 80 });
+    animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 240, { delay: 40 });
     prev.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 1 }, { opacity: 0 }], 180));
     if (t) await animate(card, [{ transform: 'none' }, { transform: `translate(${t.left - r.left}px,${t.top - r.top}px) scale(${t.width / r.width},${t.height / r.height})`, opacity: .4 }], T, zoom);
     else await animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 250);
@@ -124,7 +124,7 @@ async function transition(prev, next, ctx) {
     animate(prev.node.querySelector('.side-panel') || prev.node, [{ opacity: 1 }, { opacity: 0 }], 180);
     const grow = animate(card, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], T, zoom);
     const main = next.node.querySelectorAll('.ed-card,.cool-card,.cool-side,.tray');
-    main.forEach((n, i) => animate(n, [{ opacity: 0 }, { opacity: 1 }], 300, { delay: 90 + i * 40 }));
+    main.forEach((n, i) => animate(n, [{ opacity: 0 }, { opacity: 1 }], 240, { delay: 40 + i * 30 }));
     await grow;
   } else if (ctx.kind === 'zoom-out') {
     const card = next.node.querySelector('.map-card');
@@ -140,7 +140,7 @@ async function transition(prev, next, ctx) {
     } else { await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 300); }
   } else {
     next.node.classList.add('over');
-    await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 220); // over the old screen: one see-through layer, not two
+    await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 160); // over the old screen: one see-through layer, not two
   }
   next.node.classList.remove('over');
   done();

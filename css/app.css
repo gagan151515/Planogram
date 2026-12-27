@@ -72,7 +72,6 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .home-head .sub{font-size:17px;margin-top:8px}
 .stores{margin-top:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .store-card{display:flex;gap:16px;padding:12px;cursor:pointer;transition:box-shadow .2s ease,transform .16s var(--out),scale .16s var(--out)}
-.store-card:active:not(:has(button:active)){transform:scale(.99)}
 .store-card:hover{box-shadow:0 0 0 2px var(--acc),var(--shadow)}
 .store-card .thumb{flex:0 0 47%;background:#f6f2ea;border-radius:12px;padding:6px}
 .store-card .thumb svg{display:block;width:100%;height:auto}
@@ -766,7 +765,7 @@ h1{font-size:50px;color:var(--acc)}
 .it-link:hover{text-decoration:underline}
 .it-link .ic{width:13px;height:13px}.it-link[hidden]{display:none}
 .it-wrap{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line);scrollbar-width:thin}
-.it-wrap table{width:100%;min-width:1290px;border-collapse:separate;border-spacing:0;font-size:14px}
+.it-wrap table{width:100%;min-width:1290px;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:14px}
 .it-wrap th{height:1px;position:sticky;top:0;z-index:2;background:var(--soft);padding:0;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
 .it-wrap th button{display:flex;align-items:flex-start;gap:5px;width:100%;height:100%;min-height:58px;padding:10px 12px;text-align:left;font-size:13px;font-weight:600;line-height:1.25}
 .it-wrap th button:hover{background:#e6dfd3}
@@ -787,14 +786,15 @@ h1{font-size:50px;color:var(--acc)}
 .pd h2{margin:0 0 6px}.pd dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:18px 0 8px;font-size:15px}.pd dt{color:#6f645e}.pd dd{margin:0;font-weight:600}
 .pd-how{font-size:13px;color:#3f6b30}.pd-how.est{color:#8a5a00}.pd a{text-decoration:underline}.pd-st{margin-top:16px;font-size:14px}.pd-by{margin-top:14px;font-size:12px}
 .selbar .holds{padding:0 8px;color:#6f645e}
-.it-wrap .c1{min-width:190px;font-weight:500}.it-wrap .c0{font-variant-numeric:tabular-nums;white-space:nowrap}
+.it-wrap .c1{font-weight:500}.it-wrap .c0{width:132px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.it-wrap .c2{width:102px}.it-wrap .c3{width:122px}.it-wrap tbody{overflow-wrap:break-word}
 .it-wrap td.c2,.it-wrap td.c3{color:#6f645e}
-.it-wrap .st{width:84px;border-left:1px solid #f1ece3}
+.it-wrap .st{width:93px;border-left:1px solid #f1ece3}
 .it-wrap td.st{text-align:center;font-variant-numeric:tabular-nums}
 .it-wrap td.yes .ic{width:17px;height:17px;color:var(--green);stroke-width:3;vertical-align:-3px}
 .it-wrap td.no{color:#968a7f}
 .it-wrap th.st button{position:relative;padding:10px 4px 10px 8px;font-size:12.5px}.it-wrap th.st span{display:flex;flex-direction:column;justify-content:space-between;height:100%}.it-wrap th.st small{padding-right:16px;white-space:nowrap;font-size:11.5px}.it-wrap th.st .ic{position:absolute;right:5px;bottom:10px}
-.it-wrap .sug{width:276px;border-left:1px solid #f1ece3}
+.it-wrap .sug{width:13.5%;border-left:1px solid #f1ece3}
 .it-wrap td.sug{font-size:13px;line-height:1.4}.it-wrap td.sug small{display:block;color:#6f645e;font-size:12.5px;margin-top:2px}
 .say0{color:#3f6b30}.say1{color:#8a5a00}.say2{color:#6f645e}
 .it-none{padding:40px;text-align:center}.it-none:empty{display:none}
@@ -911,7 +911,7 @@ h1{font-size:50px;color:var(--acc)}
 .tray .chips-more.back .ic{transform:rotate(180deg)}
 .pd a{color:var(--acc)}
 .it-wrap.fix th{height:auto;padding:12px;font-size:13px;font-weight:600}
-.it-wrap.fix table{min-width:1000px}
+.it-wrap.fix table{min-width:1000px;table-layout:auto}
 .fix-note{padding:10px 18px;border-top:1px solid var(--line);font-size:13px}
 /* what a store carries: the switch above the products, and the mark on the shelf */
 .tray-carry[hidden],.tray [data-reasons][hidden]{display:none}
