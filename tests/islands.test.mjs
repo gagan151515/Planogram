@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { islandsOf, findIsland, sideNames } from '../js/islands.js';
+import { islandsOf, findIsland, measureNotes, sideNames } from '../js/islands.js';
 import { frozenUnits, coolerIds, aisleIds } from '../js/fixtures.js';
 import { endsOf } from '../js/ends.js';
 import { applyPlan, changes, newItem, lookOf, runLen, bounds, readPlan, dryTop } from '../js/plan.js';
@@ -82,4 +82,13 @@ test('the dry shelves lie inside their island on the plan', () => {
   const st = store(); frozenUnits(st, width);
   st.plan.items.slice(0, 2).forEach(it => { const t = dryTop(it), b = bounds(it); assert.ok(t.w > 0 && t.h > 0 && t.x > b.x && t.x + t.w < b.x + b.w); });
   assert.equal(dryTop(st.plan.items[2]), null);
+});
+test('every island gets one comment on what to measure, once', () => {
+  const st = store(); st.planDraft = JSON.parse(JSON.stringify(st.plan)); frozenUnits(st, width);
+  assert.equal(measureNotes(st), true);
+  for (const p of [st.plan, st.planDraft]) assert.deepEqual(p.notes.map(n => n.to), p.items.slice(0, 3).map(i => i.id));
+  assert.equal(new Set(st.plan.notes.map(n => n.id)).size, 3);
+  assert.ok(st.plan.notes.every(n => n.text.length <= 1000));
+  st.plan.notes = []; assert.equal(measureNotes(st), false); assert.equal(st.plan.notes.length, 0);
+  assert.equal(measureNotes(store('s4')), false);
 });

@@ -571,7 +571,7 @@ export function layoutScreen(node, route) {
         <button class="pill flat sm lay-storeshape" data-shape-store>${icon('move-diagonal')} Change the store's shape</button>
         <div class="lay-warn"></div>
         <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. Click a name or size on the drawing to type over it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere. <b>Draw</b> adds curved or straight walls and shelves.</div>
-        ${(plan.notes || []).length ? `<div class="lay-sub">Comments</div><div class="alist">${plan.notes.map((n, i) => `<button class="arow lay-cm" data-cm="${esc(n.id)}"><span class="lay-num">${i + 1}</span><span>${esc(n.text)}</span></button>`).join('')}</div>` : ''}
+        ${(plan.notes || []).length ? `<div class="lay-sub">Comments</div><div class="alist">${plan.notes.map((n, i) => `<button class="arow lay-cm" data-cm="${esc(n.id)}"><span class="lay-num">${i + 1}</span><span>${esc(n.text.split('\n')[0])}${n.text.includes('\n') ? ' …' : ''}</span></button>`).join('')}</div>` : ''}
         <div class="lay-sub">On this layout</div>
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
@@ -654,7 +654,7 @@ export function layoutScreen(node, route) {
   const COUNT = { n: 60, shelves: 12, no: 99 };
   function typed(f, text) {
     const it = item();
-    if (f === 'name') { base.hist.push(); it.name = text.trim().slice(0, 40); draw(); values(); return; }
+    if (f === 'name') { base.hist.push(); const look = lookOf(it); it.name = text.trim().slice(0, 40); if (['cheese', 'bakery', 'freezer'].includes(look) && lookOf(it) !== look) it.look = look; draw(); values(); return; } // an island stays one under any name
     let v;
     if (COUNT[f]) {
       v = /^\s*\d+\s*$/.test(text) ? +text : 0;
