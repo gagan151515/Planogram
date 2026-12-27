@@ -37,9 +37,10 @@ export function layoutScreen(node, route) {
   base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; if (!line()) dsel = null; if (shaping && shaping !== 'store' && shaping !== sel) shaping = null; corner = 0; drawNotes(); draw(); panel(); }, () => base.markDirty());
 
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
-    `<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
+    `<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
-    <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}">${icon('plus')} ${l}</button>`).join('')}<button class="chip lay-drawbtn" data-draw-on>${icon('pencil')} Draw</button><button class="chip lay-notebtn" data-note>${icon('clipboard-paste')} Write a note</button><button class="chip" data-comments hidden></button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
+    <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}" title="Add ${l.toLowerCase()}">${l}</button>`).join('')}</div>
+    <div class="lay-add"><span class="mut">Tools</span><button class="chip lay-drawbtn" data-draw-on>${icon('pencil')} Draw</button><button class="chip lay-notebtn" data-note>${icon('clipboard-paste')} Write a note</button><button class="chip" data-comments hidden></button><button class="chip lay-picbtn" data-pics hidden>${icon('image')} Photos</button></div>
     <div class="lay-drawbar" hidden><div class="seg-tg" role="group" aria-label="Line">${Object.entries(DRAW_TYPES).map(([k, l]) => `<button data-dt="${k}">${l}</button>`).join('')}</div><div class="seg-tg" role="group" aria-label="What it is">${Object.entries(DRAW_KINDS).map(([k, o]) => `<button data-dk="${k}">${o.label}</button>`).join('')}</div><span class="mut" data-dhint></span><button class="pill flat sm" data-draw-off>Done</button></div>
     <div class="lay-map"><div class="lay-draw"></div><div class="lay-notes"></div>
       <div class="lay-tools" hidden><button data-t="turn" title="Turn it 90 degrees (R)">${icon('refresh-cw')} Turn 90°</button><button data-t="shape" title="Move, round or cut its corners">${icon('move-diagonal')} Shape</button><button data-t="copy" title="Add another one next to it (Ctrl or Cmd + C, then V)">${icon('copy')} Copy</button><button data-t="del" title="Remove (Delete)" aria-label="Remove">${icon('trash-2')}</button></div>
@@ -360,7 +361,7 @@ export function layoutScreen(node, route) {
   function write(n, d, fresh) {
     if (writing) writing.finish();
     d.classList.add('edit');
-    $('.t', d).replaceWith(el('<textarea rows="1" maxlength="1000" placeholder="Type a measurement or comment"></textarea>'));
+    $('.t', d).replaceWith(el('<textarea rows="1" maxlength="1000" aria-label="Note" placeholder="Type a measurement or comment"></textarea>'));
     const ta = $('textarea', d);
     ta.value = n.text;
     const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; placeNotes(); };
@@ -794,7 +795,7 @@ export function layoutScreen(node, route) {
         const btn = e.currentTarget; btn.disabled = true;
         // keep a copy of the store as it is now, in case products come off by mistake
         try { await saveArchive(`archive:layout:${st.id}:${Date.now()}`, { kind: 'layout', store: st.id, name: st.name }, clone(st)); }
-        catch (err) { btn.disabled = false; toast('Could not save a copy of the current layout, so nothing was changed: ' + err.message, 'ac'); return; }
+        catch (err) { btn.disabled = false; toast('Could not save a copy of the current layout, so nothing was changed. Check your internet and press Make final again. ' + err.message, 'ac'); return; }
         applyPlan(st, plan);
         saveBase(true);
         close(); toast(`${st.name} layout is final ✓`);

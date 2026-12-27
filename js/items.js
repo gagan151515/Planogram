@@ -7,7 +7,7 @@ import { loadItems } from './storage.js';
 import { advisor, YES, MAYBE, NO } from './suggest.js';
 import { COOLER, sizeOf, brandsOf, drawPack } from './goods.js';
 import { libFor, factsOf, typedSize } from './products.js';
-import { esc, $, $$, dialog, plain, wordsOf } from './util.js';
+import { esc, $, $$, dialog, sendOff, plain, wordsOf } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
@@ -20,10 +20,10 @@ const PAGE = 20;
 const byText = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 
 // Kept while the site is open, so coming back shows the same list. store: { 2: 'yes' } = carried by the third store, 'no' = not carried.
-const view = { q: '', text: {}, pick: {}, store: {}, sort: null };
+const view = { q: '', text: {}, pick: {}, store: {}, sort: null, top: 0 };
 
 // Open the list on what one store doesn't carry in these categories, best chances first. Used by the shelf screens.
-export function showNotCarried(store, cats) { Object.assign(view, { q: '', text: {}, pick: { [CAT]: new Set(cats) }, store: { [store]: 'no' }, sort: { col: TIP, dir: -1 } }); }
+export function showNotCarried(store, cats) { Object.assign(view, { top: 0, q: '', text: {}, pick: { [CAT]: new Set(cats) }, store: { [store]: 'no' }, sort: { col: TIP, dir: -1 } }); }
 
 const carries = (r, i) => r[UNITS][i] > 0;
 const picked = v => Object.keys(view.store).filter(i => view.store[i] === v).map(Number);
@@ -73,13 +73,16 @@ export function itemsScreen(node) {
   const wrap = $('.it-wrap', node), body = $('tbody', node), none = $('.it-none', node);
 
   loadItems().then(d => {
-    if (!d) { none.textContent = 'The product list has not been loaded yet.'; return; }
+    if (!d) { none.textContent = 'The product list is not here yet. It arrives every morning around 6 from your Google script “Products”. If it stays empty, run setupProducts there again.'; return; }
     rows = d.items;
     brand = brandsOf(rows.map(r => r[NAME]));
     const advise = advisor(rows, d.weeks);
     tips = new Map(rows.map(r => [r, stores.map((s, i) => (carries(r, i) ? null : advise(r, i)))]));
+    const top = view.top;
     draw();
-  }).catch(e => { none.textContent = 'Could not load the product list: ' + e.message; });
+    while (drawn < shown.length && wrap.scrollHeight < top + wrap.clientHeight) more(); // back to the spot it was at
+    wrap.scrollTop = top;
+  }).catch(e => { none.textContent = `Could not load the product list. Check your internet, then reload the page. (${e.message})`; });
 
   // The suggestions that matter now: for the stores picked in "Not carried by", else for every store without the item.
   const tipsOf = r => { const only = picked('no'); return tips.get(r).map((t, i) => t && (!only.length || only.includes(i)) ? { ...t, i } : null).filter(Boolean); };
@@ -155,14 +158,14 @@ export function itemsScreen(node) {
     shown = sorted(filtered());
     drawn = 0; body.innerHTML = ''; wrap.scrollTop = 0;
     head(); more();
-    none.textContent = shown.length ? '' : 'No items match these filters.';
+    none.textContent = shown.length ? '' : 'No items match these filters. Take one off above, or press Clear all.';
     $('.it-sum', node).innerHTML = `<b>${shown.length.toLocaleString()} ${shown.length === 1 ? 'item' : 'items'}</b>`;
     const on = filtersOn(), chips = $('.it-chips', node);
     chips.hidden = !on.length;
     chips.innerHTML = on.map(([k, label, what]) => `<button class="chip" data-off="${k}" title="Remove" aria-label="Remove ${esc(label)}: ${esc(what)}"><span>${esc(label)}: <b>${esc(what)}</b></span>${icon('x')}</button>`).join('') + `<button class="pill ac sm" data-off="all">${icon('x')} Clear all</button>`;
     placeMenu(on);
   }
-  wrap.addEventListener('scroll', () => { if (drawn < shown.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 2500) more(); });
+  wrap.addEventListener('scroll', () => { view.top = wrap.scrollTop; if (drawn < shown.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 2500) more(); });
 
   $('#it-q', node).addEventListener('input', e => { view.q = e.target.value.trim(); if (rows.length) draw(); });
   node.addEventListener('click', e => {
@@ -185,7 +188,7 @@ export function itemsScreen(node) {
     box.style.top = r.bottom - n.top + 6 + 'px';
     box.style.left = Math.max(12, Math.min(r.left - n.left, n.width - box.offsetWidth - 28)) + 'px';
   }
-  function closeMenu() { if (menu) { menu.box.remove(); menu = null; } }
+  function closeMenu() { if (menu) { sendOff(menu.box); menu = null; } }
   function openMenu(btn) {
     const key = btn.dataset.h, st = key[0] === 's' ? +key.slice(1) : null, many = key === 'yes' || key === 'no', col = +key;
     const box = document.createElement('div');

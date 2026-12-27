@@ -2,7 +2,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const EASE = 'cubic-bezier(.65,0,.25,1)';
+export const MOVE = 'cubic-bezier(.65,0,.25,1)', OUT = 'cubic-bezier(.23,1,.32,1)'; // MOVE: something travels across the screen. OUT: something comes or goes, quick at the start
 // A date as 2027-01-04 on this computer's clock (toISOString is already tomorrow in the evening here).
 export const localDay = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 export const clone = o => JSON.parse(JSON.stringify(o));
@@ -19,7 +19,7 @@ export const drawn = () => new Promise(r => requestAnimationFrame(() => requestA
 export function animate(node, frames, ms, opts = {}) {
   if (reduced() || !node.animate) return Promise.resolve();
   node.style.willChange = 'transform, opacity';
-  const a = node.animate(frames, { duration: ms, easing: EASE, fill: 'both', ...opts });
+  const a = node.animate(frames, { duration: ms, easing: OUT, fill: 'both', ...opts });
   a.pause(); drawn().then(() => { if (a.playState === 'paused') a.play(); });
   return a.finished.then(() => { node.style.willChange = ''; }).catch(() => {});
 }
@@ -47,13 +47,26 @@ export function flowZoom(step) {
 // How much one wheel event zooms. A trackpad pinch sends many small steps, a mouse wheel a few big ones: small steps count for more.
 export const wheelZoom = e => { const d = e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY; return Math.exp(-Math.sign(d) * Math.min(Math.abs(d) * .01, .06 + Math.abs(d) * .002)); };
 
+// Take something off the page with its short way out (css: .out). It can't be clicked meanwhile.
+export function sendOff(node, cls = 'out') { node.classList.add(cls); node.inert = true; setTimeout(() => node.remove(), reduced() ? 0 : 200); }
+
 let toastT;
+const kept = new Map(); // where a list was scrolled to, until the site is closed
+// Bring a list back to the spot it was at, also after another page. Set before the first paint, so nothing jumps.
+export function keepScroll(box, key) {
+  requestAnimationFrame(() => { if (kept.get(key)) box.scrollTop = kept.get(key); });
+  box.addEventListener('scroll', () => kept.set(key, box.scrollTop), { passive: true });
+}
+
+// An Undo button says why it is grey.
+export function setUndo(btn, n) { btn.disabled = !n; btn.title = n ? 'Undo (Ctrl or Cmd + Z)' : 'Nothing to undo yet'; }
+
 export function toast(text, kind = 'dk') {
   document.querySelectorAll('.toast').forEach(t => t.remove());
-  const t = el(`<div class="toast pill ${kind}">${esc(text)}</div>`);
+  const t = el(`<div class="toast pill ${kind}" role="status">${esc(text)}</div>`);
   document.body.appendChild(t);
   clearTimeout(toastT);
-  toastT = setTimeout(() => t.remove(), 2600);
+  toastT = setTimeout(() => sendOff(t), 2600);
 }
 
 // Pointer-based drag: works with mouse, pen and touch.
@@ -98,13 +111,16 @@ export function makeGhost(src, color, label) {
 }
 
 export function dialog(html, onMount) {
-  const ov = el(`<div class="ov"><div class="dlg card">${html}</div></div>`);
+  const ov = el(`<div class="ov"><div class="dlg card" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`);
   document.body.appendChild(ov);
-  const close = () => { ov.remove(); removeEventListener('keydown', key); };
+  const from = document.activeElement, app = $('#app');
+  app.inert = true; // the keyboard stays in the dialog
+  const close = () => { if (!ov.classList.contains('ov')) return; ov.classList.remove('ov'); sendOff(ov, 'ov-out'); removeEventListener('keydown', key); if (!$('.ov')) { app.inert = false; from && from.isConnected && from.focus({ preventScroll: true }); } };
   const key = e => { if (e.key === 'Escape') close(); };
   addEventListener('keydown', key);
   ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
   onMount && onMount(ov.firstElementChild, close);
+  if (ov.isConnected && !ov.contains(document.activeElement)) ov.firstElementChild.focus();
   return close;
 }
 

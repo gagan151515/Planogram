@@ -2,7 +2,7 @@
 import { boot, persist, findStore } from './data.js';
 import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale } from './storage.js';
 import { icon } from './icons.js';
-import { $, el, esc, dialog, animate, reduced, EASE } from './util.js';
+import { $, el, esc, dialog, animate, reduced, MOVE } from './util.js';
 import { homeScreen } from './home.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, endScreen } from './editors.js';
@@ -94,24 +94,24 @@ async function transition(prev, next, ctx) {
   if (!prev || reduced() || ctx.kind === 'stay') { done(); next.api.entered && next.api.entered(); return; }
   prev.node.style.pointerEvents = 'none';
   prev.node.classList.add('leaving');
-  const T = 520; // fast zooms: snappy but still smooth
+  const T = 420, zoom = { easing: MOVE }; // fast zooms: snappy but still smooth
   if (ctx.kind === 'store-in' && ctx.fromRect) {
     // home card thumbnail grows into the floor map
     const card = next.node.querySelector('.map-card');
     const r = card.getBoundingClientRect(), f = ctx.fromRect;
-    animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 260);
+    animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 300, zoom);
     const grow = animate(card, [
       { transform: `translate(${f.left - r.left}px,${f.top - r.top}px) scale(${f.width / r.width},${f.height / r.height})`, borderRadius: '40px' },
-      { transform: 'none', borderRadius: '20px' }], T);
-    next.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 0, transform: 'translateX(30px)' }, { opacity: 1, transform: 'none' }], 380, { delay: 180 }));
+      { transform: 'none', borderRadius: '20px' }], T, zoom);
+    next.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 0, transform: 'translateX(16px)' }, { opacity: 1, transform: 'none' }], 280, { delay: 140 }));
     await grow;
   } else if (ctx.kind === 'store-out' && ctx.toRect) {
     const card = prev.node.querySelector('.map-card');
     const r = card.getBoundingClientRect();
     const t = typeof ctx.toRect === 'function' ? ctx.toRect(next.node) : ctx.toRect;
-    animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 380, { delay: 120 });
+    animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 300, { delay: 80 });
     prev.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 1 }, { opacity: 0 }], 180));
-    if (t) await animate(card, [{ transform: 'none' }, { transform: `translate(${t.left - r.left}px,${t.top - r.top}px) scale(${t.width / r.width},${t.height / r.height})`, opacity: .4 }], T);
+    if (t) await animate(card, [{ transform: 'none' }, { transform: `translate(${t.left - r.left}px,${t.top - r.top}px) scale(${t.width / r.width},${t.height / r.height})`, opacity: .4 }], T, zoom);
     else await animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 250);
   } else if (ctx.kind === 'zoom-in' && ctx.focus) {
     // map zooms into the chosen aisle side while the shelves fade in
@@ -120,9 +120,9 @@ async function transition(prev, next, ctx) {
     const ox = f.left + f.width / 2 - r.left, oy = f.top + f.height / 2 - r.top;
     card.style.transformOrigin = `${ox}px ${oy}px`;
     animate(prev.node.querySelector('.side-panel') || prev.node, [{ opacity: 1 }, { opacity: 0 }], 180);
-    const grow = animate(card, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], T);
+    const grow = animate(card, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], T, zoom);
     const main = next.node.querySelectorAll('.ed-card,.cool-card,.cool-side,.tray');
-    main.forEach((n, i) => animate(n, [{ opacity: 0 }, { opacity: 1 }], 420, { delay: 110 + i * 30 }));
+    main.forEach((n, i) => animate(n, [{ opacity: 0 }, { opacity: 1 }], 300, { delay: 90 + i * 40 }));
     await grow;
   } else if (ctx.kind === 'zoom-out') {
     const card = next.node.querySelector('.map-card');
@@ -131,14 +131,14 @@ async function transition(prev, next, ctx) {
     if (card && focus) {
       const r = card.getBoundingClientRect();
       card.style.transformOrigin = `${focus.left + focus.width / 2 - r.left}px ${focus.top + focus.height / 2 - r.top}px`;
-      const back = animate(card, [{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], T);
+      const back = animate(card, [{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], T, zoom);
       const sp = next.node.querySelector('.side-panel');
       sp && animate(sp, [{ opacity: 0 }, { opacity: 1 }], 280, { delay: 200 });
       await back;
     } else { await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 300); }
   } else {
     next.node.classList.add('over');
-    await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 320); // over the old screen: one see-through layer, not two
+    await animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 220); // over the old screen: one see-through layer, not two
   }
   next.node.classList.remove('over');
   done();
@@ -181,7 +181,7 @@ async function signInGate(msg) {
         await signIn($('#si-email', box).value, $('#si-pw', box).value);
         if (await staffOrSignOut(null)) { box.remove(); resolve(); return; }
         err.textContent = 'This email is not on the staff list yet. Ask the owner to add it.';
-      } catch (x) { err.textContent = /invalid/i.test(x.message) ? 'Wrong email or password.' : 'Could not sign in: ' + x.message; }
+      } catch (x) { err.textContent = /invalid/i.test(x.message) ? 'Wrong email or password.' : 'Could not sign in. Check your internet and try again. ' + x.message; }
       btn.disabled = false; btn.textContent = 'Sign in';
     });
   });
@@ -232,7 +232,6 @@ document.addEventListener('visibilitychange', async () => {
   } catch (e) {
     console.error(e);
     msg = $('.loading') || document.body.appendChild(el('<div class="loading"></div>'));
-    msg.textContent = (remote ? 'Could not load the shared layouts: ' : 'Could not load the product data. Open the app through a web server (see README). ') + e.message;
+    msg.textContent = (remote ? 'Could not load the shared layouts. Check your internet, then reload the page. ' : 'Could not load the product data. Open the app through a web server (see README). ') + e.message;
   }
 })();
-export { EASE };
