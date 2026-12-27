@@ -117,6 +117,8 @@ test('a layout file is cleaned, linked by number, and junk is refused', () => {
   assert.equal(back.notes[0].text, 'hi');
   const odd = readPlan(JSON.stringify({ w: 1000, d: 1000, items: [{ kind: 'constructor' }, null, { kind: 'aisle', n: 1e9, x: 'a', evil: 1 }] }), st);
   assert.deepEqual([odd.items.length, odd.items[0].n, odd.items[0].x, 'evil' in odd.items[0]], [1, 60, 0, false]);
+  const g = readPlan(JSON.stringify({ w: 1000, d: 1000, items: ['frozen', 'junk'].map(goods => ({ kind: 'aisle', goods })) }), st);
+  assert.deepEqual(g.items.map(i => i.goods), ['frozen', undefined]); // Dry, Cooler or Frozen stays with the aisle
   for (const bad of ['[]', 'null', '{}', 'nope']) assert.throws(() => readPlan(bad, st));
 });
 

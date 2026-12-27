@@ -3,6 +3,7 @@
 // for items without a photo. No DOM here.
 import { estimateDims } from './formsheet.js';
 import { factsOf } from './products.js';
+import { GOODS } from './plan.js';
 
 export const COOLER = ['Chilled Dairy', 'Chilled (Non-Dairy)'];
 const FROZEN = ['Frozen'];
@@ -33,9 +34,14 @@ export const SCOPE_NAME = { cooler: 'cooler items', drinks: 'cooler items', froz
 // A store carries an item if it sold any in the last 8 weeks. An item that isn't in the products list has no sales anywhere.
 export const carried = (p, store) => !!p.units && p.units[store] > 0;
 
+// What can be picked for a fixture: a cooler or a fridge never holds dry items.
+export const goodsFor = kind => Object.entries(GOODS).filter(([g]) => kind === 'aisle' || g !== 'dry');
+
 // Which part of the store a fixture is. kind: aisle, cooler, multideck, end or coldcap. A freezer is one by its look
 // or its name, a cooler door also by its temperature. zones: the temperature of each door.
-export function scopeOf({ kind, look = '', name = '', zones = [] }) {
+// goods: picked by hand on the shelf or its layout, and wins over all of that.
+export function scopeOf({ kind, look = '', name = '', zones = [], goods }) {
+  if (Object.hasOwn(GOODS, goods || '')) return goods;
   if (kind === 'coldcap') return 'drinks';
   if (look === 'freezer' || kind !== 'end' && look !== 'shelves' && /freezer|frozen/i.test(name)) return 'frozen';
   if (kind !== 'cooler') return kind === 'multideck' ? 'cooler' : 'dry';

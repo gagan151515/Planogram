@@ -11,6 +11,7 @@ import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
+import { scopeOf, goodsFor } from './goods.js';
 import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, newItem, placeFree, placeNext, turnItem, defaultPlan, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
@@ -422,7 +423,9 @@ export function layoutScreen(node, route) {
     sel = id; panel();
     const it = item(), S = isShelving(it);
     const inp = (k, label, w) => `<label><span>${label}</span><input class="field" data-e="${k}" autocomplete="off" style="width:${w}px"></label>`;
-    const d = el(`<div class="lay-edit card">${inp('name', S ? titleOf(plan, it) : 'Name', 190)}${inp('len', 'Length', 86)}<i>×</i>${inp('dep', 'Depth', 86)}</div>`);
+    const d = el(`<div class="lay-edit card">${inp('name', S ? titleOf(plan, it) : 'Name', 190)}${inp('len', 'Length', 86)}<i>×</i>${inp('dep', 'Depth', 86)}${goodsPick(it)}</div>`);
+    const gp = $('[data-pick="goods"]', d);
+    if (gp) gp.addEventListener('change', () => { if (item() === it) { setGoods(it, gp.value); panel(); } });
     const show = () => { const v = { name: it.name, len: L(runLen(it)), dep: L(it.dep) }; $$('[data-e]', d).forEach(i => { i.value = v[i.dataset.e]; }); };
     const place = () => {
       const on = $(`[data-lab="${id}"]`, art) || $(`[data-item="${id}"]`, art);
@@ -523,6 +526,15 @@ export function layoutScreen(node, route) {
   // ---------- side panel ----------
   const field = (f, label, hint = '') => `<label class="lay-f"><span>${label}${hint ? `<small class="mut">${hint}</small>` : ''}</span><input class="field" data-f="${f}" autocomplete="off"></label>`;
   const pick = (f, label, list, on) => `<label class="lay-f"><span>${label}</span><select class="field" data-pick="${f}">${Object.entries(list).map(([v, l]) => `<option value="${v}"${v === on ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  // Dry, Cooler or Frozen: what the shelf shows to place. A freezer that looks like one always holds frozen items, with its own dry shelves.
+  const goodsPick = it => {
+    if (it.kind !== 'cooler' && it.kind !== 'aisle' && !(it.kind === 'multideck' && realFixtures(st)) || it.kind === 'aisle' && realFixtures(st) && lookOf(it) === 'freezer') return '';
+    const old = it.kind === 'aisle' && st.aisles[it.from - 1], doors = it.kind === 'cooler' && it.from ? st.cooler.doors.slice(it.from - 1, it.from - 1 + it.had) : [];
+    const lead = runOf(plan, it).find(o => o.goods);
+    const on = scopeOf({ kind: it.kind, look: it.look, name: it.name, zones: doors.map(d => d.zone), goods: lead ? lead.goods : old && old.goods });
+    return pick('goods', 'Items', Object.fromEntries([...(on === 'cold' ? [['', 'Mixed']] : []), ...goodsFor(it.kind)]), on === 'cold' ? '' : on);
+  };
+  const setGoods = (it, g) => { if (!g) return; base.hist.push(); runOf(plan, it).forEach(o => { o.goods = g; }); draw(); };
   const check = (f, label) => `<label class="lay-c"><input type="checkbox" data-c="${f}"> ${label}</label>`;
 
   const corner3 = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`, act2 = { size: 0 }, near2 = (a, b) => Math.abs(a - b) < .1; // act2.size = the corner size typed last
@@ -583,6 +595,7 @@ export function layoutScreen(node, route) {
         <div class="ip" hidden></div>
         <div class="lay-warn"></div>
         ${it.kind === 'entrance' || it.kind === 'checkout' ? '' : field('name', 'Name', S ? 'optional' : '')}
+        ${goodsPick(it)}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
         ${bend ? field(it.v ? 'dep' : 'len', 'Side to side') + field(it.v ? 'len' : 'dep', 'Top to bottom') + field('a', 'Shelf depth', it.at[1] === 'r' ? 'left end' : 'right end') + field('b', 'Shelf depth', it.at[0] === 'b' ? 'top end' : 'bottom end') + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : field('len', 'Length') + field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
         ${bend ? '' : S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
@@ -612,7 +625,7 @@ export function layoutScreen(node, route) {
       if (c.dataset.c === 'two') { x.sides = c.checked ? 2 : 1; } else x[c.dataset.c] = c.checked;
       clampItem(plan, x); draw(); panel();
     }));
-    $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { base.hist.push(); item()[s.dataset.pick] = s.value; draw(); if (s.dataset.pick === 'at') panel(); }));
+    $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { if (s.dataset.pick === 'goods') { setGoods(item(), s.value); return; } base.hist.push(); item()[s.dataset.pick] = s.value; draw(); if (s.dataset.pick === 'at') panel(); }));
     if (it && !shaping) showPics();
     $$('[data-cm]', side).forEach(b => b.addEventListener('click', () => { showNote(b.dataset.cm); const s = spot(plan.notes.find(n => n.id === openNote)); if (s && s.it) revealItem(s.it); else if (s) reveal(s.x, s.y); }));
     $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); const p = drawPoints(line()); reveal(...p[Math.floor(p.length / 2)]); }));

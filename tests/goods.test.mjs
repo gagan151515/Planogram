@@ -44,6 +44,9 @@ test('which part of the store a fixture is', () => {
   assert.equal(s('cooler', { zones: ['Frozen', 'Frozen'] }), 'frozen');
   assert.equal(s('cooler', { zones: ['Chilled', 'Frozen'] }), 'cold');
   assert.equal(s('cooler', { name: 'Ice cream freezer', zones: ['Chilled'] }), 'frozen');
+  assert.equal(s('aisle', { name: 'Frozen foods', goods: 'cooler' }), 'cooler'); // the pick wins over the name
+  assert.equal(s('cooler', { zones: ['Chilled'], goods: 'frozen' }), 'frozen');
+  assert.equal(s('aisle', { goods: 'toString' }), 'dry');
 });
 test('sizes follow the pack size and the kind of product', () => {
   const at = (n, c, s) => packOf(n, c, s);
