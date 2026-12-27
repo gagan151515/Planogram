@@ -741,7 +741,7 @@ h1{font-size:50px;color:var(--acc)}
 .it-menu input[type=checkbox],.it-menu input[type=radio]{accent-color:var(--acc);width:15px;height:15px;flex:none}
 .it-link{display:inline-flex;align-items:center;gap:4px;color:var(--acc);font-size:13px;font-weight:500;padding:4px 0}
 .it-link:hover{text-decoration:underline}
-.it-link .ic{width:13px;height:13px}
+.it-link .ic{width:13px;height:13px}.it-link[hidden]{display:none}
 .it-wrap{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line);scrollbar-width:thin}
 .it-wrap table{width:100%;min-width:1420px;border-collapse:separate;border-spacing:0;font-size:14px}
 .it-wrap th{height:1px;position:sticky;top:0;z-index:2;background:var(--soft);padding:0;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
