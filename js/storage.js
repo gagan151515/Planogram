@@ -20,6 +20,7 @@ export const remote = !!(SUPABASE_URL && SUPABASE_KEY);
 export const onStatus = fn => { listeners.add(fn); fn(status); return () => listeners.delete(fn); };
 // The database gives keys back in another order, so rows are compared with their keys sorted.
 const sorted = doc => JSON.stringify(doc, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v));
+export const unsaved = () => ['saving', 'error', 'clash'].includes(status);
 const setStatus = s => { status = s; listeners.forEach(fn => fn(s)); };
 
 function client() {
