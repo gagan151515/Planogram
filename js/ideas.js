@@ -38,7 +38,7 @@ export function ideasScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Future ideas']], '') + `
   <div class="card ideas">
     <div class="id-head"><div><h2>Future ideas</h2><div class="mut">Things we agreed to bring in later. Set a date and it comes back to remind you.</div></div></div>
-    <form class="id-add"><input class="field" data-t placeholder="Type an idea to bring in later…" maxlength="200"><input class="field" type="date" data-d title="Remind me on"><button class="pill ac">${icon('plus')} Add</button></form>
+    <form class="id-add"><label class="t">New idea<input class="field" data-t autocomplete="off" maxlength="200"></label><label>Remind me on<input class="field" type="date" data-d></label><button class="pill ac">${icon('plus')} Add</button></form>
     <div class="id-list"></div>
   </div>`;
   bindNav(node, nav);
@@ -52,10 +52,10 @@ export function ideasScreen(node) {
     const row = x => `<div class="id-row${x.done ? ' done' : ''}" data-id="${esc(x.id)}">
       <label class="id-ck" title="${x.done ? 'Not done yet' : 'Mark as brought in'}"><input type="checkbox" data-done ${x.done ? 'checked' : ''}></label>
       <div class="id-tx"><b contenteditable="true" spellcheck="false" data-ed="title">${esc(x.title)}</b><div class="mut" contenteditable="true" spellcheck="false" data-ed="note" data-ph="Add a note">${esc(x.note || '')}</div></div>
-      ${x.done ? '' : `<label class="id-rm" title="Remind me on">${icon('history')}<input type="date" data-rem value="${esc(x.remind || '')}"></label>`}
+      ${x.done ? '' : `<label class="id-rm" title="Remind me on">${icon('history')}<input type="date" data-rem aria-label="Remind me on" value="${esc(x.remind || '')}"></label>`}
       <button class="hx" data-del title="Delete" aria-label="Delete ${esc(x.title)}">${icon('x')}</button></div>`;
     const group = (h, xs, cls = '') => xs.length ? `<div class="id-g ${cls}"><div class="id-gh">${h}<span class="tag">${xs.length}</span></div>${xs.map(row).join('')}</div>` : '';
-    $('.id-list', node).innerHTML = group(`${icon('history')} Due now`, due, 'due') + group('Later', later) + group('Brought in', done, 'dn') || '<div class="mut">No ideas yet.</div>';
+    $('.id-list', node).innerHTML = group(`${icon('history')} Due now`, due, 'due') + group('Later', later) + group('Brought in', done, 'dn') || '<div class="mut">No ideas yet. Type one above and pick a date. On that day it shows as due on the home page.</div>';
     $$('.id-row', node).forEach(r => {
       const x = L.find(i => i.id === r.dataset.id);
       $('[data-done]', r).addEventListener('change', e => { x.done = e.target.checked; save(); draw(); });

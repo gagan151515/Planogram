@@ -30,7 +30,7 @@ export function historyScreen(node) {
   bindNav(node, nav);
   $$('[data-t]', node).forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; $$('[data-t]', node).forEach(x => x.classList.toggle('on', x === b)); openId = null; drawList(); $('.hist-r', node).innerHTML = '<div class="mut hist-empty">Pick one on the left to see it.</div>'; }));
 
-  listArchive().then(rows => { list = rows.filter(r => r.meta); drawList(); }).catch(e => { $('.hist-list', node).innerHTML = `<div style="color:var(--red)">Could not load History: ${esc(e.message)}</div>`; });
+  listArchive().then(rows => { list = rows.filter(r => r.meta); drawList(); }).catch(e => { $('.hist-list', node).innerHTML = `<div style="color:var(--red)">Could not load History. Check your internet, then reload the page. (${esc(e.message)})</div>`; });
 
   function drawList() {
     if (!list) return;
@@ -40,7 +40,11 @@ export function historyScreen(node) {
       const eps = list.filter(r => r.meta.kind === 'endcap' && !r.meta.hidden).sort((a, b) => (b.meta.sentAt || b.meta.at).localeCompare(a.meta.sentAt || a.meta.at));
       const sent = eps.filter(isSent), drafts = eps.filter(r => !isSent(r));
       const row = r => `<div class="hrow-w"><button class="hrow${r.id === openId ? ' on' : ''}" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">${isSent(r) ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}` : `Saved ${fmt(r.meta.at)}`}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove from History" aria-label="Remove ${esc(r.meta.title)} from History">${icon('x')}</button></div>`;
-      box.innerHTML = (sent.length ? sent.map(row).join('') : `<div class="mut" style="padding:4px 2px 10px">No sent endcaps yet. When you send an endcap to the stores, it shows here.</div>`);
+      box.innerHTML = (sent.length ? sent.map(row).join('') : `<div class="mut" style="padding:4px 2px 10px">Nothing sent yet.</div>`);
+      if (!sent.length) {
+        $('.hist-r', node).innerHTML = `<div class="hist-empty"><div class="empty"><h3>Every endcap you send is kept here</h3><p class="mut">You see it exactly as the stores got it, and you can send it again. Send your first one from the endcap screen, with Send at the top right.</p><button class="pill ac" data-toec>Open the endcap</button></div></div>`;
+        $('[data-toec]', node).addEventListener('click', () => nav('#/endcap'));
+      }
     } else {
       const st = list.filter(r => r.meta.kind === 'store');
       const by = {};
@@ -56,7 +60,7 @@ export function historyScreen(node) {
       const id = b.dataset.hide, r = list.find(x => x.id === id);
       if (!confirm(`Remove “${r.meta.title}” from History?`)) return;
       if (!confirm(`Are you sure? “${r.meta.title}” was sent to the stores. It will no longer show in History.`)) return;
-      try { await hideArchive(id); } catch (err) { toast('Could not remove it: ' + err.message); return; }
+      try { await hideArchive(id); } catch (err) { toast('Could not remove it. Check your internet and try again. ' + err.message); return; }
       r.meta.hidden = true;
       if (openId === id) { openId = null; $('.hist-r', node).innerHTML = '<div class="mut hist-empty">Pick one on the left to see it.</div>'; }
       drawList(); toast('Removed from History');
@@ -97,7 +101,7 @@ export function historyScreen(node) {
         if (!confirm(`Edit “${data.title}” on the endcap screen?${busy ? ' The endcap there now is saved first.' : ''}\n\nSave updates this sent endcap in History. Send emails the changed one.`)) return;
         if (busy) {
           try { const id = ec.archId || `archive:endcap:${Date.now()}`; await saveArchive(id, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: [...ec.shelves.flat(), ...ec.shelves2.flat()].length, reason: 'Saved before editing a sent one', ...(ec.sentMeta || {}) }, clone(ec)); }
-          catch (e) { toast('Could not save the current endcap first: ' + e.message); return; }
+          catch (e) { toast('Could not save the endcap on screen, so nothing was changed. Check your internet and try again. ' + e.message); return; }
         }
         delete ec.archId; delete ec.sentMeta; delete ec.squeeze;
         Object.assign(ec, clone(data));
@@ -112,7 +116,7 @@ export function historyScreen(node) {
         if (!confirm(`Put “${data.title}” on the endcap screen?${busy ? ' The endcap there now is saved first.' : ''}${sentOne ? ' The sent one stays in History as it is.' : ''}`)) return;
         if (busy) {
           try { const id = ec.archId || `archive:endcap:${Date.now()}`; await saveArchive(id, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: new Set([...ec.shelves.flat(), ...ec.shelves2.flat()]).size, reason: 'Saved' }, clone({ ...ec, archId: undefined })); }
-          catch (e) { toast('Could not save the current endcap first: ' + e.message); return; }
+          catch (e) { toast('Could not save the endcap on screen, so nothing was changed. Check your internet and try again. ' + e.message); return; }
         }
         Object.assign(ec, clone(data));
         delete ec.sentMeta; if (sentOne) delete ec.archId; else ec.archId = r.id; // keep saving into the same entry

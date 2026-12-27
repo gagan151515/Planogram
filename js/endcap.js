@@ -6,7 +6,7 @@ import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
 import { loadLibrary, saveSize } from './products.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay, flowZoom, wheelZoom } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay, flowZoom, wheelZoom, setUndo, sendOff } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
@@ -46,7 +46,7 @@ export function endcapScreen(node) {
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
   const sent = {};         // History entry -> how it was sent, so Undo after sending can't turn it back into a draft
   let zoom = null;         // px width of one endcap; null = fit to screen
-  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { if (sent[v.endcap.archId]) v.endcap.sentMeta = sent[v.endcap.archId]; S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) u.disabled = !hist.size; });
+  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { if (sent[v.endcap.archId]) v.endcap.sentMeta = sent[v.endcap.archId]; S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) setUndo(u, hist.size); });
   let unsaved = false;      // changed since the last Save (shown on the Save button)
   const drawSave = () => {
     const b = $('[data-keep]', node); if (!b) return;
@@ -59,7 +59,7 @@ export function endcapScreen(node) {
   const srcOf = it => (P[it.id] && P[it.id].src) || photoOf(it);
 
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
-    `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Undo (Ctrl+Z)">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
+    `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
     <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
@@ -97,7 +97,7 @@ export function endcapScreen(node) {
       const used = row.reduce((t, k) => t + (K[k] ? itemW(K[k]) * K[k].f : 0), 0);
       const over = used > ec.w + .01;
       const k = over && ec.squeeze ? ec.w / used : 1; // squeeze: draw a too-full shelf smaller so it fits (view only)
-      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-cap="${c}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(x => K[x] ? itemHTML(K[x], k) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:10px;font-family:'Geist Mono',monospace;color:${over ? 'var(--red)' : 'var(--mut)'}" title="${over ? (k < 1 ? 'Too full: squeezed to fit on screen only' : 'Too full: items hang past the end') : 'Shelf filled'}">${Math.round(used / ec.w * 100)}%${k < 1 ? ' squeezed' : ''}</span></div>`;
+      return `<div class="ec-shelf${ec.eye.includes(ri) ? ' eye' : ''}${over ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-cap="${c}" data-row="${ri}" style="height:${ecShelfH() / ec.w * 100}cqw">${ec.eye.includes(ri) && ri === ec.eye[0] ? '<span class="eyelbl">eye level</span>' : ''}${row.map(x => K[x] ? itemHTML(K[x], k) : '').join('')}<span class="gauge" style="position:absolute;right:2px;top:2px;font-size:11px;font-variant-numeric:tabular-nums;color:${over ? 'var(--red)' : 'var(--mut)'}" title="${over ? (k < 1 ? 'Too full: squeezed to fit on screen only' : 'Too full: items hang past the end') : 'Shelf filled'}">${Math.round(used / ec.w * 100)}%${k < 1 ? ' squeezed' : ''}</span></div>`;
     }).join(''); });
     if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
     dropKey = null;
@@ -405,7 +405,7 @@ export function endcapScreen(node) {
   // One "Sheet" button: a small menu with Check for changes and Import.
   $('[data-sheet]', node).addEventListener('click', e => {
     e.stopPropagation();
-    const open = $('.sheet-menu'); if (open) { open.remove(); return; }
+    const open = $('.sheet-menu:not(.out)'); if (open) { open.close(); return; }
     const n = pending ? pending.length : 0;
     const r = e.currentTarget.getBoundingClientRect();
     const m = document.createElement('div');
@@ -413,7 +413,8 @@ export function endcapScreen(node) {
     m.style.top = (r.bottom + 8) + 'px'; m.style.right = Math.max(12, innerWidth - r.right) + 'px';
     m.innerHTML = `<button role="menuitem" data-m="check">${icon('refresh-cw')}<span><b>${n ? `Review ${n} change${n > 1 ? 's' : ''} from the form` : 'Check for changes'}</b><small>${n ? 'Tick the ones to apply. Nothing changes until you do.' : 'Compare this endcap with the Weekly Specials Form.'}</small></span>${n ? `<span class="badge">${n}</span>` : ''}</button><button role="menuitem" data-m="import">${icon('sheet')}<span><b>Import a promo from the form</b><small>Bring in the End Cap items of a theme.</small></span></button><button role="menuitem" data-m="paste">${icon('clipboard-paste')}<span><b>Paste rows</b><small>Copy rows from the form and paste them here.</small></span></button>`;
     document.body.appendChild(m);
-    const close = () => { m.remove(); removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc1, true); };
+    const close = () => { sendOff(m); removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc1, true); };
+    m.close = close;
     const away = ev => { if (!m.contains(ev.target) && !ev.target.closest('[data-sheet]')) close(); };
     const esc1 = ev => { if (ev.key === 'Escape') close(); };
     addEventListener('pointerdown', away, true); addEventListener('keydown', esc1, true);
@@ -426,7 +427,7 @@ export function endcapScreen(node) {
   $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
   $('[data-spread2]', node).addEventListener('click', spread);
   $('.ec-head', node).addEventListener('change', e => { if (e.target.matches('[data-squeeze]')) { hist.push(); if (e.target.checked) ec.squeeze = true; else delete ec.squeeze; commit(); draw(); } });
-  async function saveNow() { try { const again = !!ec.archId; await archive('Saved'); unsaved = false; drawSave(); toast(again ? 'Saved ✓ (updated the same endcap)' : 'Saved ✓'); } catch (e) { toast('Could not save: ' + e.message); } }
+  async function saveNow() { try { const again = !!ec.archId; await archive('Saved'); unsaved = false; drawSave(); toast(again ? 'Saved ✓ (updated the same endcap)' : 'Saved ✓'); } catch (e) { toast('Not saved. Check your internet and press Save again. ' + e.message); } }
   $('[data-keep]', node).addEventListener('click', saveNow);
   drawSave();
 
@@ -531,14 +532,14 @@ export function endcapScreen(node) {
       const box = $('.hist-list', d);
       let rows;
       try { rows = (await listArchive()).filter(r => r.meta && r.meta.kind === 'endcap' && !r.meta.hidden && !isSent(r) && r.id !== ec.archId).sort((a, b) => b.meta.at.localeCompare(a.meta.at)); }
-      catch (e) { box.innerHTML = `<div style="color:var(--red)">Could not load the drafts: ${esc(e.message)}</div>`; return; }
+      catch (e) { box.innerHTML = `<div style="color:var(--red)">Could not load the drafts. Check your internet and open this again. ${esc(e.message)}</div>`; return; }
       const list = () => {
         box.innerHTML = rows.map(r => `<div class="hrow-w"><button class="hrow" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDate(r.meta.start)} – ${fmtDate(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">Saved ${new Date(r.meta.at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove this draft" aria-label="Remove the draft ${esc(r.meta.title)}">${icon('x')}</button></div>`).join('') || '<div class="mut">No other drafts. An endcap you save without sending shows here once a new one takes its place.</div>';
         $$('[data-id]', box).forEach(b => b.addEventListener('click', async () => { if (await openDraft(b.dataset.id)) close(); }));
         $$('[data-hide]', box).forEach(b => b.addEventListener('click', async () => {
           const r = rows.find(x => x.id === b.dataset.hide);
           if (!confirm(`Remove the draft “${r.meta.title}”?`)) return;
-          try { await hideArchive(r.id); } catch (e) { toast('Could not remove it: ' + e.message); return; }
+          try { await hideArchive(r.id); } catch (e) { toast('Could not remove it. Check your internet and try again. ' + e.message); return; }
           rows = rows.filter(x => x !== r); list();
         }));
       };
@@ -552,7 +553,7 @@ export function endcapScreen(node) {
       data = await getArchive(id);
       if (!data) throw new Error('it is no longer there');
       if (mine.length && !mine.every(i => i.sample)) await archive('Saved before opening a draft');
-    } catch (e) { toast('Could not open the draft: ' + e.message); return false; }
+    } catch (e) { toast('Could not open the draft. Check your internet and try again. ' + e.message); return false; }
     hist.push();
     Object.assign(ec, data, { archId: id });
     delete ec.sentMeta; delete ec.squeeze;
@@ -616,7 +617,7 @@ export function endcapScreen(node) {
     dialog(`<div><h2>Import from the Weekly Specials Form</h2><div class="mut" style="font-size:15px">Every row marked End Cap in column AE comes in (also “Flyer + End Cap”), for the theme you pick from column C. 1 facing each, spread over both endcaps.</div></div>
       <div class="tabs"><button class="chip on" data-t="sheet">${icon('sheet')} From the sheet</button><button class="chip" data-t="paste">${icon('clipboard-paste')} Paste rows</button><button class="chip" data-t="connect">${icon('link')} Connection</button></div>
       <div data-pane="sheet"></div>
-      <div data-pane="paste" style="display:none"><textarea class="field" data-csv placeholder="In the form, select the rows (with the header row, columns A to AE) and paste them here"></textarea><button class="pill dk sm" data-parse style="margin-top:8px">Read rows</button></div>
+      <div data-pane="paste" style="display:none"><label><div class="mut" style="font-size:13px;margin-bottom:6px">Rows from the form. Select them with the header row, columns A to AE, and paste them here.</div><textarea class="field" data-csv></textarea></label><button class="pill dk sm" data-parse style="margin-top:8px">Read rows</button></div>
       <div data-pane="connect" style="display:none">
         <div class="gconn"><div><b style="font-size:16px">Your Google script sends the form here</b><div class="mut" style="font-size:14px;line-height:1.5;margin-top:4px">A small script in your Google account checks the Weekly Specials Form every minute and sends this site only the End Cap rows (no costs or margins). The form stays private and there is nothing to type here. Set it up once with <b>supabase/endcap-feed.sql</b> and <b>apps-script/EndcapPush.gs</b>.</div><div class="mut" style="font-size:13px;margin-top:6px" data-pushst></div></div></div>
         <div class="foot"><span class="mut" style="font-size:13px" data-cmsg></span><span class="row">${connected ? `<button class="pill flat" data-disc>Disconnect the old script</button>` : ''}</span></div>
@@ -660,7 +661,7 @@ export function endcapScreen(node) {
           const rl = $('[data-reload]', d); rl && rl.addEventListener('click', () => fromSheet(true));
         } catch (e) {
           if (/not connected/.test(e.message)) { sheetPane.innerHTML = `<div class="mut">The form is not connected yet. <button class="pill sm" data-go-connect>${icon('link')} How to connect</button> or use Paste rows for now.</div>`; $('[data-go-connect]', d).addEventListener('click', () => show('connect')); return; }
-          sheetPane.innerHTML = `<div style="color:var(--red)">Could not read the form: ${esc(e.message)}</div>`;
+          sheetPane.innerHTML = `<div style="color:var(--red)">Could not read the form. Close this and try again, or use Paste rows. ${esc(e.message)}</div>`;
         }
       }
       fromSheet();
@@ -763,7 +764,7 @@ export function endcapScreen(node) {
         if (!diffs.length) { bodyEl.innerHTML = `<div class="mut">No changes. The endcap matches the form.</div><div class="foot"><span></span><button class="pill ac" data-x>OK</button></div>`; $('[data-x]', d).addEventListener('click', close); return; }
         bodyEl.innerHTML = `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="linkbtn" data-all>${tick.size === diffs.length ? 'Untick all' : 'Tick all'}</button></div>
           ${diffs.map((x, i) => `<button class="srow" data-i="${i}"><span class="chk${tick.has(i) ? ' on' : ''}">${tick.has(i) ? '✓' : ''}</span><span style="flex:1"><span class="tag dk-${x.kind}">${label[x.kind][0]}</span> <b style="font-weight:600">${esc([x.row.brand, x.row.desc].filter(Boolean).join(' '))}</b> <span class="mut">${esc(x.row.size)}</span>${x.kind === 'changed' ? `<div class="mut" style="font-size:12px">was: ${esc([x.old.brand, x.old.desc, x.old.size].filter(Boolean).join(' · '))}</div>` : ''}</span><span class="mut" style="font-size:13px">${label[x.kind][1]}</span></button>`).join('')}
-          <div class="foot"><span class="mut" style="font-size:13px">Unticked changes stay here for next time.</span><span class="row"><button class="pill flat" data-x>Close</button><button class="pill ac" data-ok ${tick.size ? '' : 'disabled'}>${icon('check')} Update ${tick.size || ''} on the endcap</button></span></div>`;
+          <div class="foot"><span class="mut" style="font-size:13px">Unticked changes stay here for next time.</span><span class="row"><button class="pill flat" data-x>Close</button><button class="pill ac" data-ok ${tick.size ? '' : 'disabled title="Tick at least one change first"'}>${icon('check')} Update ${tick.size || ''} on the endcap</button></span></div>`;
         $$('[data-i]', bodyEl).forEach(r => r.addEventListener('click', () => { const i = +r.dataset.i; tick.has(i) ? tick.delete(i) : tick.add(i); render(); }));
         $('[data-all]', bodyEl).addEventListener('click', () => { tick = tick.size === diffs.length ? new Set() : new Set(diffs.map((_, i) => i)); render(); });
         $('[data-x]', bodyEl).addEventListener('click', close);

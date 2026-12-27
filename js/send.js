@@ -24,11 +24,12 @@ export function sendEndcapDialog(ec, opts = {}) {
       <div style="display:flex;gap:12px;margin:14px 0 0"><label style="flex:1"><div class="mut" style="font-size:13px">Runs from</div><input class="field" type="date" value="${from0}" data-from style="margin-top:4px"></label><label style="flex:1"><div class="mut" style="font-size:13px">To</div><input class="field" type="date" value="${to0}" data-to style="margin-top:4px"></label></div>
     </div><div><div class="mut" style="font-size:13px;margin-bottom:6px">What the stores will see</div><div class="send-pv" data-pv>${ecViewHTML(ec, 250)}</div></div></div>
     <div class="foot"><span class="mut" style="font-size:12px;max-width:300px" data-note>${remote ? esc(opts.note || '') : 'Emails need the shared database. This copy only works in this browser.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${label()}</button></span></div>`, (d, close) => {
-    const ok = $('[data-ok]', d), note = $('[data-note]', d);
+    const ok = $('[data-ok]', d), note = $('[data-note]', d), note0 = note.textContent;
     $$('.srow', d).forEach(r => r.addEventListener('click', () => {
       const id = r.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id);
       $('.chk', r).classList.toggle('on', pick.has(id)); $('.chk', r).textContent = pick.has(id) ? '✓' : '';
       ok.innerHTML = `${icon('send')} Send to ${label()}`; ok.disabled = !pick.size;
+      note.textContent = pick.size ? note0 : 'Tick at least one store to send to.';
     }));
     $('[data-x]', d).addEventListener('click', close);
     const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (!from || !to) { toast('Pick both dates first.'); return null; } if (to < localDay()) { toast('The end date has already passed.'); return null; } if (to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };
@@ -47,11 +48,11 @@ export function sendEndcapDialog(ec, opts = {}) {
     ok.addEventListener('click', async () => {
       const dt = dates(); if (!dt) return;
       if (!confirm(`Email ${ec.title} to ${label()} now?${opts.confirmMore ? '\n\n' + opts.confirmMore : ''}`)) return;
-      ok.disabled = true; note.textContent = 'Making the picture and sending…';
+      ok.disabled = true; ok.innerHTML = `<span class="spinner" aria-hidden="true"></span> Sending…`; note.textContent = 'Making the picture and sending it. This takes a few seconds.';
       const names = all.filter(s => pick.has(s.id)).map(s => s.name), lab = label();
       try {
         if (remote) await mail([...pick], false, dt);
-      } catch (err) { ok.disabled = false; note.textContent = 'Could not send: ' + err.message; return; }
+      } catch (err) { ok.disabled = false; ok.innerHTML = `${icon('send')} Send to ${label()}`; note.textContent = 'Nothing was sent. Check your internet and press Send again. ' + err.message; return; }
       try { if (opts.onSent) await opts.onSent(dt, names, lab); }
       catch (err) { ok.remove(); $('[data-x]', d).textContent = 'Close'; note.textContent = 'The email is on its way, so there is no need to send it again. History could not be updated: ' + err.message; return; }
       close();

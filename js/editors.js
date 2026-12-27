@@ -4,7 +4,7 @@ import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS, g
 import { choices, scopeOf, goodsFor, fits, carried, SCOPE_NAME } from './goods.js';
 import { showNotCarried } from './items.js';
 import { coverOf, overRows, cutRows, wideOf } from './flow.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, drawn, flowZoom, wheelZoom } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, drawn, flowZoom, wheelZoom, setUndo } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
 import { autoFillDialog } from './autofill.js';
@@ -28,7 +28,7 @@ export function editorBase(node, target, label, getObj, setObj) {
   let dirty = false;
   const base = {
     hist: null,
-    markDirty() { dirty = true; const d = $('.dirty', node); if (d) d.style.display = ''; const u = $('[data-undo]', node); if (u) u.disabled = !base.hist.size; },
+    markDirty() { dirty = true; const d = $('.dirty', node); if (d) d.style.display = ''; const u = $('[data-undo]', node); if (u) setUndo(u, base.hist.size); },
     save(quiet) { persist(); dirty = false; Object.assign(snapshot, clone(getObj())); const d = $('.dirty', node); if (d) d.style.display = 'none'; if (!quiet) toast(`Saved ${label} ✓`); },
     guard(proceed) {
       if (!dirty) return true;
@@ -93,7 +93,7 @@ export function endScreen(node, route) {
   bindNav(node, nav);
   bindPromo(node, st, end, persist);
   $('[data-open]', node).addEventListener('click', () => nav('#/endcap'));
-  $$(`[data-nav="#/store/${st.id}"]`, node).forEach(x => x.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); nav(`#/store/${st.id}`, toEnd(st, end.key)); }, true));
+  $$(`[data-nav="#/store/${st.id}"],[data-back]`, node).forEach(x => x.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); nav(`#/store/${st.id}`, toEnd(st, end.key)); }, true));
   return {};
 }
 
@@ -159,11 +159,11 @@ export function aisleScreen(node, route) {
   const allAisles = () => st.aisles.flatMap(al => Object.values(al.sides).flat());
   const base = editorBase(node, holder, label, getAll, setAll);
   const partTabs = split ? `<div class="seg-tg part-tg" role="group" aria-label="Which shelves"><button data-part="" class="${dry ? '' : 'on'}" aria-pressed="${!dry}">${icon('snowflake')} ${ice ? 'Frozen' : 'Cheese'}</button><button data-part="dry" class="${dry ? 'on' : ''}" aria-pressed="${dry}">Dry on top</button></div>` : '';
-  const sideTabs = isle || cold || iceEnd ? '' : one ? promoTabs(false) : isMd || isCool || !a.sides.B.length ? '' : ['A', 'B'].map(s => `<button class="pill${s === side ? ' ac' : ' dim'}" data-side="${s}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('');
+  const sideTabs = isle || cold || iceEnd ? '' : one ? promoTabs(false) : isMd || isCool || !a.sides.B.length ? '' : `<div class="seg-tg" role="group" aria-label="Side of the aisle">${['A', 'B'].map(s => `<button data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('')}</div>`;
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], [title]],
-    `${partTabs}${sideTabs}<button class="pill" data-undo disabled>${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
+    `${partTabs}${sideTabs}<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">
-    <div class="ed-head"><div class="l"><button class="pill flat" data-map>${icon('map')} Map</button><span class="big" title="${esc(title)}">${esc(title)}</span>${pickable ? `<div class="seg-tg" role="group" aria-label="Items for this shelf">${goodsFor(a ? 'aisle' : fx.kind).map(([g, l]) => `<button data-goods="${g}" title="Show only ${SCOPE_NAME[g]}">${l}</button>`).join('')}</div>` : ''}${cold ? `<span class="mut">${fmtLen(Math.round(COLD.w / 2.54) * 2.54)} wide, ${fmtLen(Math.round(COLD.h / 2.54) * 2.54)} tall · <span class="nsh">${nShelves()}</span> shelves with the base · 3 to 8 °C</span>` : isle ? `<span class="mut">${face} · ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide · <span class="nsh">${dry ? '' : nShelves()}</span> ${dry ? 'dry shelf on top' : isle.look === 'cheese' ? 'cooler levels' : 'wooden steps'}</span>` : iceEnd ? `<span class="mut">${LOOKS.aisle.freezer}, ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide, turned sideways</span>` : one ? `<label class="end-sh mut">4 ft wide · <select data-shelves aria-label="Number of shelves">${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${n === secs()[0].shelves.length ? ' selected' : ''}>${n} shelves</option>`).join('')}</select></label>` : `<span class="mut">${fx ? LOOKS[fx.kind][look] || (isCool ? 'Glass doors' : 'Grab & go fridge') : ice ? `${dry ? 'Dry shelves on top' : LOOKS.aisle.freezer} · Side ${side}` : `Side ${side}`} · ${secs().length} ${isCool ? 'door' : ice ? 'unit' : 'section'}${secs().length > 1 ? 's' : ''}${ice ? '' : ` · <span class="nsh">${nShelves()}</span> shelves`}</span>${ice ? `<label class="end-sh mut"><select data-above aria-label="Shelves above the freezer">${[...new Set([0, 1, 2, 3, above()])].map(n => `<option value="${n}"${n === above() ? ' selected' : ''}>${n || 'No'} shel${n === 1 ? 'f' : 'ves'} above</option>`).join('')}</select></label>` : ''}`}<button class="pill ac" data-autofill title="Fill the empty space with products not ${fx ? 'in the cooler' : isle || iceEnd || ice ? 'on a shelf in this store' : one ? 'on this endcap' : 'on this aisle'} yet">${icon('wand-sparkles')} Auto-fill</button>${own ? `<button class="pill flat" data-heights aria-pressed="false" title="Move shelves up and down in each section">${icon('move-vertical')} Shelf heights</button>` : ''}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div><button class="pill flat" data-clrside title="Take every product off ${whatAll}">${icon('eraser')} Clear ${split ? (dry ? 'the dry shelves' : isle ? 'the cooler' : 'the freezers') : isle ? 'this side' : isMd || isCool || one ? 'all' : `Side ${side}`}</button></div>
+    <div class="ed-head"><div class="l"><span class="big" title="${esc(title)}">${esc(title)}</span>${pickable ? `<div class="seg-tg" role="group" aria-label="Items for this shelf">${goodsFor(a ? 'aisle' : fx.kind).map(([g, l]) => `<button data-goods="${g}" title="Show only ${SCOPE_NAME[g]}">${l}</button>`).join('')}</div>` : ''}${cold ? `<span class="mut">${fmtLen(Math.round(COLD.w / 2.54) * 2.54)} wide, ${fmtLen(Math.round(COLD.h / 2.54) * 2.54)} tall · <span class="nsh">${nShelves()}</span> shelves with the base · 3 to 8 °C</span>` : isle ? `<span class="mut">${face} · ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide · <span class="nsh">${dry ? '' : nShelves()}</span> ${dry ? 'dry shelf on top' : isle.look === 'cheese' ? 'cooler levels' : 'wooden steps'}</span>` : iceEnd ? `<span class="mut">${LOOKS.aisle.freezer}, ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide, turned sideways</span>` : one ? `<label class="end-sh mut">4 ft wide · <select data-shelves aria-label="Number of shelves">${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${n === secs()[0].shelves.length ? ' selected' : ''}>${n} shelves</option>`).join('')}</select></label>` : `<span class="mut">${fx ? LOOKS[fx.kind][look] || (isCool ? 'Glass doors' : 'Grab & go fridge') : ice ? `${dry ? 'Dry shelves on top' : LOOKS.aisle.freezer} · Side ${side}` : `Side ${side}`} · ${secs().length} ${isCool ? 'door' : ice ? 'unit' : 'section'}${secs().length > 1 ? 's' : ''}${ice ? '' : ` · <span class="nsh">${nShelves()}</span> shelves`}</span>${ice ? `<label class="end-sh mut"><select data-above aria-label="Shelves above the freezer">${[...new Set([0, 1, 2, 3, above()])].map(n => `<option value="${n}"${n === above() ? ' selected' : ''}>${n || 'No'} shel${n === 1 ? 'f' : 'ves'} above</option>`).join('')}</select></label>` : ''}`}${own ? `<button class="pill flat" data-heights aria-pressed="false" title="Move shelves up and down in each section">${icon('move-vertical')} Shelf heights</button>` : ''}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div><div class="r"><button class="pill danger quiet" data-clrside title="Take every product off ${whatAll}">${icon('eraser')} Clear ${split ? (dry ? 'the dry shelves' : isle ? 'the cooler' : 'the freezers') : isle ? 'this side' : isMd || isCool || one ? 'all' : `Side ${side}`}</button><span class="tsep" aria-hidden="true"></span><button class="pill soft" data-autofill title="Fill the empty space with products not ${fx ? 'in the cooler' : isle || iceEnd || ice ? 'on a shelf in this store' : one ? 'on this endcap' : 'on this aisle'} yet">${icon('wand-sparkles')} Auto-fill</button></div></div>
     ${isle ? `<div class="aisle-nav"><div class="seg-tg side-tg" role="group" aria-label="Side of the island">${Object.entries(sideNames(isle.it)).map(([s, l]) => `<button data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${sideIcon(isle.it, s)} ${l} <b data-sidepct="${s}"></b></button>`).join('')}</div><span class="mut aisle-nav-note">4 sides, each with its own items</span></div>` : ''}
     ${bare || one ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">${run && !a ? 'Whole fixture' : isCool ? 'Whole wall' : 'Whole aisle'}</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along${run ? '' : ` the ${isCool ? 'wall' : 'aisle'}`}">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${ice ? unit(i) : i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span></div>`}
     <div class="secs${joined ? ` run look-${look}${ice && dry ? ' look-open' : ''}` : isCool ? ' cool' : ''}${flow ? ' flow' : ''}${one ? ' one' : ''}${own ? ' own' : ''}${cold ? ' look-cold' : ''}${isle ? ` look-steps look-${isle.look}${step.well && !dry ? ' well' : ''}` : ''}">${secs().map((s, i) => `<div class="sec"><div class="h">${isCool ? `<b><span class="dw">Door </span>${i + 1} <span class="secpct" data-pct="${i}"></span></b><span class="secr">${fx.no ? '' : `<select class="zonesel" data-zone="${i}" title="Temperature zone">${ZONES.map(zn => `<option${zn === s.zone ? ' selected' : ''}>${zn}</option>`).join('')}</select>`}<button class="secclr" data-clrsec="${i}" title="Take every product off Door ${i + 1}" aria-label="Clear Door ${i + 1}">${icon('eraser')}</button></span>` : one ? '' : `<b>${bends[i] ? `${i + 1} · Corner` : unit(i)}${flow ? ` <span class="secpct" data-pct="${i}"></span>` : ''}</b><span class="secr">${own ? `<span class="ht-acts"><button class="secclr" data-htadd="${i}" title="Add a shelf to Section ${i + 1}">${icon('plus')} Shelf</button><button class="secclr" data-htcopy="${i}" title="Give every section on this side the shelf heights of Section ${i + 1}">${icon('copy')} Copy to all</button></span>` : ''}<button class="secclr" data-clrsec="${i}" title="Take every product off ${unit(i)}">${icon('eraser')} Clear</button><span class="mut">${Math.round(s.w)} cm</span></span>`}</div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
@@ -180,7 +180,7 @@ export function aisleScreen(node, route) {
     shelfLabel: (si, i) => `Drop on ${one ? U : unit(si)} · ${frost && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
     onSize: () => { base.markDirty(); ed.render(); sizeSecs(); },
     onChange: () => {
-      const fcol = f => f >= 85 ? 'var(--green)' : f >= 40 ? 'var(--amber)' : 'var(--mut)';
+      const fcol = f => f >= 85 ? '#3f6b30' : f >= 40 ? '#8a5a00' : 'var(--mut)';
       // aisles list each section's fill at the top; coolers and connected runs show it above each door or section
       $('.secfills', node).innerHTML = flow || isCool ? '' : secs().map((s, i) => { const f = secsFill([s]); return `<span>${one ? 'Full' : `Section ${i + 1}`} <b class="fillnum" style="color:${fcol(f)}">${f}%</b></span>`; }).join('');
       const pct = flow ? coverOf(secs(), widthOf) : secs().map(s => secsFill([s]));
@@ -199,7 +199,7 @@ export function aisleScreen(node, route) {
     const n = list.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0);
     if (!n) { toast(`${what} is already empty`); return; }
     dialog(`<h3 style="margin:0 0 8px">Clear ${esc(what)}?</h3><div class="mut">This takes ${n} product${n > 1 ? 's' : ''} off the shelves. You can undo.</div>
-      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>${icon('eraser')} Clear</button></span></div>`, (d, close) => {
+      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill danger" data-ok>${icon('eraser')} Clear</button></span></div>`, (d, close) => {
       $('[data-x]', d).addEventListener('click', close);
       $('[data-ok]', d).addEventListener('click', () => {
         base.hist.push(); list.forEach(s => s.shelves.forEach(sh => { sh.blocks = []; }));
@@ -379,7 +379,7 @@ export function aisleScreen(node, route) {
     secsEl.scrollTo({ left: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
   }
   // ---------- zoom (Ctrl + scroll or -/Fit/+), same as the endcap screen ----------
-  function drawZ() { const b = $('[data-zfit]', node); if (b) b.textContent = z === 1 ? 'Fit' : Math.round(z * 100) + '%'; }
+  function drawZ() { secsEl.classList.toggle('zoomed', z > 1); const b = $('[data-zfit]', node); if (b) b.textContent = z === 1 ? 'Fit' : Math.round(z * 100) + '%'; }
   const zoomTo = nz => Math.max(.4, Math.min(10, nz));
   // Where the shelves are on screen, from the corner of the view, without the labels above them.
   const place = () => { const v = secsEl.getBoundingClientRect(), l = $$('.sec .box', node).map(x => x.getBoundingClientRect()); return { v, x: l[0].left - v.left, y: l[0].top - v.top, w: l[l.length - 1].right - l[0].left, h: l[0].height }; };
@@ -531,7 +531,7 @@ export function aisleScreen(node, route) {
     if (hideProds) { small = now; from = places(); put(true, { along: now.along }); to = places(); }
     else { small = { z: small && small.z !== 1 ? small.z : 0, top: small && small.top, along: now.along }; to = places(); put(false, small); from = places(); put(true, now); }
     node.classList.add('sliding');
-    const opts = { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 560, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'both' };
+    const opts = { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 440, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'both' };
     const move = (x, a, b) => x.animate([{ transform: a }, { transform: b }], opts), seen = r => r.width && r.right > 0 && r.left < innerWidth;
     slide = [move($('.tray', node), 'none', `translateY(${DROP}px)`), move($('.tray-cover', node), 'none', `translateY(${DROP}px)`), move(arrow, 'none', `translateY(${ARROW}px)`)];
     const zoom = $('.aisle-zoom', node); if (zoom) slide.push(move(zoom, `translateY(${-DROP}px)`, 'none'));
@@ -576,7 +576,6 @@ export function aisleScreen(node, route) {
     if (one) { nav(`#/store/${st.id}`, toEnd(st, end.key)); return; }
     nav(`#/store/${st.id}`, { kind: 'zoom-out', focusFn: m => { const t = fx ? m.querySelector(`.zone[data-go="${fx.kind}"]${fx.no ? `[data-no="${fx.no}"]` : ''} rect`) : m.querySelector(`[data-aisle="${a.num}"] .hit[data-side="${side}"]${dry ? '[data-part]' : ''}`); return t && t.getBoundingClientRect(); } });
   };
-  $('[data-map]', node).addEventListener('click', backToMap);
-  $$(`[data-nav="#/store/${st.id}"]`, node).forEach(x => x.addEventListener('click', e => { e.stopImmediatePropagation(); backToMap(e); }, true));
+  $$(`[data-nav="#/store/${st.id}"],[data-back]`, node).forEach(x => x.addEventListener('click', e => { e.stopImmediatePropagation(); backToMap(e); }, true));
   return base;
 }

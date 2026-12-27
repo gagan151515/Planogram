@@ -5,7 +5,7 @@ import { state } from './data.js';
 import { loadItems } from './storage.js';
 import { problems, KINDS } from './checks.js';
 import { itemTabs } from './items.js';
-import { esc, $, $$, plain, wordsOf } from './util.js';
+import { esc, $, $$, keepScroll, plain, wordsOf } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
@@ -32,13 +32,13 @@ export function fixScreen(node) {
     });
     const rows = hits.filter(x => x.kind === kind);
     $('tbody', node).innerHTML = rows.map(({ row: [plu, name, cat, sub, units], say }) => `<tr><td class="c1">${esc(name)}</td><td class="c0">${esc(plu)}</td><td class="c2">${esc(cat)}${sub ? ' &gt; ' + esc(sub) : ''}</td><td><b>${esc(say)}</b></td><td class="c2">${esc(names.filter((n, i) => units[i] > 0).join(', '))}</td></tr>`).join('');
-    none.textContent = rows.length ? '' : words.length ? 'No items match.' : 'Nothing to fix here.';
+    none.textContent = rows.length ? '' : words.length ? 'No items match. Try fewer words, or another button above.' : 'Nothing to fix here.';
   }
   $$('[data-kind]', node).forEach(b => b.addEventListener('click', () => { if (!list.length) return; kind = b.dataset.kind; draw(); $('.it-wrap', node).scrollTop = 0; }));
   $('input', node).addEventListener('input', e => { q = e.target.value; if (list.length) draw(); });
   loadItems().then(d => {
-    if (!d) { none.textContent = 'The product list has not been loaded yet.'; return; }
-    list = problems(d.items); draw();
-  }).catch(e => { none.textContent = 'Could not load the product list: ' + e.message; });
+    if (!d) { none.textContent = 'The product list is not here yet. It arrives every morning around 6 from your Google script “Products”.'; return; }
+    list = problems(d.items); draw(); keepScroll($('.it-wrap', node), 'fix:' + kind);
+  }).catch(e => { none.textContent = `Could not load the product list. Check your internet, then reload the page. (${e.message})`; });
   return {};
 }
