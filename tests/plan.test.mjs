@@ -432,3 +432,14 @@ test('in the editor every aisle and cooler has a label to type on, also boxed in
   assert.ok(svg(true).includes('TYPE A NAME'));
   assert.ok(!svg(false).includes('TYPE A NAME'), 'not on the store map');
 });
+
+test('a label stands beside its cooler, never on it, also in the cut out corner of an area', () => {
+  // a back room with a step cut out of its lower left corner, and a cooler in that corner
+  const plan = { w: 2000, d: 1500, items: [] };
+  const room = { ...newItem(plan, 'box'), id: 'room', name: 'Back room', v: false, x: 0, y: 0, len: 2000, dep: 700, shape: [[0, 0], [1, 0], [1, 1], [.5, 1], [.5, .5], [0, .5]].map(([x, y]) => ({ x, y })) };
+  const cold = { ...newItem(plan, 'cooler'), id: 'cold', name: 'Glass cooler', v: false, x: 300, y: 350, n: 4, secW: 100, dep: 90 };
+  plan.items.push(room, cold);
+  const svg = planSvg(plan, 1000, 800, 'Test', { edit: true, unit: 'ft' }), at = svg.match(/translate\(([\d.]+),([\d.]+)\)[^>]*><g data-lab="cold"/);
+  const k = Math.min(948 / 2000, 748 / 1500), y = ((800 - 1500 * k) / 2) + 350 * k;
+  assert.ok(+at[2] > y + 90 * k && +at[2] < y + 90 * k + 15, 'right below the cooler');
+});
