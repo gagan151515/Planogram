@@ -287,7 +287,7 @@ function sizeDialog(p, done) {
 // opts.store: the store's place in the list. Only what it carries is offered, best sellers first. "Not carried" shows the
 //   others, the ones worth listing first.
 // opts.reasons: (scope) => opens the full list of what the store doesn't carry, with the reasons.
-// opts.placed: () => Set of product ids already on this aisle. Those are hidden from the tray
+// opts.placed: () => Set of product ids that have a place in the store. Those are hidden from the tray
 // (they come back once removed), unless "Show placed" is ticked.
 const PAGE = 60;
 export function tray(node, onDrag, opts = {}) {
@@ -297,7 +297,7 @@ export function tray(node, onDrag, opts = {}) {
   // Without the products list nobody knows what a store carries: then everything is offered.
   const split = () => opts.store != null && goodsState === 'ready';
   const mine = p => !split() || carried(p, opts.store) !== not;
-  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="">Carried here <em></em></button><button data-carry="1">Not carried <em></em></button></div>${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}${opts.placed ? `<label class="tray-placed" title="Products already ${esc(opts.where || 'on an aisle in this store')} are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
+  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="">Carried here <em></em></button><button data-carry="1">Not carried <em></em></button></div>${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}${opts.placed ? `<label class="tray-placed" title="Products already on a shelf in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
   const items = $('.items', node), chips = $('.chips', node);
   // the products and choices for this fixture: again when the list arrives or the fixture's temperature changes
   const setup = () => {
@@ -361,7 +361,7 @@ export function tray(node, onDrag, opts = {}) {
     more(keep ? Math.max(PAGE, was) : PAGE);
     const say = t => items.insertAdjacentHTML('beforeend', `<div class="mut tray-say">${t}</div>`);
     if (!ids.length) {
-      if (found.length) say(`Everything here is already ${esc(opts.where || 'on an aisle in this store')}. Tick “Show placed” to see them.`);
+      if (found.length) say(`Everything here is already on a shelf in this store. Tick “Show placed” to see them.`);
       else if (goodsState === 'loading') say('Loading the products…');
       else if (words.length) say(`No products match “${esc(q)}”${cat === 'all' ? '' : ' here'}.`);
       else say(goodsState === 'ready' ? 'No products here.' : goodsState === 'error' ? 'The products list could not be loaded. Reload the page to try again.' : 'The products list has not been sent to the site yet.');

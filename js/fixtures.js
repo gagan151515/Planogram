@@ -26,16 +26,12 @@ export function fixturesOf(st) {
   return out.filter(f => f.secs().length);
 }
 export const findFixture = (st, kind, no) => { const l = fixturesOf(st).filter(f => f.kind === kind); return l.find(f => f.no === no) || (no && l.some(f => f.no) ? undefined : l[0]); };
-// The products in any cooler of the store: glass doors, open coolers and cooler endcaps. A product goes in one of them.
-// but: sections to leave out.
-export const coolerIds = (st, widthOf, but = []) => new Set([
-  ...fixturesOf(st).flatMap(f => f.kind === 'cooler' ? f.secs().map(d => [d]) : [f.secs()]).filter(l => !l.some(s => but.includes(s))).flatMap(l => idsOn(l, widthOf)),
-  ...[...endsOf(st).filter(e => e.cold && e.rec).flatMap(e => e.rec.sides.A), ...islandSecs(st)].filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
-]);
-// The products that have a place outside the coolers: on an aisle, an island, or the end of a frozen island.
-export const aisleIds = (st, widthOf, but = []) => new Set([
-  ...st.aisles.flatMap(a => Object.values(a.sides)).filter(l => !l.some(s => but.includes(s))).flatMap(l => idsOn(l, widthOf)),
-  ...[...endsOf(st).filter(e => e.ice && e.rec).flatMap(e => e.rec.sides.A), ...islandSecs(st)].filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
+// Every product that has a place in the store: aisles, coolers, freezers, endcaps and islands share one list, so a
+// product goes in one spot. A promo endcap is left out, it shows the shared design. but: sections to leave out.
+export const placedIn = (st, widthOf, but = []) => new Set([
+  ...[...fixturesOf(st).flatMap(f => f.kind === 'cooler' ? f.secs().map(d => [d]) : [f.secs()]), ...st.aisles.flatMap(a => Object.values(a.sides))]
+    .filter(l => !l.some(s => but.includes(s))).flatMap(l => idsOn(l, widthOf)),
+  ...[...endsOf(st).filter(e => e.rec && !e.rec.promo).flatMap(e => e.rec.sides.A), ...islandSecs(st)].filter(s => !but.includes(s)).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))),
 ]);
 export const aisleItem = (st, num) => st.plan ? aislesOf(st.plan)[num - 1] || null : null;
 
