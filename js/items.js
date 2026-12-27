@@ -66,6 +66,7 @@ export function itemsScreen(node) {
       <button class="pill flat" data-h="no" aria-haspopup="dialog"></button>
       <div class="it-sum"></div>
     </div>
+    <div class="it-chips" role="group" aria-label="Filters that are on" hidden></div>
     <div class="it-wrap"><table><thead></thead><tbody></tbody></table><div class="it-none mut">Loading the products…</div></div>
   </div>`;
   bindNav(node, nav);
@@ -133,26 +134,53 @@ export function itemsScreen(node) {
     body.insertAdjacentHTML('beforeend', part.map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1">${esc(r[NAME])}</td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
       stores.map((s, i) => (carries(r, i) ? `<td class="st yes" aria-label="Carried">${icon('check')}</td>` : '<td class="st no" aria-label="Not carried">–</td>')).join('')}<td class="sug">${tipCell(r)}</td></tr>`).join(''));
   }
+  // Every filter that is on: [key, its heading, what it is set to]. The key goes to clear().
+  function filtersOn() {
+    const some = s => (s.size > 2 ? `${s.size} picked` : [...s].join(', ') || 'nothing ticked'), label = c => (c === TIP ? 'Suggestion' : HEAD.find(h => h[0] === c)[1]);
+    return [...(view.q ? [['q', 'Search', view.q]] : []),
+      ...[NAME, PLU].filter(c => view.text[c]).map(c => ['c' + c, label(c), view.text[c]]),
+      ...[CAT, SUB, TIP].filter(c => view.pick[c]).map(c => ['c' + c, label(c), some(view.pick[c])]),
+      ...[['yes', 'Carried by'], ['no', 'Not carried by']].flatMap(([v, l]) => picked(v).map(i => ['s' + i, l, names[i]]))];
+  }
+  function clear(k) {
+    if (k === 'all') Object.assign(view, { q: '', text: {}, pick: {}, store: {} });
+    else if (k === 'q') view.q = '';
+    else if (k[0] === 's') delete view.store[k.slice(1)];
+    else { delete view.text[k.slice(1)]; delete view.pick[k.slice(1)]; }
+    $('#it-q', node).value = view.q; closeMenu(); draw();
+  }
   function draw() {
     shown = sorted(filtered());
     drawn = 0; body.innerHTML = ''; wrap.scrollTop = 0;
     head(); more();
     none.textContent = shown.length ? '' : 'No items match these filters.';
-    const any = view.q || [view.text, view.pick, view.store].some(o => Object.keys(o).length);
-    $('.it-sum', node).innerHTML = `<b>${shown.length.toLocaleString()} ${shown.length === 1 ? 'item' : 'items'}</b>${any ? `<button class="it-link" data-clear>${icon('x')} Clear all filters</button>` : ''}`;
+    $('.it-sum', node).innerHTML = `<b>${shown.length.toLocaleString()} ${shown.length === 1 ? 'item' : 'items'}</b>`;
+    const on = filtersOn(), chips = $('.it-chips', node);
+    chips.hidden = !on.length;
+    chips.innerHTML = on.map(([k, label, what]) => `<button class="chip" data-off="${k}" title="Remove this filter" aria-label="Remove the filter ${esc(label)}: ${esc(what)}"><span>${esc(label)}: <b>${esc(what)}</b></span>${icon('x')}</button>`).join('') + `<button class="pill ac sm" data-off="all">${icon('x')} Clear all filters</button>`;
+    placeMenu(on);
   }
   wrap.addEventListener('scroll', () => { if (drawn < shown.length && wrap.scrollTop + wrap.clientHeight > wrap.scrollHeight - 2500) more(); });
 
   $('#it-q', node).addEventListener('input', e => { view.q = e.target.value.trim(); if (rows.length) draw(); });
   node.addEventListener('click', e => {
     if (!rows.length) return;
-    if (e.target.closest('[data-clear]')) { closeMenu(); Object.assign(view, { q: '', text: {}, pick: {}, store: {} }); $('#it-q', node).value = ''; draw(); return; }
+    const off = e.target.closest('[data-off]');
+    if (off) { clear(off.dataset.off); return; }
     const pic = e.target.closest('[data-pic]');
     if (pic) { closeMenu(); const r = rows.find(x => x[PLU] === pic.dataset.pic); if (r) pictureDialog(r, names.filter((n, i) => carries(r, i))); return; }
     const h = e.target.closest('[data-h]');
     if (h) { const same = menu && menu.key === h.dataset.h; closeMenu(); if (!same) openMenu(h); }
   });
 
+  // Under its button, which moves down when the row of filters appears. "Clear this filter" shows only when it is on.
+  function placeMenu(on) {
+    if (!menu) return;
+    const { box } = menu, r = $(`[data-h="${menu.key}"]`, node).getBoundingClientRect(), n = node.getBoundingClientRect(), off = $('[data-off]', box);
+    if (off) off.parentNode.hidden = !on.some(f => f[0] === off.dataset.off);
+    box.style.top = r.bottom - n.top + 6 + 'px';
+    box.style.left = Math.max(12, Math.min(r.left - n.left, n.width - box.offsetWidth - 28)) + 'px';
+  }
   function closeMenu() { if (menu) { menu.box.remove(); menu = null; } }
   function openMenu(btn) {
     const key = btn.dataset.h, st = key[0] === 's' ? +key.slice(1) : null, many = key === 'yes' || key === 'no', col = +key;
@@ -176,11 +204,10 @@ export function itemsScreen(node) {
         + `<div class="it-opts">${[...n].sort(order).map(([v, c]) => `<label><input type="checkbox" value="${esc(v)}"${!on || on.has(v) ? ' checked' : ''}> <span>${esc(v)}</span><em>${c.toLocaleString()}</em></label>`).join('')}</div>`
         + links(col === TIP ? [['data-sort="-1"', 'Best chances first']] : [['data-sort="1"', 'Sort A to Z'], ['data-sort="-1"', 'Sort Z to A']]);
     }
+    if (!many) box.insertAdjacentHTML('beforeend', `<div class="it-az"><button class="it-link" data-off="${st != null ? key : 'c' + key}">${icon('x')} Clear this filter</button></div>`);
     node.appendChild(box);
-    const r = btn.getBoundingClientRect(), n = node.getBoundingClientRect();
-    box.style.top = r.bottom - n.top + 6 + 'px';
-    box.style.left = Math.max(12, Math.min(r.left - n.left, n.width - box.offsetWidth - 28)) + 'px';
     menu = { key, box };
+    placeMenu(filtersOn());
     const first = $('input', box); first && first.focus();
     const ticks = () => {
       const all = $$('.it-opts input', box), on = all.filter(x => x.checked);
