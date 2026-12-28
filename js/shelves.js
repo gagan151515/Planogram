@@ -49,13 +49,14 @@ function blockHTML(b, sec, sh, key, o) {
   const col = `<span class="col" style="width:${one}%${o.cut ? ';flex:none' : ''}">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
-  return `<div class="blk${sel}${anim}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct * (o.cut || 1)}%;height:100%${o.cut ? ';overflow:hidden' : ''}${o.off ? `;margin-left:${o.off}%` : ''}">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
+  return `<div class="blk${sel}${anim}${o.find === b.id ? ' found' : ''}" data-key="${key}" title="${esc(p.name)} · ${b.f} facing${b.f > 1 ? 's' : ''}${st > 1 ? ` · stacked ${st} high` : ''}" style="width:${wPct * (o.cut || 1)}%;height:100%${o.cut ? ';overflow:hidden' : ''}${o.off ? `;margin-left:${o.off}%` : ''}">${col.repeat(b.f)}${sel ? '<i class="hd l" data-h="l"></i><i class="hd r" data-h="r"></i>' : ''}${o.nox ? '' : `<button class="blkx" data-x title="Take off the shelf" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>`}</div>`;
 }
 
 // Interactive editor over a list of sections.
 // cfg.flow: the sections are one aisle side, products run on from one into the next
 // cfg.own: draw every shelf at its own height (--k = px per cm, set by the screen)
 // cfg.depth: how deep a shelf is (cm), to say how many units it holds. cfg.lies: products lie in it (a freezer), so height is no limit
+// cfg.find: a product to mark wherever it stands
 // cfg.store: the store's place in the products list, to mark the products it doesn't carry
 // cfg: { root, getSecs(), eye, hist, onChange(), shelfLabel(si, i) }
 export function shelfEditor(cfg) {
@@ -69,7 +70,7 @@ export function shelfEditor(cfg) {
       const secs = cfg.getSecs();
       $$('.bay-slot', cfg.root).forEach(slot => {
         const si = +slot.dataset.sec;
-        slot.innerHTML = secs[si] ? bayHTML(secs[si], si, { eye: typeof cfg.eye === 'function' ? cfg.eye(secs[si]) : cfg.eye, selected, dropKey, squeeze: !!(cfg.squeeze && cfg.squeeze()), own: cfg.own, flow: cfg.flow ? secs : null }) : '';
+        slot.innerHTML = secs[si] ? bayHTML(secs[si], si, { eye: typeof cfg.eye === 'function' ? cfg.eye(secs[si]) : cfg.eye, selected, dropKey, squeeze: !!(cfg.squeeze && cfg.squeeze()), own: cfg.own, flow: cfg.flow ? secs : null, find: cfg.find }) : '';
       });
       if (stagger) $$('.blk', cfg.root).forEach((b, i) => { b.classList.add('drop-in'); b.style.animationDelay = Math.min(i * 6, 220) + 'ms'; });
       dropKey = null;

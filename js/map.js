@@ -89,15 +89,17 @@ export function mapScreen(node, route) {
   };
   function untip() {
     const at = found && $(found.spots[0].sel, card);
-    tip.classList.toggle('on', !!at);
+    tip.classList.toggle('on', !!at); tip.classList.toggle('pin', !!at);
     if (!at) return;
-    tip.innerHTML = `<b style="font-size:16px">${esc(found.p.name)}</b><div class="mut" style="font-size:14px;margin-top:4px">${found.spots.slice(0, 4).map(s => esc(s.where)).join('<br>')}${found.spots.length > 4 ? `<br>and ${found.spots.length - 4} more` : ''}</div>`;
+    tip.innerHTML = `<b style="font-size:16px">${esc(found.p.name)}</b>${found.spots.slice(0, 4).map((s, i) => `<div class="tip-spot"><span class="mut">${esc(s.where)}</span><button data-spot="${i}" title="Show it on the shelf" aria-label="Show it on the shelf: ${esc(s.where)}">${icon('arrow-right')}</button></div>`).join('')}${found.spots.length > 4 ? `<div class="mut" style="font-size:14px">and ${found.spots.length - 4} more</div>` : ''}`;
     const r = at.getBoundingClientRect(), nr = node.getBoundingClientRect();
     let x = r.right + 14 - nr.left;
     if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
     tip.style.left = Math.max(8, x) + 'px';
     tip.style.top = Math.max(90, Math.min(r.top + r.height / 2 - 70 - nr.top, nr.height - tip.offsetHeight - 16)) + 'px';
   }
+  const find = () => (found ? found.p.id : null); // goes along to the shelf screen, which marks it there
+  tip.addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (b) $(found.spots[+b.dataset.spot].sel, card).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   findIn.addEventListener('input', () => { mark(null); lookUp(); });
   findIn.addEventListener('focus', () => { if (findIn.value.trim()) lookUp(); });
   findBox.addEventListener('focusout', e => { if (!findBox.contains(e.relatedTarget)) findList.hidden = true; });
@@ -113,18 +115,18 @@ export function mapScreen(node, route) {
 
   const openSide = (n, side, rectNode, dry) => {
     const r = rectNode ? rectNode.getBoundingClientRect() : null;
-    nav(`#/store/${st.id}/aisle/${n}/${side}${dry ? '/dry' : ''}`, { kind: r ? 'zoom-in' : '', focus: r });
+    nav(`#/store/${st.id}/aisle/${n}/${side}${dry ? '/dry' : ''}`, { kind: r ? 'zoom-in' : '', focus: r, find: find() });
   };
   const wide = n => { const b = $(`[data-aisle="${n}"] .aisle-body`, card).getBoundingClientRect(); return b.width > b.height; }; // runs side to side
   const go = (kind, no) => {
     const f = findFixture(st, kind, no), spot = $(`[data-go="${kind}"]${no ? `[data-no="${no}"]` : ''} rect`, card);
-    if (f) nav(`#/store/${st.id}/${f.path}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {});
+    if (f) nav(`#/store/${st.id}/${f.path}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() });
   };
 
   $$('.hit', card).forEach(h => {
     const n = +h.closest('[data-aisle]').dataset.aisle, side = h.dataset.side, a = st.aisles[n - 1], dry = !!h.dataset.part;
     h.addEventListener('mouseenter', () => {
-      if (performance.now() - born < 900) return; // ignore while zooming in
+      if (found || performance.now() - born < 900) return; // the card of a found item stays, and ignore while zooming in
       const f = isIce[n - 1] ? part(a.sides[side], dry) : sideFill(a.sides[side]);
       tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">${isIce[n - 1] ? `${dry ? 'Dry on top' : 'Frozen'} · Side ${side}` : `Aisle ${n} · Side ${side}`}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A on the top side, B on the bottom side' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
       const r = h.getBoundingClientRect(), nr = node.getBoundingClientRect();
@@ -140,10 +142,10 @@ export function mapScreen(node, route) {
   });
   $$('[data-end]', node).forEach(z => {
     const i = endInfo[z.dataset.end], onMap = !!z.closest('svg'), spot = $(`.ecspot[data-end="${i.key}"]`, card);
-    z.addEventListener('click', () => nav(`#/store/${st.id}/end/${i.key}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
+    z.addEventListener('click', () => nav(`#/store/${st.id}/end/${i.key}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() }));
     z.addEventListener('mouseenter', () => {
       spot && spot.classList.add('hl');
-      if (!onMap || performance.now() - born < 900) return;
+      if (!onMap || found || performance.now() - born < 900) return;
       tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.ice ? `Freezer turned sideways, ${i.fill}% full` : i.cold ? `Chilled drinks, ${i.fill}% full` : i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open ${i.ice ? 'freezer' : 'endcap'} ${icon('arrow-right')}</div>`;
       const r = z.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
@@ -155,10 +157,10 @@ export function mapScreen(node, route) {
   });
   $$('[data-island]', node).forEach(z => {
     const x = isles.find(i => i.id === z.dataset.island && i.part === (z.dataset.part || '')), side = z.dataset.side, spot = $(`.ecspot[data-island="${x.id}"]`, card);
-    z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/${side || 'A'}${x.part ? '/dry' : ''}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
+    z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/${side || 'A'}${x.part ? '/dry' : ''}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() }));
     z.addEventListener('mouseenter', () => {
       spot.classList.add('hl');
-      if (!z.closest('svg') || performance.now() - born < 900) return;
+      if (!z.closest('svg') || found || performance.now() - born < 900) return;
       const full = !side ? x.fill : x.rec ? secsFill(x.rec.sides[side].map(s => ({ ...s, shelves: s.shelves.filter(sh => !sh.dry) }))) : 0;
       tip.innerHTML = `<b style="font-size:18px">${esc(x.title)}${side ? ` · ${sideNames(x.it)[side]}` : ''}</b><div class="mut" style="font-size:14px;margin-top:4px">${x.part ? 'Dry shelf' : x.look === 'cheese' ? 'Open cooler with steps' : 'Wooden steps'}, ${full}% full. ${side ? 'Click any of the 4 sides.' : 'Shop from 4 sides.'}</div><div class="pill ac">Open${side ? ' ' + sideNames(x.it)[side].toLowerCase() : ''} ${icon('arrow-right')}</div>`;
       const r = spot.getBoundingClientRect(), nr = node.getBoundingClientRect();

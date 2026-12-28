@@ -146,6 +146,13 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .mf-say{padding:10px 8px;font-size:14px}
 /* where a found item is: flashes, then stays marked */
 .map-card .found{fill:rgba(138,42,42,.42);stroke:var(--acc);stroke-width:3.5;animation:found .45s ease-in-out 6 alternate}
+/* and the same on its shelf */
+.blk.found::before{content:'';position:absolute;inset:0;border:3px solid var(--acc);border-radius:4px;background:rgba(138,42,42,.3);pointer-events:none;z-index:4}
+.flashing .blk.found::before{animation:foundp .45s ease-in-out .5s 7 alternate backwards}
+@keyframes foundp{from{opacity:.1}to{opacity:1}}
+.tip.pin.on{pointer-events:auto}
+.tip-spot{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.tip-spot span{flex:1;min-width:0}
+.tip-spot button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--acc-soft);color:var(--acc)}.tip-spot button:hover{background:var(--acc);color:#fff}.tip-spot .ic{width:16px;height:16px}
 @keyframes found{from{fill-opacity:1;stroke-opacity:1}to{fill-opacity:.1;stroke-opacity:.25}}
 
 
