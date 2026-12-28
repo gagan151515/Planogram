@@ -11,7 +11,7 @@ import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
-import { placedAs, placedOn } from './placed.js';
+import { emptyShelves } from './placed.js';
 import { scopeOf, goodsFor } from './goods.js';
 import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
@@ -617,7 +617,6 @@ export function layoutScreen(node, route) {
     }
     $$('[data-unit]', side).forEach(b => { b.classList.toggle('on', b.dataset.unit === unit); b.addEventListener('click', () => { unit = b.dataset.unit; try { localStorage.setItem(UKEY, unit); } catch (e) { /* private mode */ } draw(); panel(); }); });
     const on = (q, fn) => { const b = $(q, side); if (b) b.addEventListener('click', fn); };
-    $$('[data-hit]', side).forEach(b => previews(b, () => itemCard(b.dataset.hit)));
     $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); revealItem(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
     on('[data-turn]', turn); on('[data-dup]', () => duplicate()); on('[data-del]', remove);
@@ -639,7 +638,7 @@ export function layoutScreen(node, route) {
     $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); const p = drawPoints(line()); reveal(...p[Math.floor(p.length / 2)]); }));
     $$('[data-kind]', side).forEach(b => {
       const k = b.dataset.kind;
-      previews(b, () => kindCard(k));
+      previews(b, k);
       b.addEventListener('click', () => { if (k !== addKind(item()) || k === 'dairy' && !item().look) toKind(k); });
     });
     const kd = $('.lay-kind', side);
@@ -740,27 +739,26 @@ export function layoutScreen(node, route) {
     else { placeFree(plan, it); toast('Drag it to its corner, then press Fit between the two shelves'); }
     put(it);
   }));
-  // The mouse (or Tab) on a name, under Add, in the side panel or on the drawing: a card with what stands in this store under that name.
+  // The mouse (or Tab) on a name under Add or Kind: a card with the empty shelves you get. Not on what already stands on the layout.
   function showPrev(b, x) {
     const card = prev.parentNode, c = card.getBoundingClientRect(), at = b.getBoundingClientRect(), maxW = Math.min(720, card.clientWidth - 24), top = b.closest('.lay-add');
-    prev.innerHTML = `<div class="lay-pt"><b>${esc(x.title)}</b><p>${esc(x.note)}</p>${x.more ? `<p class="mut">and ${x.more} more on this layout</p>` : ''}</div>${x.plan ? `<div class="lay-pp"><span class="mut">On the plan</span>${x.plan}</div>` : ''}${x.html}`;
-    const y = top ? at.bottom - c.top + 8 : 8, real = $$('.lay-real', prev), room = (card.clientHeight - y - 12 - 150) / Math.max(1, real.length) - 26;
-    const ks = real.map(r => Math.min(1, (maxW - 32) / r.firstChild.offsetWidth, room / r.firstChild.offsetHeight)), k = Math.min(...ks);
-    real.forEach(r => { const d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight; d.style.transform = `scale(${k})`; r.style.width = w * k + 'px'; r.style.height = h * k + 'px'; });
-    const w = prev.offsetWidth, h = prev.offsetHeight, fit = (v, m) => Math.max(8, Math.min(v, m - 12)), px = at.left - c.left, py = at.top - c.top;
-    prev.style.left = (side.contains(b) ? fit(1e4, card.clientWidth - w) : top ? fit(px, card.clientWidth - w) : fit(px + at.width + 14 + w < card.clientWidth ? px + at.width + 14 : px - w - 14, card.clientWidth - w)) + 'px';
-    prev.style.top = (top ? y : fit(py - (side.contains(b) ? 40 : h / 2), card.clientHeight - h)) + 'px';
+    prev.innerHTML = `<div class="lay-pt"><b>${esc(x.title)}</b></div><div class="lay-pp"><span class="mut">On the plan</span>${x.plan}</div>${x.html}`;
+    const y = top ? at.bottom - c.top + 8 : 8, r = $('.lay-real', prev), d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight, k = Math.min(1, (maxW - 32) / w, (card.clientHeight - y - 162) / h);
+    d.style.transform = `scale(${k})`; r.style.width = w * k + 'px'; r.style.height = h * k + 'px';
+    const right = card.clientWidth - prev.offsetWidth - 12;
+    prev.style.left = (top ? Math.max(8, Math.min(at.left - c.left, right)) : right) + 'px';
+    prev.style.top = (top ? y : Math.max(8, Math.min(at.top - c.top - 40, card.clientHeight - prev.offsetHeight - 12))) + 'px';
     prev.classList.add('on');
   }
   function kindCard(k) {
-    const it = addItem(plan, k), r = bounds(it), m = 12;
+    const it = addItem(plan, k), html = emptyShelves(st, it), r = bounds(it), m = 12;
+    if (!html) return null; // a checkout, the entrance, an area
     it.x = m - r.x; it.y = m - r.y;
     const others = plan.items.map(o => ({ ...o, x: o.x - 1e5 })); // out of sight, but they decide its number
-    return { title: ADD.find(a => a[0] === k)[1], ...placedAs(st, plan, k, it), plan: planSvg({ w: r.w + 2 * m, d: r.h + 2 * m, items: [...others, it] }, 110, 80, k, { edit: true, real: realFixtures(st), pad: 0 }) };
+    return { title: ADD.find(a => a[0] === k)[1], html, plan: planSvg({ w: r.w + 2 * m, d: r.h + 2 * m, items: [...others, it] }, 110, 80, k, { edit: true, real: realFixtures(st), pad: 0 }) };
   }
-  const itemCard = id => { const it = plan.items.find(i => i.id === id); return it && placedOn(st, plan, it); };
-  function previews(b, make) {
-    const show = () => { const x = b.isConnected && make(); if (x) showPrev(b, x); };
+  function previews(b, k) {
+    const show = () => { const x = b.isConnected && kindCard(k); if (x) showPrev(b, x); };
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(prevT); prevT = setTimeout(show, 120); } });
     b.addEventListener('pointerleave', hidePrev);
     b.addEventListener('pointerdown', hidePrev);
@@ -768,17 +766,7 @@ export function layoutScreen(node, route) {
     b.addEventListener('blur', hidePrev);
     b.addEventListener('keydown', e => { if (e.key === 'Escape') hidePrev(); });
   }
-  $$('[data-add]', node).forEach(b => previews(b, () => kindCard(b.dataset.add)));
-  // the names on the drawing: it is drawn again all the time, so listen on what it stands in
-  let onLab = null;
-  art.addEventListener('pointermove', e => {
-    const l = e.pointerType === 'mouse' && !e.buttons && !drawing && !placing && !shaping ? e.target.closest('[data-lab]') : null;
-    if (l === onLab) return;
-    onLab = l; hidePrev();
-    if (l) prevT = setTimeout(() => { const x = l.isConnected && !editing && itemCard(l.dataset.lab); if (x) showPrev(l, x); }, 300);
-  });
-  art.addEventListener('pointerleave', () => { if (onLab) { onLab = null; hidePrev(); } });
-  box.addEventListener('pointerdown', () => { onLab = null; hidePrev(); }, true);
+  $$('[data-add]', node).forEach(b => previews(b, b.dataset.add));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-copy]', node).addEventListener('click', async () => {
     const t = planText(st.name, plan, unit, spot);
