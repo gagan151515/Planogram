@@ -34,7 +34,7 @@ const cool = r => (COOLER.indexOf(r[CAT]) + 3) % 3; // cooler categories first: 
 // The item's photo and size. Without a photo: the pack that is drawn for the planograms.
 let brand = () => '';
 const drawn = new Map();
-function pictureOf(r) {
+export function pictureOf(r) {
   const lib = libFor(r[PLU]), f = factsOf(r[PLU]), on = lib && P[lib.id] || P['u' + r[PLU]], own = typedSize({ id: lib && lib.id, plu: r[PLU] });
   const size = on || lib && lib.w && lib || sizeOf(r[PLU], r[NAME], r[CAT], r[SUB]);
   const photo = lib && lib.photo || f && f.photo;
@@ -54,7 +54,7 @@ function pictureDialog(r, stores) {
     </div></div><div class="foot"><span></span><button class="pill ac" data-x>Close</button></div>`, (d, close) => { d.classList.add('wide-pd'); const x = $('[data-x]', d); x.addEventListener('click', close); x.focus(); });
 }
 // The two pages of Products. js/fixlist.js is the other one.
-export const itemTabs = on => `<div class="seg-tg" role="group" aria-label="Products">${[['list', '#/items', 'All products'], ['fix', '#/items/fix', 'Needs fixing']].map(([k, to, l]) => `<button data-nav="${to}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+export const itemTabs = on => `<div class="seg-tg" role="group" aria-label="Products">${[['list', '#/items', 'All products'], ['advice', '#/items/advice', 'Sales advice'], ['fix', '#/items/fix', 'Needs fixing']].map(([k, to, l]) => `<button data-nav="${to}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
 export function itemsScreen(node) {
   const stores = state().stores, names = stores.map(s => s.name.replace(/^LFM\s+/, ''));

@@ -989,3 +989,16 @@ h1{font-size:50px;color:var(--acc)}
 .lay-now{margin-top:12px;padding:10px;border-radius:12px;background:#f6f3ec;overflow:hidden}
 .lay-now-h{display:flex;align-items:baseline;gap:7px;margin-bottom:8px;font-size:13.5px}
 .lay-now .lay-real{pointer-events:none}
+
+/* Products → Sales advice (js/advice.js) */
+.ad-kinds{padding-top:0}.ad-say{padding:0 18px 14px;font-size:15px}
+.it-wrap.ad table{table-layout:fixed;min-width:1180px}.it-wrap.ad td{vertical-align:middle}
+.it-wrap.ad small{display:block;color:var(--mut);font-weight:400;font-size:12.5px;line-height:1.4;margin-top:3px}
+.it-wrap.ad th:nth-child(3){width:25%}.it-wrap.ad th:nth-child(6){width:16%}.it-wrap.ad th.ad-m{width:260px}.it-wrap.ad .ad-n{width:118px;text-align:right;font-variant-numeric:tabular-nums}
+.ad-m div,.ad-bars{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}.ad-m i{font-style:normal;font-weight:400;text-align:center;font-size:11.5px;color:var(--mut)}
+.ad-bars{height:52px;border-bottom:1px solid var(--line)}.ad-bars span{position:relative;display:flex;align-items:flex-end;height:100%}
+.ad-bars i{width:100%;background:#b98a83;border-radius:3px 3px 0 0}.ad-bars span:hover i{background:var(--acc)}
+.ad-bars span:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12px;padding:4px 9px;border-radius:7px;white-space:nowrap;z-index:3}
+.ad-do b{font-weight:600;padding:3px 10px;border-radius:99px;display:inline-block;font-size:13px}
+.ad-t0{background:#e6efe1;color:#3f6b30}.ad-t1{background:#f6e3b8;color:#6b4500}.ad-t2{background:var(--acc-soft);color:var(--acc)}
+.ad-st{font-size:13px}.it-bar select.pill{appearance:auto;border:1px solid var(--line)}
