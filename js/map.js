@@ -91,7 +91,7 @@ export function mapScreen(node, route) {
     const at = found && $(found.spots[0].sel, card);
     tip.classList.toggle('on', !!at);
     if (!at) return;
-    tip.innerHTML = `<b style="font-size:16px">${esc(found.p.name)}</b><div class="mut" style="font-size:14px;margin-top:4px">${found.spots.slice(0, 4).map(s => esc(s.where)).join('<br>')}${found.spots.length > 4 ? `<br>and ${found.spots.length - 4} more` : ''}</div><div class="pill ac">Click it on the map to open ${icon('arrow-right')}</div>`;
+    tip.innerHTML = `<b style="font-size:16px">${esc(found.p.name)}</b><div class="mut" style="font-size:14px;margin-top:4px">${found.spots.slice(0, 4).map(s => esc(s.where)).join('<br>')}${found.spots.length > 4 ? `<br>and ${found.spots.length - 4} more` : ''}</div>`;
     const r = at.getBoundingClientRect(), nr = node.getBoundingClientRect();
     let x = r.right + 14 - nr.left;
     if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
