@@ -340,6 +340,39 @@ export function newItem(plan, kind) {
   const { label, unit, ...k } = KINDS[kind];
   return { id: newId(plan), kind, name: '', x: 0, y: 0, ...k, ...(k.n ? { from: null } : {}) };
 }
+// The names under Add in the layout editor, and the fixture each one makes.
+export const ADD = [['aisle', 'Aisle'], ['wall', 'Wall shelf'], ['bend', 'Corner shelf'], ['cooler', 'Cooler'], ['multideck', 'Multideck'], ['freezer', 'Freezer island'], ['counter', 'Service counter'], ['endcap', 'Endcap'], ['coldcap', 'Cooler endcap'], ['checkout', 'Checkout'], ['entrance', 'Entrance'], ['box', 'Other']];
+const ADDED = { // GUESS: sizes of a freezer island and a counter, as on the layouts made so far
+  wall: ['aisle', { sides: 1, capA: false, capB: false, dep: 2 * FT, name: 'Wall shelf' }],
+  freezer: ['aisle', { look: 'freezer', name: 'Freezer island', secW: 5 * FT, dep: 6 * FT, shelves: 2, capA: false, capB: false }],
+  counter: ['multideck', { look: 'counter', name: 'Counter', n: 3, secW: 4 * FT, dep: 4 * FT, shelves: 3 }],
+};
+export const addItem = (plan, k) => ADDED[k] ? Object.assign(newItem(plan, ADDED[k][0]), ADDED[k][1]) : newItem(plan, k);
+// Which name under Add a fixture belongs to.
+export const addKind = it => isBend(it) ? 'bend' : it.kind === 'aisle' ? (lookOf(it) === 'freezer' ? 'freezer' : it.sides === 1 ? 'wall' : 'aisle') : it.kind === 'multideck' && lookOf(it) === 'counter' ? 'counter' : it.kind;
+// The same fixture as another kind: its place, size, direction, name, notes and photos stay. Sections and products stay too
+// when both kinds keep them in the same list (an aisle and a wall shelf). Returns a new fixture and changes nothing.
+export function asKind(plan, it, k) {
+  const to = addItem(plan, k), b = body(it), same = it.kind === to.kind && isShelving(it), v = isShelving(it) || it.kind === 'coldcap' ? it.v : b.h > b.w;
+  const plain = ['', addItem(plan, addKind(it)).name].includes(it.name || ''), len = v ? b.h : b.w, dep = v ? b.w : b.h;
+  const out = same ? { ...it, sides: to.sides } : { ...to, x: it.x, y: it.y, v, dep, ...(it.pics ? { pics: it.pics } : {}) };
+  Object.assign(out, { id: it.id, name: plain ? to.name : it.name });
+  if (!same && isShelving(to)) { const w = k === 'multideck' ? 4 * FT : to.secW; out.n = Math.max(1, Math.round(len / w)); out.secW = len / out.n; }
+  if (!isShelving(to)) out.len = len;
+  if (to.kind === 'coldcap') out.face = v ? 'r' : 'b';
+  if (to.kind === 'aisle' && (!same || k !== 'aisle')) out.capA = out.capB = false; // endcaps would make it longer
+  if (!same && it.shape && shapeable(to)) out.shape = it.shape;
+  delete out.look; delete out.goods; if (k !== 'freezer') delete out.capD;
+  const look = { aisle: 'shelves', wall: 'shelves', freezer: 'freezer', multideck: 'fridge', counter: 'counter' }[k];
+  if (look && addKind(out) !== k) out.look = look;
+  return out;
+}
+// Put it in the layout. On another list it goes last, so the numbers of the fixtures that were there stay as they are.
+export function setKind(plan, it, k) {
+  const to = asKind(plan, it, k), i = plan.items.indexOf(it);
+  if (to.kind === it.kind) plan.items[i] = to; else { plan.items.splice(i, 1); plan.items.push(to); }
+  return to;
+}
 // Put a new fixture on the first clear spot (with a walkway around it if there is one), else in the middle.
 export function placeFree(plan, it) {
   const others = plan.items.filter(o => o !== it).map(bounds), step = 15.24;
