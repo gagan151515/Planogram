@@ -50,6 +50,22 @@ export const wheelZoom = e => { const d = e.deltaMode === 1 ? e.deltaY * 20 : e.
 // Take something off the page with its short way out (css: .out). It can't be clicked meanwhile.
 export function sendOff(node, cls = 'out') { node.classList.add(cls); node.inert = true; setTimeout(() => node.remove(), reduced() ? 0 : 200); }
 
+// The small bar above a selected product. A click on its own buttons draws it again: then it stays exactly where it was,
+// so the button is still under the mouse, however much wider the product got.
+let held = null;
+export function showBar(bar, node, gap) {
+  document.body.appendChild(bar);
+  if (held) Object.assign(bar.style, held, { animation: 'none' });
+  else {
+    const r = node.getBoundingClientRect(), w = bar.offsetWidth;
+    bar.style.left = Math.max(72, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    bar.style.top = Math.max(8, r.top - bar.offsetHeight - gap) + 'px';
+  }
+  bar.addEventListener('pointerdown', e => e.stopPropagation());
+  bar.addEventListener('click', () => { held = { left: bar.style.left, top: bar.style.top }; }, true);
+  bar.addEventListener('click', () => { held = null; });
+}
+
 let toastT;
 const kept = new Map(); // where a list was scrolled to, until the site is closed
 // Bring a list back to the spot it was at, also after another page. Set before the first paint, so nothing jumps.

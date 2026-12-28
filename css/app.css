@@ -309,7 +309,8 @@ h1{font-size:50px;color:var(--acc)}
 .selbar{position:fixed;z-index:60;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:14px;font-size:13px;white-space:nowrap;animation:pop .16s var(--out) both}
 .selbar .nm{max-width:200px;overflow:hidden;text-overflow:ellipsis;font-weight:600;padding:0 4px}
 .selbar .grp{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:10px;padding:2px}
-.selbar .grp b{font-weight:500;padding:0 4px}
+.selbar .grp b{font-weight:500;padding:0 4px;min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+.selbar .nm + .grp b{min-width:80px} /* room for "12 facings", so the buttons beside it never move */
 .selbar button{width:28px;height:28px;border-radius:8px;display:grid;place-items:center}
 .selbar button:hover{background:#fff}
 .selbar button[disabled]{opacity:.35;pointer-events:none}
@@ -794,7 +795,7 @@ h1{font-size:50px;color:var(--acc)}
 .pd-img{display:grid;place-items:center;gap:10px;min-height:340px;border-radius:14px;background:var(--paper);padding:18px}.pd-img img{max-width:280px;max-height:320px;width:auto;height:auto;object-fit:contain}
 .pd h2{margin:0 0 6px}.pd dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:18px 0 8px;font-size:15px}.pd dt{color:#6f645e}.pd dd{margin:0;font-weight:600}
 .pd-how{font-size:13px;color:#3f6b30}.pd-how.est{color:#8a5a00}.pd a{text-decoration:underline}.pd-st{margin-top:16px;font-size:14px}.pd-by{margin-top:14px;font-size:12px}
-.selbar .holds{padding:0 8px;color:#6f645e}
+.selbar .holds{padding:0 8px;color:#6f645e}.selbar .holds b{display:inline-block;min-width:4ch;font-weight:inherit;font-variant-numeric:tabular-nums}
 .it-wrap .c1{font-weight:500}.it-wrap .c0{width:132px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .it-wrap .c2{width:102px}.it-wrap .c3{width:122px}.it-wrap tbody{overflow-wrap:break-word}
 .it-wrap td.c2,.it-wrap td.c3{color:#6f645e}

@@ -6,7 +6,7 @@ import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
 import { loadLibrary, saveSize } from './products.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay, flowZoom, wheelZoom, setUndo, sendOff } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay, flowZoom, wheelZoom, setUndo, sendOff, showBar } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
@@ -139,11 +139,7 @@ export function endcapScreen(node) {
     if (!it || !n) return;
     if (isSign(it)) {
       const bar = el(`<div class="selbar card"><span class="nm">Sign holder</span><button class="szb" data-edit>${icon('pencil')} Type on the sign</button></div>`);
-      document.body.appendChild(bar);
-      const r = n.getBoundingClientRect(), bw = bar.offsetWidth;
-      bar.style.left = Math.max(72, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
-      bar.style.top = Math.max(8, r.top - bar.offsetHeight - 10) + 'px';
-      bar.addEventListener('pointerdown', e => e.stopPropagation());
+      showBar(bar, n, 10);
       $('[data-edit]', bar).addEventListener('click', () => signDialog(it));
       return;
     }
@@ -152,11 +148,7 @@ export function endcapScreen(node) {
       <span class="grp"><button data-f="-1" aria-label="One less facing" ${it.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${it.f} facing${it.f > 1 ? 's' : ''}</b><button data-f="1" aria-label="One more facing">${icon('plus')}</button></span>
       <span class="grp" title="${up || st > 1 ? 'Stack this item on top of itself' : 'Too tall to stack on this shelf'}"><button data-s="-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b title="Stacked ${st} high">${st > 1 ? st : 'Stack'}</b><button data-s="1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
       <button class="szb" data-size title="Width × height on the shelf${it.est ? ' (estimated, click to correct)' : ''}">${Math.round(itemW(it))} × ${Math.round(itemH(it))} cm${it.est ? ' ~' : ''}</button></div>`);
-    document.body.appendChild(bar);
-    const r = n.getBoundingClientRect(), bw = bar.offsetWidth;
-    bar.style.left = Math.max(72, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
-    bar.style.top = Math.max(8, r.top - bar.offsetHeight - 10) + 'px';
-    bar.addEventListener('pointerdown', e => e.stopPropagation());
+    showBar(bar, n, 10);
     $$('[data-f]', bar).forEach(b => b.addEventListener('click', () => setF(it, it.f + +b.dataset.f)));
     $$('[data-s]', bar).forEach(b => b.addEventListener('click', () => setS(it, st + +b.dataset.s)));
     $('[data-size]', bar).addEventListener('click', () => sizeDialog(it));
