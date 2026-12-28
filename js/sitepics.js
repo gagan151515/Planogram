@@ -29,6 +29,14 @@ export async function loadPics(code) {
   return list;
 }
 
+// A picture of a set as an address for an <img>. Kept while the page is open, so drawing again doesn't load it again.
+const shown = new Map();
+export function picUrl(code, file) {
+  const k = `${code}/${file}`;
+  if (!shown.has(k)) shown.set(k, photoBytes(code, file).then(b => URL.createObjectURL(new Blob([b], { type: 'image/webp' }))).catch(e => { shown.delete(k); throw e; }));
+  return shown.get(k);
+}
+
 // The photo of a layout note, or -1. The spots in a set are those of the layout as first drawn, so they turn along with it.
 export function findPic(list, n, plan = {}) {
   const far = q => { if (!q.at) return 0; const p = turnedAt(plan, q.note, q.at); return Math.hypot(p.x - n.x, p.y - n.y); };

@@ -51,7 +51,8 @@ function parse() {
   if (parts[0] === 'endcap') return { name: 'endcap' };
   if (parts[0] === 'history') return { name: 'history' };
   if (parts[0] === 'items') return { name: parts[1] === 'fix' ? 'fix' : 'items' };
-  if (parts[0] === 'ideas') return { name: 'ideas' };
+  // #/ideas/pics/<set>.<key>  puts locked pictures under an idea
+  if (parts[0] === 'ideas') { if (parts[1]) history.replaceState(null, '', '#/ideas'); return { name: 'ideas', pics: parts[1] === 'pics' ? parts[2] : null }; }
   return { name: 'home' };
 }
 
