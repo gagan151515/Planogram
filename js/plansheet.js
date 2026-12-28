@@ -34,12 +34,23 @@ export function sheetSvg(plan, W, H, name, o = {}) {
   const taken = plan.items.map(it => ({ ...px(bounds(it)), poly: polyOf(it)?.map(p => ({ x: ox + p.x * k, y: oy + p.y * k })) })), names = [];
   const hits = (r, z) => r.x < z.x + z.w && z.x < r.x + r.w && r.y < z.y + z.h && z.y < r.y + r.h
     && (!z.poly || z.poly.some(p => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) || [0, .25, .5, .75, 1].some(u => [0, .5, 1].some(v => inside(z.poly, r.x + r.w * u, r.y + r.h * v))));
+  // An entrance or exit is a thin bar in the wall, too thin to write on: its name stands outside, along the wall.
+  const doors = [];
+  const doorName = (it, b) => {
+    const t = titleOf(plan, it).toUpperCase(), size = live ? 11 : 10, w = t.length * size * .72, h = size + 2, r = body(it);
+    const gap = { b: plan.d - r.y - r.h, r: plan.w - r.x - r.w, t: r.y, l: r.x }, near = Object.keys(gap).reduce((p, q) => gap[q] < gap[p] ? q : p), side = gap[near] < 60 ? near : 'b', tall = side === 'l' || side === 'r';
+    const z = tall ? { x: side === 'l' ? b.x - h - 3 : b.x + b.w + 3, y: b.y + b.h / 2 - w / 2, w: h, h: w } : { x: b.x + b.w / 2 - w / 2, y: side === 't' ? b.y - h - 3 : b.y + b.h + 3, w, h };
+    const o = doors.find(d => hits(z, d)), at = tall ? 'y' : 'x', len = tall ? 'h' : 'w';
+    if (o) z[at] = z[at] < o[at] ? o[at] - z[len] - 4 : o[at] + o[len] + 4; // two doors close together
+    doors.push(z);
+    return `<text transform="translate(${z.x + z.w / 2},${z.y + z.h / 2})${tall ? ' rotate(-90)' : ''}" y="${size * .35}" text-anchor="middle" font-size="${size}" font-weight="700" pointer-events="none" style="fill:${RED}">${esc(t)}</text>`;
+  };
   let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan of ${esc(name)}">`;
   const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, line = l => l.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(2)},${Y(p.y).toFixed(2)}`).join(' '), path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
   s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
   plan.items.forEach(it => {
     const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = COOL.includes(it.kind) ? it.kind : '';
-    const cold = goes || (o.real && no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
+    const cold = goes || (no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
     s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(x => x.kind === goes).indexOf(it) + 1}"` : ''}>`;
     const end = (r, key, code, back = '#fff', edge = INK) => {
       const e = live && o.ends && o.ends[key];
@@ -47,8 +58,8 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       s += label(r, code, 9, e && e.promo ? 'style="fill:#fff"' : '');
     };
     // the ends of a frozen island are freezers turned sideways, part of the island and not endcaps
-    caps(it).forEach(c => o.real && it.capD && cold ? end(px(c), no + c.end, iceCode(plan, it, 'end', c.end), COLD) : end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
-    const isle = o.real && it.kind === 'box' && !it.shape && ['cheese', 'bakery'].includes(lookOf(it)) ? lookOf(it) : '', top = o.real && (isle || cold) && dryTop(it) ? px(dryTop(it)) : null;
+    caps(it).forEach(c => it.capD && cold ? end(px(c), no + c.end, iceCode(plan, it, 'end', c.end), COLD) : end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
+    const isle = it.kind === 'box' && !it.shape && ['cheese', 'bakery'].includes(lookOf(it)) ? lookOf(it) : '', top = (isle || cold) && dryTop(it) ? px(dryTop(it)) : null;
     if (it.kind === 'endcap' || it.kind === 'coldcap') {
       const key = endcapKey(plan, it), f = it.face;
       if (it.kind === 'coldcap') end(b, key, key, '#cfe3ec', ICE); else end(b, key, key);
@@ -96,7 +107,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     if (isShelving(it) || isle) {
       // name on the floor beside it: the first clear place, else no name
       // in the editor an aisle without a name shows an empty box, to click and type in
-      const own = it.name || (no || isle ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${o.real && it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
+      const own = it.name || (no || isle ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
       // no clear place at that size: smaller in the editor, where you can zoom in, so every aisle has a label to type on
       const find = (q, far = 0) => {
         const w = (Math.max(t.length * 5.9, size.length * 3.9) + 4) * q, h = (t ? 19 : 9) * q, cx = all.x + all.w / 2, cy = all.y + all.h / 2, gap = 2 * q + far;
@@ -120,7 +131,10 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}${q < 1 ? ` scale(${q})` : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${live ? '' : `<g data-lab="${esc(it.id)}"><title>Click to change the name or the size</title><rect data-f="name" x="${-w / 2}" y="-9.5" width="${w}" height="11"/>${own ? '' : `<rect class="lay-blank" x="${-w / 2}" y="-9.5" width="${w}" height="11" rx="2" pointer-events="none"/>`}<rect data-f="len" x="${-w / 2}" y="1.5" width="${w}" height="8"/></g>`}${t ? `<text y="0" font-size="9"${own ? ' font-weight="700"' : ' fill="#a39a8c"'}>${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);
       }
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
-    else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), it.kind === 'entrance' ? 9 : 10, it.kind === 'entrance' ? 'font-weight="700" style="fill:#fff"' : 'font-weight="600"', 4, .72);
+    else if (it.kind === 'entrance') names.push(doorName(it, b));
+    else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), 10, 'font-weight="600"', 4, .72);
+    const mark = o.mark && o.mark(it); // red: a size is still a guess, green: all sizes checked
+    if (mark) { const c = px(bounds(it)); names.push(`<g transform="translate(${c.x},${c.y})" class="lay-mark" data-mark="${esc(it.id)}">${live ? '' : `<title>${mark === 'ok' ? 'Sizes checked. Click to mark them as a guess again' : 'A size here is still a guess. Click when the sizes are right'}</title><circle r="11" fill="transparent"/>`}<circle r="${live ? 7 : 6.5}" fill="${mark === 'ok' ? '#3f7d3a' : '#d3232f'}" stroke="#fff" stroke-width="1.2"/><path d="${mark === 'ok' ? 'M-2.9.2L-.8 2.3L3-2.2' : 'M0-3.7V.9M0 3.1V3.2'}" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>`); }
     s += '</g>';
   });
   (plan.draws || []).forEach(o => {

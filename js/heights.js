@@ -1,4 +1,4 @@
-// Shelf heights: in some stores every section of an aisle has its shelves at its own heights.
+// Shelf heights: every section of an aisle has its shelves at its own heights.
 // A section's shelves are listed from the top; `h` is the space above that shelf, up to the next one, in cm.
 // `est` on a shelf = nobody has measured it yet: 'photo' = read off a photo, 'none' = not known, so the screen leaves
 // it blank (h is then only for drawing). No DOM here.
@@ -65,4 +65,12 @@ export function copyHeights(from, list, heightOf) {
     sec.shelves = next;
   });
   return skipped;
+}
+
+// Once per store: the heights its aisles had until now came from one number for the whole aisle and nobody measured
+// them, so they show as not known. The space itself stays as it was. The two stores that had their own heights before are left alone.
+export function openHeights(st) {
+  if (st.heights || st.plan && ['s4', 's5'].includes(st.id)) return false;
+  st.aisles.forEach(a => Object.values(a.sides).flat().forEach(s => s.shelves.forEach(sh => { sh.est = sh.est || 'none'; })));
+  return st.heights = true;
 }

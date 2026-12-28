@@ -658,7 +658,7 @@ h1{font-size:50px;color:var(--acc)}
 .lay-tools{position:absolute;z-index:2;display:flex;gap:2px;padding:4px;border-radius:99px;background:#fff;box-shadow:0 6px 18px rgba(42,31,28,.24)}.lay-tools[hidden]{display:none}
 .lay-tools button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;font-size:13px;font-weight:500;white-space:nowrap}.lay-tools button:hover{background:var(--acc-soft);color:var(--acc)}
 .lay-tools .ic{width:14px;height:14px}
-.lay-g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
+.lay-g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}
 .lay-f{display:block;margin-top:12px;font-size:13px;font-weight:500}
 .lay-f small{font-weight:400;font-size:12px;margin-left:5px}
 .lay-f .field{margin-top:4px;padding:8px 10px;font-size:15px;font-weight:400}
@@ -951,3 +951,17 @@ h1{font-size:50px;color:var(--acc)}
 .noprods [data-autofill]{opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){.tray-arrow .ic{transition:none}}
 ::placeholder{color:#6b615a;opacity:1}
+
+/* sizes nobody has measured yet */
+.gmark{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border-radius:50%;background:#d3232f;color:#fff;font:700 11px/1 system-ui,sans-serif;font-style:normal}
+.lay-guess{display:flex;align-items:center;gap:5px;margin-top:4px;color:#b01c27;font-size:12px;font-weight:600}.lay-guess[hidden],.lay-allok[hidden],.lay-toCheck[hidden],.lay-now[hidden]{display:none}
+.lay-guess span{margin-left:auto;font-weight:500;text-decoration:underline;text-underline-offset:2px}.lay-guess{width:100%}
+.lay-allok,.lay-toCheck{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fdecec;font-size:13px;line-height:1.4}.lay-allok{flex-wrap:wrap}.lay-allok>span{flex:1}.lay-allok .pill{margin-left:24px;background:#fff}
+.guess-key{display:flex;align-items:center;gap:7px;font-size:12px;margin-top:18px}
+/* checked: green */
+.gmark.ok{background:#3f7d3a}.lay-allok.ok{background:#eaf3e6}
+.lay-mark{pointer-events:none}.lay-map .lay-mark{pointer-events:all;cursor:pointer}.lay-map .lay-mark:hover circle:last-of-type{stroke:var(--ink);stroke-width:1.6}
+/* how the selected fixture looks now, under its photos */
+.lay-now{margin-top:12px;padding:10px;border-radius:12px;background:#f6f3ec;overflow:hidden}
+.lay-now-h{display:flex;align-items:baseline;gap:7px;margin-bottom:8px;font-size:13.5px}
+.lay-now .lay-real{pointer-events:none}

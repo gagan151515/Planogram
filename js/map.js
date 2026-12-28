@@ -2,10 +2,11 @@ import { icon } from './icons.js';
 import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
+import { guesses, markOf } from './guess.js';
 import { fixturesOf, findFixture, placedIn, spotsIn, clearStore } from './fixtures.js';
 import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
-import { realFixtures, lookOf, aislesOf } from './plan.js';
+import { lookOf, aislesOf } from './plan.js';
 import { esc, $, $$, toast, clone, dialog, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
@@ -19,30 +20,31 @@ export function mapScreen(node, route) {
   if (!st) return { redirect: true };
   const fills = st.aisles.map(aisleFill);
   const sideFills = st.aisles.map(a => [sideFill(a.sides.A), sideFill(a.sides.B)]);
-  const fixtures = fixturesOf(st), real = realFixtures(st);
+  const fixtures = fixturesOf(st);
   // A frozen island: its freezers and the dry shelves over them are shown and filled apart. dry = the dry part of a side.
-  const isIce = st.aisles.map((a, i) => { const it = real && st.plan && aislesOf(st.plan)[i]; return !!it && lookOf(it) === 'freezer' && a.sides.A[0].shelves.length > 1; });
+  const isIce = st.aisles.map((a, i) => { const it = st.plan && aislesOf(st.plan)[i]; return !!it && lookOf(it) === 'freezer' && a.sides.A[0].shelves.length > 1; });
   const part = (l, dry) => sideFill(l.map(s => ({ ...s, shelves: dry ? s.shelves.slice(0, -1) : s.shelves.slice(-1) })));
   st.aisles.forEach((a, i) => { if (isIce[i]) { sideFills[i] = [part(a.sides.A, false), part(a.sides.B, false)]; fills[i] = part([...a.sides.A, ...a.sides.B], false); } });
   const isles = islandsOf(st).flatMap(x => { const l = x.rec ? Object.values(x.rec.sides).flat() : [], f = dry => l.length ? secsFill(l.map(s => ({ ...s, shelves: s.shelves.filter(sh => !!sh.dry === dry) }))) : 0; return x.look === 'cheese' ? [{ ...x, part: '', fill: f(false) }, { ...x, part: 'dry', title: `${x.title} · dry on top`, fill: f(true) }] : [{ ...x, part: '', fill: f(false) }]; });
   const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice).sort((a, b) => a.title.localeCompare(b.title)), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   const back = cleared[st.id] && cleared[st.id].can();
-  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>${real ? '' : `${fixtures.some(f => f.kind === 'cooler' && !f.no) ? `<button class="pill" data-go="cooler">${icon('snowflake')} Cooler wall</button>` : ''}<button class="pill" data-nav="#/endcap">${icon('tag')} Promo endcap</button>`}`) + `
-  <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo })}</div>
+  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
+  <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo, mark: it => markOf(st, it) })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
     <h3>Aisles</h3>
     <div class="alist">${st.aisles.map((a, i) => { const nm = a.name || 'Aisle ' + a.num; return row(`data-aisle="${a.num}"`, a.num, nm, fills[i]) + (isIce[i] ? row(`data-aisle="${a.num}" data-part="dry"`, a.num, nm + ', dry on top', part([...a.sides.A, ...a.sides.B], true)) : ''); }).join('')}</div>
     ${fixtures.length ? `<h3>Coolers</h3>
-    <div class="alist">${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : real ? 'section' : 'bay'; return row(`data-go="${f.kind}" data-no="${f.no}"`, icon('snowflake'), f.title, f.kind === 'cooler' ? secsFill(f.secs()) : sideFill(f.secs()), `${n} ${u}${n > 1 ? 's' : ''}`, true); }).join('')}</div>` : ''}
+    <div class="alist">${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : 'section'; return row(`data-go="${f.kind}" data-no="${f.no}"`, icon('snowflake'), f.title, f.kind === 'cooler' ? secsFill(f.secs()) : sideFill(f.secs()), `${n} ${u}${n > 1 ? 's' : ''}`, true); }).join('')}</div>` : ''}
     ${ices.length || isles.length ? `<h3>Islands</h3>
     <div class="alist">${ices.map(e => row(`data-end="${e.key}"`, icon('snowflake'), e.title, endInfo[e.key].fill, '', true)).join('')}${isles.map(x => { const cool = x.look === 'cheese' && !x.part; return row(`data-island="${x.id}"${x.part ? ' data-part="dry"' : ''}`, icon(cool ? 'snowflake' : x.look === 'bakery' ? 'croissant' : 'shopping-bag'), x.title, x.fill, '', cool); }).join('')}</div>` : ''}
     ${colds.length ? `<h3>Cooler endcaps</h3>
     <div class="alist">${colds.map(e => row(`data-end="${e.key}"`, icon('snowflake'), e.title, endInfo[e.key].fill, '', true)).join('')}</div>` : ''}
     ${ends.length ? `<h3>Endcaps</h3>
-    <div class="mut" style="font-size:12px;margin-bottom:6px">${real ? 'Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.' : 'Press <b>Promo</b> on the ones that hold the promo endcap. Click any other to plan it.'}</div>
+    <div class="mut" style="font-size:12px;margin-bottom:6px">Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.</div>
     <div class="alist">${ends.map(e => { const i = endInfo[e.key]; return `<div class="erow"><button class="arow" data-end="${e.key}"><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${i.promo ? '' : i.fill + '%'}</span></button><button class="promo-tg${i.promo ? ' on' : ''}" data-promo="${e.key}" aria-pressed="${i.promo}" title="${i.promo ? 'Promo endcap. Press to plan it yourself' : 'Make this a promo endcap'}">${icon('tag')} Promo</button></div>`; }).join('')}</div>` : ''}
+    ${st.plan && st.plan.items.some(it => guesses(st, it).length) ? '<div class="mut guess-key"><i class="gmark">!</i> A size here is still a guess. Press Edit layout to check it. <i class="gmark ok">✓</i> Checked.</div>' : ''}
     <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or top side, B the right or bottom side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
   </div>
   <div class="card tip"></div>`;
