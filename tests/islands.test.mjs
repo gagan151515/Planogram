@@ -4,6 +4,7 @@ import { islandsOf, findIsland, measureNotes, sideNames } from '../js/islands.js
 import { frozenUnits, placedIn } from '../js/fixtures.js';
 import { endsOf } from '../js/ends.js';
 import { applyPlan, changes, newItem, lookOf, runLen, bounds, readPlan, dryTop, planText } from '../js/plan.js';
+import { guesses, confirm } from '../js/guess.js';
 import { overRows, cutRows } from '../js/flow.js';
 import { planSvg } from '../js/planmap.js';
 import { stepsOf } from '../js/autofill.js';
@@ -108,4 +109,20 @@ test('the ends of a frozen island are drawn as freezers, not as endcaps', () => 
   assert.deepEqual(endsOf(st).filter(e => e.ice).map(e => e.title).sort(), ['Frozen island · F-07', 'Frozen island · F-08']);
   assert.ok(!/>1(-E\d|[AB]-\d\d)</.test(svg));
   assert.match(planText('X', st.plan, 'ft'), /freezers turned sideways across the ends: top \+ bottom/);
+});
+test('the depth of the dry shelves on a frozen island is a guess until typed, and stays in the layout file', () => {
+  const st = store(); frozenUnits(st, width);
+  const it = st.plan.items[0]; assert.ok(guesses(st, it).includes('dryD'));
+  it.dryD = 100; confirm(it, 'dryD');
+  assert.ok(!guesses(st, it).includes('dryD')); assert.equal(Math.min(dryTop(it).w, dryTop(it).h), 100);
+  const back = readPlan(JSON.stringify(st.plan), st).items[0];
+  assert.equal(back.dryD, 100); assert.equal(back.sure.dryD, 100);
+  it.dryL = 300; it.dryH = 40; it.shelfH = 60;
+  assert.equal(Math.max(dryTop(it).w, dryTop(it).h), 300);
+  const len = runLen(it); applyPlan(st, st.plan);
+  const a = st.aisles[0].sides.A, last = a[0].shelves.length - 1;
+  assert.ok(Math.abs(a.reduce((t, s) => t + s.w, 0) - len) < .01); // the freezers keep their own length
+  a.forEach(s => s.shelves.forEach((sh, i) => { assert.equal(sh.h, i < last ? 40 : 60); assert.equal(sh.w, i < last ? 300 / a.length : undefined); }));
+  assert.equal(readPlan(JSON.stringify(st.plan), st).items[0].dryL, 300);
+  it.dep = 60; assert.equal(Math.min(dryTop(it).w, dryTop(it).h), 60); // never wider than the island
 });

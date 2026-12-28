@@ -13,7 +13,7 @@ import { nav } from './app.js';
 import { findEnd, setShelves, COLD } from './ends.js';
 import { findFixture, placedIn, aisleItem, setAbove } from './fixtures.js';
 import { findIsland, sideIcon, sideNames, STEPS } from './islands.js';
-import { iceCode, LOOKS, lookOf, isBend, runOf, parseLen, fmtLen } from './plan.js';
+import { iceCode, LOOKS, lookOf, dryDepth, isBend, runOf, parseLen, fmtLen } from './plan.js';
 import { hOf, totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from './heights.js';
 import { state } from './data.js';
 import { endcapMini } from './ui.js';
@@ -136,10 +136,10 @@ export function aisleScreen(node, route) {
   const VKEY = isCool ? 'planogram.coolerView' : 'planogram.aisleView', ZONES = ['Chilled', 'Dairy', 'Frozen', 'Produce'];
   let htOn = false; // Shelf heights is on: then every shelf shows
   const isDry = (sh, i, l) => (ice ? i < l.length - 1 : !!sh.dry);
-  const partOf = l => l.map(s => ({ ...s, shelves: s.shelves.filter((sh, i, q) => isDry(sh, i, q) === dry) }));
+  const partOf = l => l.map(s => { const shelves = s.shelves.filter((sh, i, q) => isDry(sh, i, q) === dry); return { ...s, ...(ice && dry && shelves[0].w ? { w: shelves[0].w } : {}), shelves }; }); // the dry shelves over a freezer can be longer or shorter than it
   const secs = fx ? fx.secs : () => split && !htOn ? partOf(holder.sides[side]) : holder.sides[side];
   // GUESS: the shelves are this much less deep than the fixture (its back, and a cooler's doors and machinery).
-  const shelfDepth = isle ? step.dep : iceEnd ? holder.sides.A[0].w / 2 - 5 : cold ? COLD.shelfDep : fx ? Math.min(61, (fx.it ? fx.it.dep : 91) - 20) : one ? 56 : item ? item.dep / (item.sides === 1 ? 1 : 2) - 5 : 56;
+  const shelfDepth = isle ? step.dep : iceEnd ? holder.sides.A[0].w / 2 - 5 : cold ? COLD.shelfDep : fx ? Math.min(61, (fx.it ? fx.it.dep : 91) - 20) : one ? 56 : item ? (dry ? dryDepth(item) : item.dep) / (item.sides === 1 ? 1 : 2) - 5 : 56;
   const eyes = s => isle && dry && !htOn ? [] : eyeOf(s, cold ? COLD.deck : isle ? step.base : undefined);
   const eye = run && secs().length && secs()[0].shelves.length < 4 ? [] : EYE; // a counter or freezer has no eye-level shelf
   const nShelves = () => { const n = secs().map(s => s.shelves.length), lo = Math.min(...n), hi = Math.max(...n); return own && lo < hi ? `${lo}–${hi}` : n[0]; };

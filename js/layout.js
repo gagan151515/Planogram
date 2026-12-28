@@ -14,7 +14,7 @@ import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeC
 import { emptyShelves } from './placed.js';
 import { guesses, markOf, storeGuesses, confirm, kept, NAMES } from './guess.js';
 import { scopeOf, goodsFor } from './goods.js';
-import { KINDS, LOOKS, lookOf, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, lookOf, runOf, isBend, hasDry, dryLen, dryDepth, dryGap, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -611,7 +611,8 @@ export function layoutScreen(node, route) {
         ${goodsPick(it)}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
         ${bend ? field(it.v ? 'dep' : 'len', 'Side to side') + field(it.v ? 'len' : 'dep', 'Top to bottom') + field('a', 'Shelf depth', it.at[1] === 'r' ? 'left end' : 'right end') + field('b', 'Shelf depth', it.at[0] === 'b' ? 'top end' : 'bottom end') + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : field('len', 'Length') + field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
-        ${bend ? '' : S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
+        ${bend ? '' : S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + (hasDry(it) ? field('shelfH', 'Freezer height', 'inside') : field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf')) : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
+        ${hasDry(it) ? `<div class="lay-sub">Dry on top</div><div class="lay-g">${field('dryL', 'Length')}${field('dryD', 'Depth', 'both sides')}${field('dryN', 'Shelves')}${field('dryH', 'Shelf gap', 'shelf to shelf')}</div>` : ''}
         ${bend ? `<button class="pill flat sm" data-join style="margin-top:12px">${icon('move-diagonal')} Fit between the two shelves</button>` : ''}
         ${bend || it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
         ${bend ? `<div class="lay-cs">${check('one', 'One aisle with the shelves it touches')}</div>` : ''}<div class="mut lay-note" data-run hidden></div>
@@ -713,7 +714,7 @@ export function layoutScreen(node, route) {
   // Put the current numbers in the boxes without rebuilding them, so Tab moves on to the next box.
   function values() {
     const it = item(), b = it && bounds(it);
-    const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), a: L(it.a || 0), b: L(it.b || 0), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
+    const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), dryL: L(dryLen(it)), dryD: L(dryDepth(it)), dryN: it.shelves - 1, dryH: L(dryGap(it) || 0, true), a: L(it.a || 0), b: L(it.b || 0), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
     $$('[data-f]', side).forEach(i => { i.value = i.defaultValue = v[i.dataset.f] ?? ''; });
     marks();
     if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB, one: it.one }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); if (!shaping) $('.lay-ttl', side).textContent = titleOf(plan, it); }
@@ -729,17 +730,17 @@ export function layoutScreen(node, route) {
   }
 
   // Limits catch slips such as 48 typed for inches while the box expects feet.
-  const LIM = { W: [300, 15000], D: [300, 15000], len: [30, 9000], dep: [10, 1500], secW: [20, 610], a: [10, 305], b: [10, 305], shelfH: [8, 250], x: [0, 15000], y: [0, 15000] };
-  const COUNT = { n: 60, shelves: 12, no: 99 };
+  const LIM = { W: [300, 15000], D: [300, 15000], len: [30, 9000], dep: [10, 1500], secW: [20, 610], a: [10, 305], b: [10, 305], shelfH: [8, 250], dryH: [8, 250], x: [0, 15000], y: [0, 15000] };
+  const COUNT = { n: 60, shelves: 12, dryN: 11, no: 99 };
   function typed(f, text) {
     const it = item();
     if (f === 'name') { base.hist.push(); const look = lookOf(it); it.name = text.trim().slice(0, 40); if (['cheese', 'bakery', 'freezer'].includes(look) && lookOf(it) !== look) it.look = look; draw(); values(); return; } // an island stays one under any name
     let v;
     if (COUNT[f]) {
-      v = /^\s*\d+\s*$/.test(text) ? +text : 0;
-      if (v < 1 || v > COUNT[f]) { toast(`Type a whole number from 1 to ${COUNT[f]}`, 'ac'); values(); return; }
+      v = /^\s*\d+\s*$/.test(text) ? +text : -1;
+      const lo = f === 'dryN' ? 0 : 1; if (v < lo || v > COUNT[f]) { toast(`Type a whole number from ${lo} to ${COUNT[f]}`, 'ac'); values(); return; }
     } else {
-      const small = f === 'shelfH', [lo, hi] = f === 'dep' && isShelving(it) ? [10, 305] : LIM[f];
+      const small = f === 'shelfH' || f === 'dryH', [lo, hi] = f === 'dryD' ? [10, it.dep] : f === 'dryL' ? [30, Math.max(bounds(it).w, bounds(it).h)] : f === 'dep' && isShelving(it) ? [10, 305] : LIM[f];
       v = parseLen(text, unit, small);
       if (v == null) { toast('Type a size like 12 ft 6 in, 150 in or 380 cm', 'ac'); values(); return; }
       if (v < lo || v > hi) { toast(`That is ${L(v, small)}. It has to be between ${L(lo, small)} and ${L(hi, small)}.`, 'ac'); values(); return; }
@@ -758,7 +759,8 @@ export function layoutScreen(node, route) {
     else if (f === 'no') renumber(plan, it, v);
     else if (f === 'x' || f === 'y') it[f] += v - bounds(it)[f];
     else if (run) Object.assign(it, size);
-    else it[f] = v;
+    else if (f === 'dryN') it.shelves = v + 1;
+    else { if (f === 'shelfH' && hasDry(it)) it.dryH = dryGap(it); it[f] = v; } // the freezer's height leaves the dry shelves as they are
     if (f === 'W' || f === 'D') confirm(plan, f); else if (it && NAMES[f]) confirm(it, f);
     if (it) { const b = bounds(it); if (b.w <= plan.w && b.h <= plan.d) clampItem(plan, it); }
     draw(); values(); if (it) showNow();
