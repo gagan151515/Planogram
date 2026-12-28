@@ -24,12 +24,15 @@ const START = [
   ['Motion "Studio" look', 'The motion-rich restyle preview. Wait until the endcap is finished.', 60],
   ['Store photos from LBoss', 'Show the LBoss product photos on the site (they need a secure link first).', 30],
   ['Monthly check and layout rules for endcaps', 'Rules for what goes where, and a monthly check against the form.', 60],
+  ['Shelves by sales', 'How many shelves each category or theme gets is worked out from its share of the sales, for each store: a quarter of the sales gets a quarter of the shelves. You can still change the numbers.', 30],
 ];
 const seed = () => START.map(([title, note, d], i) => ({ id: 'i' + (i + 1), title, note, remind: inDays(d), done: false, added: localDay() }));
 
 export function ideas() {
   const S = state();
-  if (!S.ideas) { S.ideas = seed(); persist(); }
+  if (!S.ideas) { S.ideas = seed(); S.settings.ideaShelves = true; persist(); }
+  // Lists saved before this idea existed get it once. The mark keeps it away after someone deletes it.
+  if (!S.settings.ideaShelves) { S.ideas.push(seed().pop()); S.settings.ideaShelves = true; persist(); }
   return S.ideas;
 }
 export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= localDay()).length;
