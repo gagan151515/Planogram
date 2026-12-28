@@ -741,9 +741,9 @@ export function layoutScreen(node, route) {
   }));
   // The mouse (or Tab) on a name under Add or Kind: a card with the empty shelves you get. Not on what already stands on the layout.
   function showPrev(b, x) {
-    const card = prev.parentNode, c = card.getBoundingClientRect(), at = b.getBoundingClientRect(), maxW = Math.min(720, card.clientWidth - 24), top = b.closest('.lay-add');
+    const card = prev.parentNode, c = card.getBoundingClientRect(), at = b.getBoundingClientRect(), top = b.closest('.lay-add');
     prev.innerHTML = `<b>${esc(x.title)}</b>${x.html}`;
-    const y = top ? at.bottom - c.top + 8 : 8, r = $('.lay-real', prev), d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight, k = Math.min(1, (maxW - 32) / w, (card.clientHeight - y - 80) / h);
+    const y = top ? at.bottom - c.top + 8 : 8, r = $('.lay-real', prev), d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight, k = Math.min(1, 320 / w, 170 / h);
     d.style.transform = `scale(${k})`; r.style.width = w * k + 'px'; r.style.height = h * k + 'px';
     const right = card.clientWidth - prev.offsetWidth - 12;
     prev.style.left = (top ? Math.max(8, Math.min(at.left - c.left, right)) : right) + 'px';
