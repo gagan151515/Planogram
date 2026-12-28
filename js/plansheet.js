@@ -34,6 +34,17 @@ export function sheetSvg(plan, W, H, name, o = {}) {
   const taken = plan.items.map(it => ({ ...px(bounds(it)), poly: polyOf(it)?.map(p => ({ x: ox + p.x * k, y: oy + p.y * k })) })), names = [];
   const hits = (r, z) => r.x < z.x + z.w && z.x < r.x + r.w && r.y < z.y + z.h && z.y < r.y + r.h
     && (!z.poly || z.poly.some(p => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) || [0, .25, .5, .75, 1].some(u => [0, .5, 1].some(v => inside(z.poly, r.x + r.w * u, r.y + r.h * v))));
+  // An entrance or exit is a thin bar in the wall, too thin to write on: its name stands outside, along the wall.
+  const doors = [];
+  const doorName = (it, b) => {
+    const t = titleOf(plan, it).toUpperCase(), size = live ? 11 : 10, w = t.length * size * .72, h = size + 2, r = body(it);
+    const gap = { b: plan.d - r.y - r.h, r: plan.w - r.x - r.w, t: r.y, l: r.x }, near = Object.keys(gap).reduce((p, q) => gap[q] < gap[p] ? q : p), side = gap[near] < 60 ? near : 'b', tall = side === 'l' || side === 'r';
+    const z = tall ? { x: side === 'l' ? b.x - h - 3 : b.x + b.w + 3, y: b.y + b.h / 2 - w / 2, w: h, h: w } : { x: b.x + b.w / 2 - w / 2, y: side === 't' ? b.y - h - 3 : b.y + b.h + 3, w, h };
+    const o = doors.find(d => hits(z, d)), at = tall ? 'y' : 'x', len = tall ? 'h' : 'w';
+    if (o) z[at] = z[at] < o[at] ? o[at] - z[len] - 4 : o[at] + o[len] + 4; // two doors close together
+    doors.push(z);
+    return `<text transform="translate(${z.x + z.w / 2},${z.y + z.h / 2})${tall ? ' rotate(-90)' : ''}" y="${size * .35}" text-anchor="middle" font-size="${size}" font-weight="700" pointer-events="none" style="fill:${RED}">${esc(t)}</text>`;
+  };
   let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan of ${esc(name)}">`;
   const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, line = l => l.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(2)},${Y(p.y).toFixed(2)}`).join(' '), path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
   s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
@@ -120,7 +131,8 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         names.push(`<g transform="translate(${spot.x + spot.w / 2},${spot.y + spot.h / 2})${spot.h > spot.w ? ' rotate(-90)' : ''}${q < 1 ? ` scale(${q})` : ''}" text-anchor="middle" fill="${INK}" pointer-events="none">${live ? '' : `<g data-lab="${esc(it.id)}"><title>Click to change the name or the size</title><rect data-f="name" x="${-w / 2}" y="-9.5" width="${w}" height="11"/>${own ? '' : `<rect class="lay-blank" x="${-w / 2}" y="-9.5" width="${w}" height="11" rx="2" pointer-events="none"/>`}<rect data-f="len" x="${-w / 2}" y="1.5" width="${w}" height="8"/></g>`}${t ? `<text y="0" font-size="9"${own ? ' font-weight="700"' : ' fill="#a39a8c"'}>${esc(t)}</text>` : ''}<text y="${t ? 8 : 3}" font-size="7" fill="#7d7269">${esc(size)}</text></g>`);
       }
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
-    else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), it.kind === 'entrance' ? 9 : 10, it.kind === 'entrance' ? 'font-weight="700" style="fill:#fff"' : 'font-weight="600"', 4, .72);
+    else if (it.kind === 'entrance') names.push(doorName(it, b));
+    else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), 10, 'font-weight="600"', 4, .72);
     s += '</g>';
   });
   (plan.draws || []).forEach(o => {

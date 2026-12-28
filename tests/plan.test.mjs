@@ -534,3 +534,11 @@ test('a name on a section or door stays when the layout is made final again', ()
   applyPlan(st, p);
   assert.deepEqual(st.aisles[0].sides.A.map(s => s.name || '-').slice(0, 3), ['-', 'Milk', '-']); assert.equal(st.cooler.doors[0].name, 'Juice');
 });
+
+test('the names of the entrance and the exit are always on the plan, however small it is drawn', () => {
+  const plan = { w: 2800, d: 2500, items: [{ id: 'a', kind: 'entrance', x: 1600, y: 2470, len: 183, dep: 30, v: false, name: 'Exit' }, { id: 'b', kind: 'entrance', x: 1790, y: 2470, len: 244, dep: 30, v: false }] };
+  [[1200, 725, false], [900, 300, true]].forEach(([w, h, edit]) => {
+    const at = t => +planSvg(plan, w, h, 'Test', { edit }).match(new RegExp(`translate\\(([\\d.]+),[^>]*>${t}<`))[1];
+    assert.ok(at('ENTRANCE') - at('EXIT') > 45); // side by side, not over each other
+  });
+});

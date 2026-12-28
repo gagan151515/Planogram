@@ -455,7 +455,7 @@ export function layoutScreen(node, route) {
   box.addEventListener('pointerup', () => { const h = labHit; labHit = null; if (h && plan.items.some(i => i.id === h.id)) editLabel(h.id, h.f); });
   box.addEventListener('dblclick', e => {
     const g = !shaping && e.target.closest('[data-item]'), it = g && plan.items.find(i => i.id === g.dataset.item);
-    if (it && !['entrance', 'checkout', 'endcap', 'coldcap', 'corner'].includes(it.kind)) editLabel(it.id, 'name');
+    if (it && !['checkout', 'endcap', 'coldcap', 'corner'].includes(it.kind)) editLabel(it.id, 'name');
   });
 
   // Dragging: listeners sit on the box, because the drawing inside is replaced on every move.
@@ -601,7 +601,7 @@ export function layoutScreen(node, route) {
         ${bend || it.kind === 'corner' ? '' : `<details class="lay-kind"${kindOpen ? ' open' : ''}><summary>Kind: <b>${ADD.find(a => a[0] === addKind(it))[1]}</b><span>Change</span></summary><div>${ADD.filter(([q]) => q !== 'bend').map(([q, l]) => `<button class="chip${q === addKind(it) ? ' on' : ''}" data-kind="${q}" aria-pressed="${q === addKind(it)}" aria-describedby="lay-prev">${l}</button>`).join('')}</div></details>`}
         <div class="ip" hidden></div>
         <div class="lay-warn"></div>
-        ${it.kind === 'entrance' || it.kind === 'checkout' ? '' : field('name', 'Name', S ? 'optional' : '')}
+        ${it.kind === 'checkout' ? '' : field('name', 'Name', S || it.kind === 'entrance' ? 'optional' : '')}
         ${goodsPick(it)}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
         ${bend ? field(it.v ? 'dep' : 'len', 'Side to side') + field(it.v ? 'len' : 'dep', 'Top to bottom') + field('a', 'Shelf depth', it.at[1] === 'r' ? 'left end' : 'right end') + field('b', 'Shelf depth', it.at[0] === 'b' ? 'top end' : 'bottom end') + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : field('len', 'Length') + field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
