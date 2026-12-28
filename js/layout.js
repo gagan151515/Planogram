@@ -12,8 +12,9 @@ import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
 import { emptyShelves } from './placed.js';
+import { guesses, storeGuesses, confirm, kept, NAMES } from './guess.js';
 import { scopeOf, goodsFor } from './goods.js';
-import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, lookOf, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -60,7 +61,7 @@ export function layoutScreen(node, route) {
   function draw() {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
-    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, real: realFixtures(st), pad: PAD, unit }) + '<svg class="lay-marks"></svg>';
+    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, pad: PAD, unit, guess: it => guesses(st, it) }) + '<svg class="lay-marks"></svg>';
     pr = problems(plan);
     look();
     $$('[data-hit]', side).forEach(r => r.classList.toggle('hl', r.dataset.hit === sel));
@@ -528,11 +529,11 @@ export function layoutScreen(node, route) {
   });
 
   // ---------- side panel ----------
-  const field = (f, label, hint = '') => `<label class="lay-f"><span>${label}${hint ? `<small class="mut">${hint}</small>` : ''}</span><input class="field" data-f="${f}" autocomplete="off"></label>`;
+  const field = (f, label, hint = '') => `<label class="lay-f" for="lf-${f}"><span>${label}${hint ? `<small class="mut">${hint}</small>` : ''}</span><input class="field" id="lf-${f}" data-f="${f}" autocomplete="off"><button type="button" class="lay-guess" data-ok="${f}" title="Nobody measured this yet. Type the real size, or press here if it is right." hidden><i class="gmark">!</i> Guess<span>It is right</span></button></label>`;
   const pick = (f, label, list, on) => `<label class="lay-f"><span>${label}</span><select class="field" data-pick="${f}">${Object.entries(list).map(([v, l]) => `<option value="${v}"${v === on ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   // Dry, Cooler or Frozen: what the shelf shows to place. A freezer that looks like one always holds frozen items, with its own dry shelves.
   const goodsPick = it => {
-    if (it.kind !== 'cooler' && it.kind !== 'aisle' && !(it.kind === 'multideck' && (realFixtures(st) || it.look === 'case')) || it.kind === 'aisle' && realFixtures(st) && lookOf(it) === 'freezer') return '';
+    if (it.kind !== 'cooler' && it.kind !== 'aisle' && it.kind !== 'multideck' || it.kind === 'aisle' && lookOf(it) === 'freezer') return '';
     const old = it.kind === 'aisle' && st.aisles[it.from - 1], doors = it.kind === 'cooler' && it.from ? st.cooler.doors.slice(it.from - 1, it.from - 1 + it.had) : [];
     const lead = runOf(plan, it).find(o => o.goods);
     const on = scopeOf({ kind: it.kind, look: it.look, name: it.name, zones: doors.map(d => d.zone), goods: lead ? lead.goods : old && old.goods });
@@ -586,20 +587,24 @@ export function layoutScreen(node, route) {
     } else if (!it) {
       side.innerHTML = `<div class="lay-h"><div class="ttl">Store size</div>${units}</div>
         <div class="lay-g">${field('W', 'Width', 'wall to wall')}${field('D', 'Depth', 'top to bottom')}</div>
+        <div class="lay-toCheck" hidden></div>
         <button class="pill flat sm lay-storeshape" data-shape-store>${icon('move-diagonal')} Change the store's shape</button>
         <div class="lay-warn"></div>
         <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. Click a name or size on the drawing to type over it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere. <b>Draw</b> adds curved or straight walls and shelves.</div>
         ${(plan.notes || []).length ? `<div class="lay-sub">Comments</div><div class="alist">${plan.notes.map((n, i) => `<button class="arow lay-cm" data-cm="${esc(n.id)}"><span class="lay-num">${i + 1}</span><span>${esc(n.text.split('\n')[0])}${n.text.includes('\n') ? ' …' : ''}</span></button>`).join('')}</div>` : ''}
         <div class="lay-sub">On this layout</div>
-        <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
+        <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}${guesses(st, i).length ? ' <i class="gmark" title="Has a guessed size">!</i>' : ''}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
     } else {
       const S = isShelving(it), k = KINDS[it.kind], bend = isBend(it), aisle = it.kind === 'aisle';
       side.innerHTML = `<div class="lay-h"><button class="pill flat sm" data-back2>${icon('arrow-left')} All</button>${units}</div>
         <div class="ttl lay-ttl"></div>
         <div class="row lay-acts"><button class="pill flat sm" data-turn>${icon('refresh-cw')} Turn 90°</button><button class="pill flat sm" data-dup>${icon('copy')} Copy</button>${shapeable(it) ? `<button class="pill flat sm" data-shape>${icon('move-diagonal')} Shape</button>` : ''}<button class="pill flat sm" data-del>${icon('trash-2')} Remove</button></div>
-        ${bend || it.kind === 'corner' ? '' : `<details class="lay-kind"${kindOpen ? ' open' : ''}><summary>Kind: <b>${ADD.find(a => a[0] === addKind(it))[1]}</b><span>Change</span></summary><div>${ADD.filter(([q]) => q !== 'bend').map(([q, l]) => `<button class="chip${q === addKind(it) ? ' on' : ''}" data-kind="${q}" aria-pressed="${q === addKind(it)}" aria-describedby="lay-prev">${l}</button>`).join('')}</div></details>`}
         <div class="ip" hidden></div>
+        <div class="lay-now" hidden></div>
+        ${bend || it.kind === 'corner' ? '' : `<details class="lay-kind"${kindOpen ? ' open' : ''}><summary>Kind: <b>${ADD.find(a => a[0] === addKind(it))[1]}</b><span>Change</span></summary><div>${ADD.filter(([q]) => q !== 'bend').map(([q, l]) => `<button class="chip${q === addKind(it) ? ' on' : ''}" data-kind="${q}" aria-pressed="${q === addKind(it)}" aria-describedby="lay-prev">${l}</button>`).join('')}</div></details>`}
+        ${!bend && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        <div class="lay-allok" hidden><i class="gmark">!</i><span>Not measured yet. Type the real sizes.</span><button class="pill flat sm" data-allok>All are right</button></div>
         <div class="lay-warn"></div>
         ${it.kind === 'checkout' ? '' : field('name', 'Name', S || it.kind === 'entrance' ? 'optional' : '')}
         ${goodsPick(it)}
@@ -609,8 +614,7 @@ export function layoutScreen(node, route) {
         ${bend ? `<button class="pill flat sm" data-join style="margin-top:12px">${icon('move-diagonal')} Fit between the two shelves</button>` : ''}
         ${bend || it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
         ${bend ? `<div class="lay-cs">${check('one', 'One aisle with the shelves it touches')}</div>` : ''}<div class="mut lay-note" data-run hidden></div>
-        ${aisle && !bend ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${[false, true].map(far => check('cap' + endAt(it, far), `${it.capD && realFixtures(st) && lookOf(it) === 'freezer' ? 'Sideways freezer' : 'Endcap'} at the ${it.v ? (far ? 'bottom' : 'top') : far ? 'right' : 'left'} end`)).join('')}</div>` : ''}
-        ${!bend && realFixtures(st) && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        ${aisle && !bend ? `<div class="lay-cs">${check('two', 'Shelves on both sides')}${[false, true].map(far => check('cap' + endAt(it, far), `${it.capD && lookOf(it) === 'freezer' ? 'Sideways freezer' : 'Endcap'} at the ${it.v ? (far ? 'bottom' : 'top') : far ? 'right' : 'left'} end`)).join('')}</div>` : ''}
         <div class="lay-sub">Where it stands</div>
         <div class="lay-g">${field('x', 'From left wall')}${field('y', 'From top wall')}</div>
         <div class="mut lay-note">Arrow keys move it by ${unit === 'cm' ? '1 cm, with Shift 25 cm' : '1 inch, with Shift 1 foot'}. R turns it. ${it.kind === 'coldcap' ? 'The thick blue line is the open front, where shoppers reach in. ' : ''}The red labels show the clear floor around it.</div>`;
@@ -623,7 +627,7 @@ export function layoutScreen(node, route) {
     on('[data-join]', () => { const x = clone(item()); if (!joinBend(plan, x, null, true)) { toast('No two wall shelves meet in a corner here. Drag it or type its sizes.', 'ac'); return; } base.hist.push(); Object.assign(item(), x); draw(); panel(); revealItem(); });
     $$('[data-f]', side).forEach(i => {
       i.addEventListener('focus', () => i.select());
-      i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { values(); i.blur(); } });
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') { const was = item(), same = i.value === i.defaultValue; i.blur(); if (same && item() === was) isRight([i.dataset.f]); } if (e.key === 'Escape') { values(); i.blur(); } });
       i.addEventListener('change', () => typed(i.dataset.f, i.value));
     });
     $$('[data-c]', side).forEach(c => c.addEventListener('change', () => {
@@ -633,7 +637,7 @@ export function layoutScreen(node, route) {
       clampItem(plan, x); draw(); panel();
     }));
     $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { if (s.dataset.pick === 'goods') { setGoods(item(), s.value); return; } base.hist.push(); item()[s.dataset.pick] = s.value; draw(); if (s.dataset.pick === 'at') panel(); }));
-    if (it && !shaping) showPics();
+    if (it && !shaping) { showPics(); showNow(); }
     $$('[data-cm]', side).forEach(b => b.addEventListener('click', () => { showNote(b.dataset.cm); const s = spot(plan.notes.find(n => n.id === openNote)); if (s && s.it) revealItem(s.it); else if (s) reveal(s.x, s.y); }));
     $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); const p = drawPoints(line()); reveal(...p[Math.floor(p.length / 2)]); }));
     $$('[data-kind]', side).forEach(b => {
@@ -647,7 +651,9 @@ export function layoutScreen(node, route) {
     if (ss) ss.addEventListener('click', () => shapeOn('store'));
     if (sh) sh.addEventListener('click', () => shapeOn(sel));
     const lk = $('[data-look]', side);
-    if (lk) lk.addEventListener('change', () => { base.hist.push(); item().look = lk.value; draw(); });
+    if (lk) lk.addEventListener('change', () => { base.hist.push(); item().look = lk.value; draw(); showNow(); });
+    $$('[data-ok]', side).forEach(b => b.addEventListener('click', e => { e.preventDefault(); isRight([b.dataset.ok]); }));
+    on('[data-allok]', () => isRight(guesses(st, item())));
     values(); status(); draw();
   }
 
@@ -659,11 +665,42 @@ export function layoutScreen(node, route) {
     itemPics.panel(n, it, titleOf(plan, it), list => { base.hist.push(); it.pics = list; showPics(); });
   }
 
+  // How the fixture looks now, drawn the way its own screen draws it. Kind and Looks like, right under it, change it.
+  function showNow() {
+    const it = item(), n = $('.lay-now', side), few = it && it.n > 3, html = n && it ? emptyShelves(few ? { ...it, n: 3 } : it) : '';
+    if (!n) return;
+    n.hidden = !html;
+    if (!html || n._html === html + it.n) return;
+    n._html = html + it.n;
+    const u = isShelving(it) ? KINDS[it.kind].unit.toLowerCase() : '';
+    n.innerHTML = `<div class="lay-now-h"><b>Design now</b><span class="mut">${u ? `${few ? `3 of ${it.n}` : it.n} ${u}${it.n > 1 ? 's' : ''}` : ''}</span></div>${html}`;
+    const r = $('.lay-real', n), d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight, k = Math.min(1, (n.clientWidth - 20) / w, 170 / h);
+    d.style.transform = `scale(${k})`; r.style.width = w * k + 'px'; r.style.height = h * k + 'px';
+  }
+  // These sizes are right as they are.
+  function isRight(fields) {
+    const it = item(), g = it ? guesses(st, it) : storeGuesses(plan), l = fields.filter(f => g.includes(f));
+    if (!l.length) return;
+    base.hist.push(); confirm(it || plan, ...l); draw(); values();
+  }
+  // The red marks: beside every size that nobody measured or confirmed.
+  function marks() {
+    const it = item(), g = it ? guesses(st, it) : storeGuesses(plan);
+    $$('[data-ok]', side).forEach(b => { b.hidden = !g.includes(b.dataset.ok); });
+    const all = $('.lay-allok', side), todo = $('.lay-toCheck', side);
+    if (all) all.hidden = !g.length;
+    if (todo) {
+      const n = plan.items.filter(i => guesses(st, i).length).length;
+      todo.hidden = !n; todo.innerHTML = `<i class="gmark">!</i><span><b>${n} of ${plan.items.length} have a size to check.</b> Click one, then type the real size or press It is right.</span>`;
+    }
+  }
+
   // Put the current numbers in the boxes without rebuilding them, so Tab moves on to the next box.
   function values() {
     const it = item(), b = it && bounds(it);
     const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), a: L(it.a || 0), b: L(it.b || 0), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
-    $$('[data-f]', side).forEach(i => { i.value = v[i.dataset.f] ?? ''; });
+    $$('[data-f]', side).forEach(i => { i.value = i.defaultValue = v[i.dataset.f] ?? ''; });
+    marks();
     if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB, one: it.one }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); if (!shaping) $('.lay-ttl', side).textContent = titleOf(plan, it); }
     const run = it ? runOf(plan, it) : [], note = $('[data-run]', side);
     if (note) {
@@ -696,7 +733,7 @@ export function layoutScreen(node, route) {
     let size = null;
     if (run) {
       if (recent.id !== it.id) recent = { id: it.id, f: [] };
-      size = solveRun(it, f, v, isBend(it) ? 'n' : recent.f.find(x => x !== f));
+      size = solveRun(it, f, v, isBend(it) ? 'n' : recent.f.find(x => x !== f) || [kept(st, it)].find(x => x !== f));
       if (size.n > COUNT.n || size.secW < LIM.secW[0] || size.secW > LIM.secW[1]) { toast(`That gives ${size.n} ${KINDS[it.kind].unit.toLowerCase()}${size.n > 1 ? 's' : ''} of ${L(size.secW)}. Check the length and the number of ${KINDS[it.kind].unit.toLowerCase()}s.`, 'ac'); values(); return; }
       recent.f = [f, ...recent.f.filter(x => x !== f)].slice(0, 2);
     }
@@ -706,10 +743,10 @@ export function layoutScreen(node, route) {
     else if (f === 'no') renumber(plan, it, v);
     else if (f === 'x' || f === 'y') it[f] += v - bounds(it)[f];
     else if (run) Object.assign(it, size);
-    else if (it.kind === 'aisle' && f.startsWith('shel') && !ownHeights(st)) runOf(plan, it).forEach(o => { o[f] = v; }); // shelves run on through the whole aisle
     else it[f] = v;
+    if (f === 'W' || f === 'D') confirm(plan, f); else if (it && NAMES[f]) confirm(it, f);
     if (it) { const b = bounds(it); if (b.w <= plan.w && b.h <= plan.d) clampItem(plan, it); }
-    draw(); values();
+    draw(); values(); if (it) showNow();
   }
 
   // ---------- actions ----------
@@ -751,7 +788,7 @@ export function layoutScreen(node, route) {
     prev.classList.add('on');
   }
   function kindCard(k) {
-    const html = emptyShelves(st, addItem(plan, k));
+    const html = emptyShelves(addItem(plan, k));
     return html && { title: ADD.find(a => a[0] === k)[1], html }; // none for a checkout, the entrance, an area
   }
   function previews(b, k) {
@@ -766,7 +803,7 @@ export function layoutScreen(node, route) {
   $$('[data-add]', node).forEach(b => previews(b, b.dataset.add));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-copy]', node).addEventListener('click', async () => {
-    const t = planText(st.name, plan, unit, spot);
+    const t = planText(st.name, plan, unit, spot, it => { const g = guesses(st, it); return g.length ? `. GUESS, not measured: ${g.map(f => NAMES[f]).join(', ')}` : ''; });
     try { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a message.'); }
     catch (e) { dialog(`<h2>All measurements and notes</h2><textarea class="field" readonly style="margin-top:12px;min-height:300px">${esc(t)}</textarea>`, d => $('textarea', d).select()); }
   });

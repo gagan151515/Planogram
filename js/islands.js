@@ -2,7 +2,7 @@
 // narrower toward the top. Records are made when an island is first opened:
 //   st.islands[id of the box] = { sides: { A, B, C, D } }, A and B the long sides (A = top or left), C and D the ends.
 //   Every side is one section, and every shelf in it has its own width (sh.w, cm). No DOM here.
-import { bounds, lookOf, realFixtures } from './plan.js';
+import { bounds, lookOf } from './plan.js';
 
 // GUESS, read off the store photos. From the bottom: how far each step stands back and how much its corners are cut,
 // and the clear space above it (cm). base = from the floor to the lowest shelf. dry: this shelf takes dry items.
@@ -24,7 +24,7 @@ export const sideIcon = (it, q) => {
 // [{ id, title, look, it, rec, make }]: rec is null until the island is opened. make() returns the record, creates it
 // if needed, and makes the shelves as wide as the box is now.
 export function islandsOf(st) {
-  if (!st.plan || !realFixtures(st)) return [];
+  if (!st.plan) return [];
   return st.plan.items.filter(it => it.kind === 'box' && STEPS[lookOf(it)]).map(it => {
     const look = lookOf(it), all = st.islands || {};
     return {
@@ -48,7 +48,7 @@ const MEASURE = {
   bakery: `Measure the bakery\n${SIDES}\n${STEP('5 steps')}`,
 };
 export function measureNotes(st) {
-  if (!st.plan || !realFixtures(st) || st.toMeasure) return false;
+  if (!st.plan || st.toMeasure) return false;
   [st.planDraft, st.plan].forEach(plan => plan && plan.items.forEach(it => {
     const text = (it.kind === 'box' || it.capD) && MEASURE[lookOf(it)];
     if (!text) return;

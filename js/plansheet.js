@@ -50,7 +50,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
   s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
   plan.items.forEach(it => {
     const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = COOL.includes(it.kind) ? it.kind : '';
-    const cold = goes || (o.real && no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
+    const cold = goes || (no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
     s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(x => x.kind === goes).indexOf(it) + 1}"` : ''}>`;
     const end = (r, key, code, back = '#fff', edge = INK) => {
       const e = live && o.ends && o.ends[key];
@@ -58,8 +58,8 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       s += label(r, code, 9, e && e.promo ? 'style="fill:#fff"' : '');
     };
     // the ends of a frozen island are freezers turned sideways, part of the island and not endcaps
-    caps(it).forEach(c => o.real && it.capD && cold ? end(px(c), no + c.end, iceCode(plan, it, 'end', c.end), COLD) : end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
-    const isle = o.real && it.kind === 'box' && !it.shape && ['cheese', 'bakery'].includes(lookOf(it)) ? lookOf(it) : '', top = o.real && (isle || cold) && dryTop(it) ? px(dryTop(it)) : null;
+    caps(it).forEach(c => it.capD && cold ? end(px(c), no + c.end, iceCode(plan, it, 'end', c.end), COLD) : end(px(c), no + c.end, `${no}-E${c.end === 'A' ? 1 : 2}`));
+    const isle = it.kind === 'box' && !it.shape && ['cheese', 'bakery'].includes(lookOf(it)) ? lookOf(it) : '', top = (isle || cold) && dryTop(it) ? px(dryTop(it)) : null;
     if (it.kind === 'endcap' || it.kind === 'coldcap') {
       const key = endcapKey(plan, it), f = it.face;
       if (it.kind === 'coldcap') end(b, key, key, '#cfe3ec', ICE); else end(b, key, key);
@@ -107,7 +107,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     if (isShelving(it) || isle) {
       // name on the floor beside it: the first clear place, else no name
       // in the editor an aisle without a name shows an empty box, to click and type in
-      const own = it.name || (no || isle ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${o.real && it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
+      const own = it.name || (no || isle ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
       // no clear place at that size: smaller in the editor, where you can zoom in, so every aisle has a label to type on
       const find = (q, far = 0) => {
         const w = (Math.max(t.length * 5.9, size.length * 3.9) + 4) * q, h = (t ? 19 : 9) * q, cx = all.x + all.w / 2, cy = all.y + all.h / 2, gap = 2 * q + far;
@@ -133,6 +133,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
     else if (it.kind === 'entrance') names.push(doorName(it, b));
     else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), 10, 'font-weight="600"', 4, .72);
+    if (o.guess && o.guess(it).length) { const r = live ? 7 : 6.5, c = px(bounds(it)); names.push(`<g transform="translate(${c.x},${c.y})" class="guess" pointer-events="none"><circle r="${r}" fill="#d3232f" stroke="#fff" stroke-width="1.2"/><path d="M0-3.7V.9M0 3.1V3.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></g>`); }
     s += '</g>';
   });
   (plan.draws || []).forEach(o => {

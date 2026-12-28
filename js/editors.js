@@ -13,7 +13,7 @@ import { nav } from './app.js';
 import { findEnd, setShelves, COLD } from './ends.js';
 import { findFixture, placedIn, aisleItem, setAbove } from './fixtures.js';
 import { findIsland, sideIcon, sideNames, STEPS } from './islands.js';
-import { iceCode, LOOKS, lookOf, realFixtures, ownHeights, isBend, runOf, parseLen, fmtLen } from './plan.js';
+import { iceCode, LOOKS, lookOf, isBend, runOf, parseLen, fmtLen } from './plan.js';
 import { hOf, totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from './heights.js';
 import { state } from './data.js';
 import { endcapMini } from './ui.js';
@@ -114,15 +114,14 @@ export function aisleScreen(node, route) {
   const item = a ? aisleItem(st, a.num) : null;
   const inRun = item ? runOf(st.plan, item) : [], bends = inRun.length > 1 ? inRun.flatMap(o => Array(o.n).fill(isBend(o))) : []; // which sections go around a corner
   // A frozen island and the cheese island hold cold items with dry shelves on top. One of the two is on screen at a time.
-  const ice = !!item && realFixtures(st) && lookOf(item) === 'freezer', split = ice ? a.sides.A[0].shelves.length > 1 : !!isle && isle.look === 'cheese';
+  const ice = !!item && lookOf(item) === 'freezer', split = ice ? a.sides.A[0].shelves.length > 1 : !!isle && isle.look === 'cheese';
   const dry = split && route.part === 'dry';
-  const look = fx ? fx.look : iceEnd ? 'freezer' : item && realFixtures(st) && !dry ? lookOf(item) : 'shelves', run = look !== 'shelves', frost = look === 'freezer';
+  const look = fx ? fx.look : iceEnd ? 'freezer' : item && !dry ? lookOf(item) : 'shelves', run = look !== 'shelves', frost = look === 'freezer';
   const step = isle && STEPS[isle.look];
-  const own = cold || !!isle || !!a && !run && ownHeights(st); // every section has its own shelf heights
+  const own = cold || !!isle || !!a && !ice; // every section has its own shelf heights
   // The sections of an aisle side or a fridge are one long shelf: products may cross from one into the next.
   // Doors and endcaps keep to themselves.
   const flow = !isCool && (!one || iceEnd), joined = run || flow && !own;
-  const bare = isMd && !run; // the plain multideck screen has no overview or zoom
   const holder = isle ? isle.make() : one ? end.make() : isCool ? st.cooler : isMd ? st.multideck : a;
   const side = isle ? route.side : isMd || isCool || one ? 'A' : route.side, face = isle ? sideNames(isle.it)[side] : '';
   const title = isle ? isle.title : one ? end.title : fx ? fx.title : (a.name || `Aisle ${a.num}`);
@@ -145,7 +144,7 @@ export function aisleScreen(node, route) {
   const eye = run && secs().length && secs()[0].shelves.length < 4 ? [] : EYE; // a counter or freezer has no eye-level shelf
   const nShelves = () => { const n = secs().map(s => s.shelves.length), lo = Math.min(...n), hi = Math.max(...n); return own && lo < hi ? `${lo}–${hi}` : n[0]; };
   // Dry, Cooler or Frozen, picked by hand. It sits on the layout's fixture, or on the planogram in a store without a layout.
-  const it0 = item || fx && fx.it, pickable = !one && !split && (!!a || isMd || !!it0), picked = () => it0 && it0.goods || a && a.goods || isMd && !it0 && holder.goods || '';
+  const it0 = item || fx && fx.it, pickable = !one && !split && (!!a || isMd || !!it0), picked = () => it0 && it0.goods || a && a.goods || isMd && holder.goods || '';
   if (!secs().length) return { redirect: true }; // this layout has no such shelves (a one-sided aisle, or no cooler)
   // Nothing goes past the end of a shelf: what doesn't fit comes off and is back in the product list.
   // A shelf that is squeezed on purpose stays as it is, and so does an endcap.
@@ -167,9 +166,9 @@ export function aisleScreen(node, route) {
   <div class="card ed-card">
     <div class="ed-head"><div class="l"><span class="big" title="${esc(title)}">${esc(title)}</span>${pickable ? `<div class="seg-tg" role="group" aria-label="Items for this shelf">${goodsFor(a ? 'aisle' : fx.kind).map(([g, l]) => `<button data-goods="${g}" title="Show only ${SCOPE_NAME[g]}">${l}</button>`).join('')}</div>` : ''}${cold ? `<span class="mut">${fmtLen(Math.round(COLD.w / 2.54) * 2.54)} wide, ${fmtLen(Math.round(COLD.h / 2.54) * 2.54)} tall · <span class="nsh">${nShelves()}</span> shelves with the base · 3 to 8 °C</span>` : isle ? `<span class="mut">${face} · ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide · <span class="nsh">${dry ? '' : nShelves()}</span> ${dry ? 'dry shelf on top' : isle.look === 'cheese' ? 'cooler levels' : 'wooden steps'}</span>` : iceEnd ? `<span class="mut">${LOOKS.aisle.freezer}, ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide, turned sideways</span>` : one ? `<label class="end-sh mut">4 ft wide · <select data-shelves aria-label="Number of shelves">${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${n === secs()[0].shelves.length ? ' selected' : ''}>${n} shelves</option>`).join('')}</select></label>` : `<span class="mut">${fx ? LOOKS[fx.kind][look] || (isCool ? 'Glass doors' : 'Grab & go fridge') : ice ? `${dry ? 'Dry shelves on top' : LOOKS.aisle.freezer} · Side ${side}` : `Side ${side}`} · ${secs().length} ${isCool ? 'door' : ice ? 'unit' : 'section'}${secs().length > 1 ? 's' : ''}${ice ? '' : ` · <span class="nsh">${nShelves()}</span> shelves`}</span>${ice ? `<label class="end-sh mut"><select data-above aria-label="Shelves above the freezer">${[...new Set([0, 1, 2, 3, above()])].map(n => `<option value="${n}"${n === above() ? ' selected' : ''}>${n || 'No'} shel${n === 1 ? 'f' : 'ves'} above</option>`).join('')}</select></label>` : ''}`}${own ? `<button class="pill flat" data-heights aria-pressed="false" title="Move shelves up and down in each section">${icon('move-vertical')} Shelf heights</button>` : ''}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div><div class="r"><button class="pill danger quiet" data-clrside title="Take every product off ${whatAll}">${icon('eraser')} Clear ${split ? (dry ? 'the dry shelves' : isle ? 'the cooler' : 'the freezers') : isle ? 'this side' : isMd || isCool || one ? 'all' : `Side ${side}`}</button><span class="tsep" aria-hidden="true"></span><button class="pill soft" data-autofill title="Fill the empty space with products not ${fx ? 'in the cooler' : isle || iceEnd || ice ? 'on a shelf in this store' : one ? 'on this endcap' : 'on this aisle'} yet">${icon('wand-sparkles')} Auto-fill</button></div></div>
     ${isle ? `<div class="aisle-nav"><div class="seg-tg side-tg" role="group" aria-label="Side of the island">${Object.entries(sideNames(isle.it)).map(([s, l]) => `<button data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${sideIcon(isle.it, s)} ${l} <b data-sidepct="${s}"></b></button>`).join('')}</div><span class="mut aisle-nav-note">4 sides, each with its own items</span></div>` : ''}
-    ${bare || one ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">${run && !a ? 'Whole fixture' : isCool ? 'Whole wall' : 'Whole aisle'}</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along${run ? '' : ` the ${isCool ? 'wall' : 'aisle'}`}">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${ice ? unit(i) : i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span></div>`}
+    ${one ? '' : `<div class="aisle-nav"><div class="seg-tg" role="group" aria-label="View"><button data-view="whole">${run && !a ? 'Whole fixture' : isCool ? 'Whole wall' : 'Whole aisle'}</button><button data-view="close">Close up</button></div><div class="aisle-mm" title="Click or drag to move along${run ? '' : ` the ${isCool ? 'wall' : 'aisle'}`}">${secs().map((s, i) => `<span class="mm-sec" data-mm="${i}">${ice ? unit(i) : i + 1}</span>`).join('')}<i class="mm-vp"></i></div><span class="mut aisle-nav-note"></span></div>`}
     <div class="secs${joined ? ` run look-${look}${ice && dry ? ' look-open' : ''}` : isCool ? ' cool' : ''}${flow ? ' flow' : ''}${one ? ' one' : ''}${own ? ' own' : ''}${cold ? ' look-cold' : ''}${isle ? ` look-steps look-${isle.look}${step.well && !dry ? ' well' : ''}` : ''}">${secs().map((s, i) => `<div class="sec"><div class="h">${isCool ? `<b>${nameBox(i)} <span class="secpct" data-pct="${i}"></span></b><span class="secr">${fx.no ? '' : `<select class="zonesel" data-zone="${i}" title="Temperature zone">${ZONES.map(zn => `<option${zn === s.zone ? ' selected' : ''}>${zn}</option>`).join('')}</select>`}<button class="secclr" data-clrsec="${i}" title="Take every product off Door ${i + 1}" aria-label="Clear Door ${i + 1}">${icon('eraser')}</button></span>` : one ? '' : `<b>${nameBox(i)}${flow ? ` <span class="secpct" data-pct="${i}"></span>` : ''}</b><span class="secr">${own ? `<span class="ht-acts"><button class="secclr" data-htadd="${i}" title="Add a shelf to Section ${i + 1}">${icon('plus')} Shelf</button><button class="secclr" data-htcopy="${i}" title="Give every section on this side the shelf heights of Section ${i + 1}">${icon('copy')} Copy to all</button></span>` : ''}<button class="secclr" data-clrsec="${i}" title="Take every product off ${unit(i)}">${icon('eraser')} Clear</button><span class="mut">${Math.round(s.w)} cm</span></span>`}</div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
-    ${bare ? '' : `<div class="zoom-ctl aisle-zoom"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit the shelves to the screen height">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>`}
+    <div class="zoom-ctl aisle-zoom"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit the shelves to the screen height">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>
   </div>
   <i class="tray-cover"></i><div class="card tray"></div><button class="tray-arrow" data-prods>${icon('chevron-down')}</button>`;
   bindNav(node, nav);
@@ -237,7 +236,7 @@ export function aisleScreen(node, route) {
   // Sections wider than the screen scroll sideways.
   const secsEl = $('.secs', node);
   node.style.setProperty('--down', +hideProds);
-  let whole = joined || !bare && !one && localStorage.getItem(VKEY) === 'whole';
+  let whole = joined || !one && localStorage.getItem(VKEY) === 'whole';
   let tall = 2; // the zoom at which a connected run fills the height
   let zooming = false; // the mini-map waits until the zoom ends
   let z = 1; // zoom: 1 = shelves fit the screen height (like Fit on the endcap)
@@ -398,7 +397,6 @@ export function aisleScreen(node, route) {
   // Where the shelves are on screen, from the corner of the view, without the labels above them.
   const place = () => { const v = secsEl.getBoundingClientRect(), l = $$('.sec .box', node).map(x => x.getBoundingClientRect()); return { v, x: l[0].left - v.left, y: l[0].top - v.top, w: l[l.length - 1].right - l[0].left, h: l[0].height }; };
   function applyZoom(nz, cx, cy) {
-    if (bare) return;
     ed.clearBar();
     const o = place();
     if (whole) {
@@ -439,11 +437,11 @@ export function aisleScreen(node, route) {
     if (zoomTo(nz) !== nz) return 0;
     if (last && z !== 1 && Math.abs(z - 1) < .03) return -Math.log(z); // next to Fit: on to Fit
   });
-  const zoomBy = (f, cx, cy) => { if (!bare) zoomer.by(f, cx, cy); };
+  const zoomBy = (f, cx, cy) => zoomer.by(f, cx, cy);
   const toFit = () => { zoomer.stop(); if (whole && !joined) applyZoom(1); else zoomBy(1 / z); };
-  base.zoomKey = bare ? null : k => { if (k === '0') toFit(); else zoomBy(k === '-' || k === '_' ? 1 / 1.4 : 1.4); };
+  base.zoomKey = k => { if (k === '0') toFit(); else zoomBy(k === '-' || k === '_' ? 1 / 1.4 : 1.4); };
   const onWheel = e => {
-    if (bare || (!e.ctrlKey && !e.metaKey)) return;
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault(); // stop the browser zooming the whole page
     const r = secsEl.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -454,7 +452,7 @@ export function aisleScreen(node, route) {
   const zf = $('[data-zfit]', node); if (zf) zf.addEventListener('click', toFit);
   // hold and drag an empty spot (or use the middle mouse button) to move around when zoomed in
   secsEl.addEventListener('pointerdown', e => {
-    if (bare || (e.button !== 0 && e.button !== 1) || e.target.closest('.blk,.it,button,input,.selbar,.ht')) return;
+    if ((e.button !== 0 && e.button !== 1) || e.target.closest('.blk,.it,button,input,.selbar,.ht')) return;
     if (e.button === 0 && e.target.closest('.shf') && z <= 1) return;
     if (e.button === 1) e.preventDefault();
     const x0 = e.clientX, y0 = e.clientY, l0 = secsEl.scrollLeft, t0 = secsEl.scrollTop;

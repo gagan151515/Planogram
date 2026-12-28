@@ -13,7 +13,7 @@ export function fitPlan(plan, W, H, pad) {
   return { k, ox: (W - plan.w * k) / 2, oy: (H - plan.d * k) / 2 };
 }
 
-// o: { sm, sideFills, ends, edit, pad, real }. real = this store's fixtures have their own look. ends = { key: { key, promo, fill } }, see js/ends.js
+// o: { sm, sideFills, ends, edit, pad }. ends = { key: { key, promo, fill } }, see js/ends.js
 export function planSvg(plan, W, H, name, o = {}) {
   if (!o.sm) return sheetSvg(plan, W, H, name, o);
   const { k, ox, oy } = fitPlan(plan, W, H, o.pad ?? 5);
@@ -22,8 +22,8 @@ export function planSvg(plan, W, H, name, o = {}) {
   const X = v => ox + v * k, Y = v => oy + v * k, S = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`, all = { x: 0, y: 0, w: plan.w, h: plan.d };
   s += plan.shape ? S(plan.shape, all, 'fill="#faf8f3" stroke="#bfb5a5" stroke-width="1" data-floor') : R(all, 'rx="3" fill="#faf8f3" stroke="#bfb5a5" stroke-width="1" data-floor');
   plan.items.forEach(it => {
-    const b = body(it), [fill, line] = LOOK[o.real && it.kind === 'aisle' && lookOf(it) === 'freezer' ? 'cooler' : it.kind] || ['#efebe3', '#c4b9a9'];
-    caps(it).forEach(c => { s += R(c, o.real && it.capD && lookOf(it) === 'freezer' ? `rx="1" fill="${fill}" stroke="${line}" stroke-width=".8"` : 'rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width=".8"'); });
+    const b = body(it), [fill, line] = LOOK[it.kind === 'aisle' && lookOf(it) === 'freezer' ? 'cooler' : it.kind] || ['#efebe3', '#c4b9a9'];
+    caps(it).forEach(c => { s += R(c, it.capD && lookOf(it) === 'freezer' ? `rx="1" fill="${fill}" stroke="${line}" stroke-width=".8"` : 'rx="2" fill="#efebe3" stroke="#c4b9a9" stroke-width=".8"'); });
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, ox + b.x * k, oy + b.y * k, b.w * k, b.h * k)}" fill="${fill}" stroke="${line}" stroke-width=".8" stroke-linejoin="round"/>`;
     else if (isBend(it)) s += `<path d="M${bendPoly(it).map(p => `${X(p.x).toFixed(2)},${Y(p.y).toFixed(2)}`).join(' L')}Z" fill="${fill}" stroke="${line}" stroke-width=".8" stroke-linejoin="round"/>`;
     else if (it.shape) s += S(it.shape, b, `fill="${fill}" stroke="${line}" stroke-width=".8"`);

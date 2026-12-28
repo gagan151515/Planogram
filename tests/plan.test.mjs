@@ -5,7 +5,7 @@ import { fixturesOf, findFixture, placedIn, spotsIn, clearStore, setAbove } from
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
 import { findPic } from '../js/sitepics.js';
-import { totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from '../js/heights.js';
+import { totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf, openHeights } from '../js/heights.js';
 
 const sec = (w, n, h, ids = []) => ({ w, shelves: Array.from({ length: n }, (_, i) => ({ h, blocks: ids[i] ? [{ id: ids[i], f: 1 }] : [] })) });
 const store = () => ({
@@ -210,14 +210,21 @@ test('shelves above a freezer come and go at the top, and the freezer keeps its 
   assert.equal(buildStore(st, p).aisles[2].sides.A[0].shelves.at(-1).blocks[0].id, 'x');
 });
 
-test('every store gets its own glass coolers, only the ones in realFixtures get fridges and freezers', () => {
-  const st = pitt(); st.id = 's1';
-  assert.deepEqual(fixturesOf(st).map(x => [x.path, x.title, x.look, x.secs().length]), [['cooler/1', 'Frozen Foods', 'glass', 3], ['cooler/2', 'Cooler 2', 'glass', 5], ['multideck', 'Multideck', 'shelves', 12]]);
-  assert.equal(findFixture(st, 'cooler', 2).secs().length, 5);
-  assert.deepEqual(fixturesOf({ ...store(), id: 's2' }).map(x => [x.path, x.look]), [['cooler', 'glass'], ['multideck', 'shelves']]);
-  const a = st.aisles[2].sides.A[0]; a.shelves[0].blocks.push({ id: 'x', f: 1 });
-  const p = JSON.parse(JSON.stringify(st.plan)); aislesOf(p)[2].shelves = 4;
-  assert.equal(buildStore(st, p).aisles[2].sides.A[0].shelves[0].blocks.at(-1).id, 'x');
+test('every store opens its coolers, fridges and freezers the same way', () => {
+  for (const id of ['s1', 's2', 's3', 's4', 's5', 's6']) {
+    const st = pitt(); st.id = id;
+    assert.deepEqual(fixturesOf(st).map(x => [x.path, x.look, x.secs().length]), [['cooler/1', 'glass', 3], ['cooler/2', 'glass', 5], ['multideck/1', 'case', 9], ['multideck/2', 'counter', 3]]);
+  }
+  assert.deepEqual(fixturesOf({ ...store(), id: 's2' }).map(x => [x.path, x.look]), [['cooler', 'glass'], ['multideck', 'fridge']]); // no layout yet
+});
+
+test('heights nobody measured show as unknown once, and what is typed later stays', () => {
+  const st = { ...store(), id: 's1' }, sh = st.aisles[0].sides.A[0].shelves, h = sh[0].h;
+  assert.equal(openHeights(st), true);
+  assert.ok(st.aisles.every(a => Object.values(a.sides).flat().every(s => s.shelves.every(x => x.est === 'none')))); assert.equal(sh[0].h, h);
+  delete sh[0].est;
+  assert.equal(openHeights(st), false); assert.equal(sh[0].est, undefined);
+  assert.equal(openHeights({ ...store(), id: 's4', plan: defaultPlan(store()) }), false);
 });
 
 test('a moved shelf takes its space from the one below, and stops at the products', () => {
@@ -248,9 +255,9 @@ test('own shelf heights come in with a layout once, and stay when it is made fin
   const st = { ...store(), id: 's5' }, p = defaultPlan(st), it = aislesOf(p)[1];
   st.aisles[1].sides.A = [sec(304.8, 5, 34), sec(304.8, 5, 34)];
   it.heights = { A: [[20, 30, 45], null], B: [[25, 25], [9, 9]] };
+  openHeights(st);
   const p2 = readPlan(JSON.stringify(p), st);
   assert.deepEqual(aislesOf(p2)[1].heights, it.heights);
-  assert.equal(aislesOf(readPlan(JSON.stringify(p), store()))[1].heights, undefined); // the other stores ignore them
   applyPlan(st, p2);
   const hs = q => st.aisles[1].sides[q].map(s => s.shelves.map(sh => sh.h));
   assert.deepEqual(hs('A'), [[20, 30, 45], [34, 34, 34, 34, 34]]);
@@ -493,7 +500,7 @@ test('a shelf around a corner joins two wall shelves, turns, and gets a planogra
 
 test('wall shelves joined by a corner are one aisle, keep their products, and come apart again', () => {
   const s = (w, ...ids) => ids.map(id => sec(w, 5, 34, [id]));
-  for (const id of ['s3', 's4']) { // shared and own shelf heights
+  for (const id of ['s3']) {
     const st = { ...store(), id, aisles: [['x'], ['v1', 'v2'], ['h1', 'h2', 'h3'], ['z']].map((ids, i) => ({ num: i + 1, name: 'n' + i, sides: { A: s(120, ...ids), B: [] } })) };
     const p = { w: 3000, d: 3000, items: [], notes: [] }, wall = o => { const it = Object.assign(newItem(p, 'aisle'), { sides: 1, capA: false, capB: false, dep: 60, secW: 120, shelves: 5, shelfH: 34 }, o); p.items.push(it); return it; };
     wall({ name: 'n0', n: 1, x: 0, y: 2000, from: 1 }); const V = wall({ name: 'n1', v: true, n: 2, x: 540, y: 200, from: 2 }), H = wall({ name: 'n2', v: false, n: 3, x: 100, y: 70, flipE: true, from: 3 }); wall({ name: 'n3', n: 1, x: 0, y: 1500, from: 4 });
@@ -505,11 +512,11 @@ test('wall shelves joined by a corner are one aisle, keep their products, and co
     // left to right as a shopper sees them: the top wall, the corner, down the right wall
     assert.deepEqual([[it('n2'), 0], [it('n2'), 2], [c, 0], [it('n1'), 0], [it('n1'), 1]].map(([o, i]) => sectionNo(d, o, i)), [1, 3, 4, 5, 6]);
     const tops = a => a.sides.A.map(x => (x.shelves[0].blocks[0] || {}).id || '-').join(' ');
-    st.aisles[2].sides.A[1].shelves[0].h = 50; if (id === 's3') st.aisles[2].sides.A[1].shelves[0].h = 34;
+    st.aisles[2].sides.A[1].shelves[0].h = 50;
     assert.equal(changes(st, d, width).removed, 0);
     applyPlan(st, d);
     assert.deepEqual(st.aisles.map(tops), ['x', 'h1 h2 h3 - v1 v2', 'z']); assert.deepEqual(st.aisles.map(a => [a.num, a.name]), [[1, 'n0'], [2, 'n2'], [3, 'n3']]);
-    if (id === 's4') assert.equal(st.aisles[1].sides.A[1].shelves[0].h, 50); // its own height stays
+    assert.equal(st.aisles[1].sides.A[1].shelves[0].h, 50); // its own height stays
     const same = JSON.stringify(st.aisles); applyPlan(st, JSON.parse(JSON.stringify(st.plan))); assert.equal(JSON.stringify(st.aisles), same);
     st.aisles[1].sides.A[3].shelves[0].blocks.push({ id: 'c1', f: 1 });
     const e = readPlan(JSON.stringify(st.plan), st); assert.deepEqual(e.items.map(o => [o.from, o.off, o.had]), st.plan.items.map(o => [o.from, o.off, o.had]));

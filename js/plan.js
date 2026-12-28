@@ -53,13 +53,6 @@ export function dryTop(it) {
   if (it.kind === 'box' && look === 'cheese') { const c = Math.min(62, b.w * .34, b.h * .34); return { x: b.x + c, y: b.y + c, w: b.w - 2 * c, h: b.h - 2 * c }; }
   return null;
 }
-// Stores whose fridges, service counters and freezers open one by one and look like the real ones. The other stores
-// keep one multideck and plain aisles until that is asked for: add their id here then. Glass coolers do it in every store.
-const REAL = ['s3']; // LFM Pitt Meadows
-export const realFixtures = st => REAL.includes(st.id);
-// Stores where every section of an aisle has its own shelf heights (js/heights.js).
-const OWN_HEIGHTS = ['s4', 's5']; // LFM Maple Ridge (207 St) and LFM Maple Ridge (Lougheed)
-export const ownHeights = st => OWN_HEIGHTS.includes(st.id);
 // Stores that have plain corner shapes on their layout, from before shelves around a corner had a planogram. New ones can't be added.
 const CORNERS = ['s5']; // LFM Maple Ridge (Lougheed)
 export const cornerShelves = st => CORNERS.includes(st.id);
@@ -313,7 +306,7 @@ export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { 
 // The number in its code on the drawing (C-14): multideck sections count on after the last cooler door, so no code is used twice.
 export const codeNo = (plan, it) => firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
 // The code of a unit of a frozen island, F-01 and on: side A, side B, then the freezers across its ends. at = 'A' or 'B' with the
-// section number, or 'end' with the end's letter. A second island counts on. Only for stores in realFixtures.
+// section number, or 'end' with the end's letter. A second island counts on.
 export function iceCode(plan, it, at, no) {
   const size = o => o.n * (o.sides === 1 ? 1 : 2), ice = plan.items.filter(o => o.kind === 'aisle' && lookOf(o) === 'freezer');
   const before = ice.slice(0, ice.indexOf(it)).reduce((t, o) => t + size(o) + (o.capD ? !!o.capA + !!o.capB : 0), 0);
@@ -356,7 +349,7 @@ export const addKind = it => isBend(it) ? 'bend' : it.kind === 'aisle' ? (lookOf
 export function asKind(plan, it, k) {
   const to = addItem(plan, k), b = body(it), same = it.kind === to.kind && isShelving(it), v = isShelving(it) || it.kind === 'coldcap' ? it.v : b.h > b.w;
   const plain = ['', addItem(plan, addKind(it)).name].includes(it.name || ''), len = v ? b.h : b.w, dep = v ? b.w : b.h;
-  const out = same ? { ...it, sides: to.sides } : { ...to, x: it.x, y: it.y, v, dep, ...(it.pics ? { pics: it.pics } : {}) };
+  const out = same ? { ...it, sides: to.sides } : { ...to, x: it.x, y: it.y, v, dep, ...(it.pics ? { pics: it.pics } : {}), ...(it.sure ? { sure: it.sure } : {}) };
   Object.assign(out, { id: it.id, name: plain ? to.name : it.name });
   if (!same && isShelving(to)) { const w = k === 'multideck' ? 4 * FT : to.secW; out.n = Math.max(1, Math.round(len / w)); out.secW = len / out.n; }
   if (!isShelving(to)) out.len = len;
@@ -444,7 +437,7 @@ function fit(list, it, extra = {}, up = false, was = null) {
   while (out.length < it.n) out.push({ ...extra, w: it.secW, shelves: Array.from({ length: it.shelves }, () => ({ h: it.shelfH, blocks: [] })) });
   return out;
 }
-// Shelves nobody has measured: every one the first time a layout is made final, then the ones of new sections.
+// Shelves nobody has measured: the ones of new sections.
 const unknown = (secs, from) => { secs.slice(from).forEach(s => s.shelves.forEach(sh => { sh.est = 'none'; })); return secs; };
 // Put the shelf heights that came with a layout on the sections. A section that holds products keeps its own.
 function useHeights(secs, heights) {
@@ -460,11 +453,10 @@ function buildAisle(st, it) {
   const old = it.from ? st.aisles[it.from - 1] : null, cut = it.off || 0;
   const now = q => !old ? [] : it.off == null ? old.sides[q] : q === 'A' ? old.sides.A.slice(it.off, it.off + it.had) : [];
   // sections with their own heights only change when this fixture's numbers were changed in the layout
-  const own = ownHeights(st), was = own && old && st.plan ? sized(st.plan.items.find(o => o.kind === 'aisle' && o.from === it.from && (o.off || 0) === cut)) || null : null, hs = own && it.heights || {};
-  const ice = realFixtures(st) && lookOf(it) === 'freezer';
+  const ice = lookOf(it) === 'freezer', was = !ice && old && st.plan ? sized(st.plan.items.find(o => o.kind === 'aisle' && o.from === it.from && (o.off || 0) === cut)) || null : null, hs = it.heights || {}; // the units of a freezer all have the same shelves
   const side = q => {
     const secs = fit(now(q), sized(it), {}, ice, was);
-    return own ? useHeights(unknown(secs, st.plan ? now(q).length : 0), hs[q]) : secs;
+    return !ice ? useHeights(unknown(secs, now(q).length), hs[q]) : secs;
   };
   const out = { old, cut, A: side('A'), B: it.sides === 1 ? [] : side('B') };
   delete it.heights;
@@ -548,6 +540,11 @@ export async function unlockPlan(text, key) {
   return unpackPlan(new TextDecoder().decode(await unlockBytes(unb64(text.trim()), key)));
 }
 
+// Confirmed sizes (js/guess.js): numbers only.
+function readSure(o) {
+  const l = Object.entries(o || {}).filter(([k, v]) => ['len', 'dep', 'n', 'secW', 'shelves', 'shelfH', 'a', 'b', 'W', 'D'].includes(k) && Number.isFinite(v));
+  return l.length ? Object.fromEntries(l) : null;
+}
 // Read a layout file. Keeps only known fields with sensible values, and links aisles, doors and bays
 // to this store's planograms by number. Throws if it is not a layout.
 export function readPlan(text, st) {
@@ -561,6 +558,7 @@ export function readPlan(text, st) {
     const it = newItem(plan, o.kind);
     it.name = str(o.name, 40); it.v = !!o.v;
     if (Object.hasOwn(LOOKS[it.kind] || {}, o.look)) it.look = o.look;
+    if (readSure(o.sure)) it.sure = readSure(o.sure);
     if (isShelving(it) && Object.hasOwn(GOODS, o.goods)) it.goods = o.goods;
     it.x = num(o.x, 0, 15000, 0); it.y = num(o.y, 0, 15000, 0); it.dep = num(o.dep, 10, 1500, it.dep);
     if (isShelving(it)) {
@@ -571,7 +569,7 @@ export function readPlan(text, st) {
       seen[it.kind] += it.kind === 'aisle' ? 1 : it.n;
       if (it.kind === 'aisle') { it.sides = o.sides === 1 ? 1 : 2; it.capA = !!o.capA; it.capB = !!o.capB; if (Number.isFinite(o.capD)) it.capD = num(o.capD, 30, 305); }
       if (it.kind === 'aisle' && Object.hasOwn(CORNER_AT, o.at)) Object.assign(it, { at: o.at, front: Object.hasOwn(CORNER_FRONT, o.front) ? o.front : 'straight', a: num(o.a, 10, 305, 2 * FT), b: num(o.b, 10, 305, 2 * FT), one: o.one !== false, n: 1, sides: 1, capA: false, capB: false });
-      if (it.kind === 'aisle' && o.heights && ownHeights(st)) {
+      if (it.kind === 'aisle' && o.heights) {
         const side = l => (Array.isArray(l) ? l : []).slice(0, it.n).map(hs => Array.isArray(hs) && hs.length && hs.length <= 12 && hs.every(h => h >= 8 && h <= 250) ? hs.map(Number) : null);
         it.heights = { A: side(o.heights.A), B: side(o.heights.B) };
       }
@@ -594,6 +592,7 @@ export function readPlan(text, st) {
     run.forEach(o => { o.from = old ? i + 1 : null; if (run.length > 1) { o.off = at; o.had = old ? Math.max(0, Math.min(o.n, old.sides.A.length - at)) : 0; at += o.n; } });
   });
   if (readShape(src.shape)) plan.shape = readShape(src.shape);
+  if (readSure(src.sure)) plan.sure = readSure(src.sure);
   const draws = readDraws(src.draws, plan.w, plan.d);
   if (draws.length) plan.draws = draws;
   (Array.isArray(src.notes) ? src.notes : []).slice(0, 200).forEach((n, i) => {
@@ -633,13 +632,13 @@ export function spotOf(plan, n, q) {
 }
 
 // Every measurement and note as plain text, to paste in a message. spot(note) says what a note points at.
-export function planText(name, plan, unit, spot = n => spotOf(plan, n)) {
+export function planText(name, plan, unit, spot = n => spotOf(plan, n), guess = () => '') {
   const L = (v, s) => fmtLen(v, unit, s);
   const outline = (shape, b) => shape ? `, outline from its top left corner: ${cornersOf(shape, { x: 0, y: 0, w: b.w, h: b.h }).map(p => `(${L(p.x)}, ${L(p.y)}${p.r ? `, rounded ${L(p.r)}` : ''})`).join(' ')}` : '';
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep${outline(plan.shape, { w: plan.w, h: plan.d })}`, ...plan.items.map(it => {
     const size = isBend(it) ? `shelf around the ${CORNER_AT[it.at].toLowerCase()} corner, ${L(body(it).w)} × ${L(body(it).h)}, front ${CORNER_FRONT[it.front].toLowerCase()}, ${L(bendLen(it))} long, ${L(it.a)} deep at the ${it.at[1] === 'r' ? 'left' : 'right'} end and ${L(it.b)} at the ${it.at[0] === 'b' ? 'top' : 'bottom'} end, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}${it.kind === 'coldcap' ? `, open to the ${FACES[it.face]}` : ''}`;
     const run = runOf(plan, it), extra = it.kind === 'aisle' ? `${run.length > 1 ? `, part of one aisle with ${run.filter(o => o !== it).map(o => o.name || 'a shelf without a name').join(' and ')}` : ''}, ${it.sides === 1 ? 'one side' : 'two sides'}, ${it.capD && lookOf(it) === 'freezer' ? 'freezers turned sideways across the ends' : 'endcaps'}: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}` : '';
-    return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall${outline(it.shape, body(it))}`;
+    return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall${outline(it.shape, body(it))}${guess(it)}`;
   }), ...(plan.draws || []).map((o, i) => {
     const p = o.type === 'pen' && o.p.length > 12 ? Array.from({ length: 12 }, (_, j) => o.p[Math.round(j * (o.p.length - 1) / 11)]) : o.p;
     return `Drawn ${i + 1}${o.name ? ` (${o.name})` : ''}: ${DRAW_TYPES[o.type].toLowerCase()} ${DRAW_KINDS[o.kind].label.toLowerCase()}, ${L(drawLen(o))} long, ${L(o.dep)} ${o.kind === 'wall' ? 'thick' : 'deep'}, through ${p.map(q => `(${L(q[0])}, ${L(q[1])})`).join(' ')} from the left and top walls`;

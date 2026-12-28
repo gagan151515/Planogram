@@ -34,11 +34,11 @@ test('a frozen island becomes units with a sideways one on each end, and keeps e
   assert.ok(Object.values(a.ends).every(e => idsIn(e.sides.A).every(id => id[0] === 'f')));
   assert.deepEqual(endsOf(st).map(e => [e.ice, e.title]), [[true, 'Frozen island · F-07'], [true, 'Frozen island · F-08']]);
 });
-test('that happens once, only at Pitt Meadows, and never undoes a later choice', () => {
+test('that happens once, in every store, and never undoes a later choice', () => {
   const st = store(); frozenUnits(st, width);
   st.plan.items[0].shelves = 2; const was = JSON.stringify(st);
   assert.equal(frozenUnits(st, width), false); assert.equal(JSON.stringify(st), was);
-  assert.equal(frozenUnits(store('s4'), width), false);
+  assert.equal(frozenUnits(store('s4'), width), true);
 });
 test('the layout file keeps the depth of the sideways units', () => {
   const st = store(); frozenUnits(st, width);
@@ -55,7 +55,7 @@ test('the cheese island and the bakery open with four sides of steps', () => {
   assert.deepEqual([c.A[0].w, c.C[0].w], [426.72, 182.88]);
   for (const s of [c.A[0], c.C[0], b.A[0], b.C[0]]) for (let i = 1; i < s.shelves.length; i++) assert.ok(s.shelves[i - 1].w < s.shelves[i].w);
   assert.deepEqual(sideNames(bakery.it).A, 'Left side');
-  assert.deepEqual(islandsOf(store('s4')), []);
+  assert.equal(islandsOf(store('s4')).length, 2);
 });
 test('a step holds what fits its own width', () => {
   const s = findIsland(store(), store().plan.items[2].id).make().sides.A;
@@ -91,7 +91,7 @@ test('every island gets one comment on what to measure, once', () => {
   assert.equal(new Set(st.plan.notes.map(n => n.id)).size, 3);
   assert.ok(st.plan.notes.every(n => n.text.length <= 1000));
   st.plan.notes = []; assert.equal(measureNotes(st), false); assert.equal(st.plan.notes.length, 0);
-  assert.equal(measureNotes(store('s4')), false);
+  assert.equal(measureNotes(store('s4')), true);
 });
 test('the lowest shelf of the cheese island is a well as wide as the island, also in a record made before', () => {
   const st = store(), low = r => r.sides.A[0].shelves[3], rec = islandsOf(st)[0].make();
@@ -103,7 +103,7 @@ test('the lowest shelf of the cheese island is a well as wide as the island, als
 
 test('the ends of a frozen island are drawn as freezers, not as endcaps', () => {
   const st = store(); frozenUnits(st, width);
-  const svg = planSvg(st.plan, 900, 600, 'Test', { real: true });
+  const svg = planSvg(st.plan, 900, 600, 'Test', {});
   assert.deepEqual(svg.match(/>F-\d\d</g).sort(), [1, 2, 3, 4, 5, 6, 7, 8].map(n => `>F-0${n}<`));
   assert.deepEqual(endsOf(st).filter(e => e.ice).map(e => e.title).sort(), ['Frozen island · F-07', 'Frozen island · F-08']);
   assert.ok(!/>1(-E\d|[AB]-\d\d)</.test(svg));

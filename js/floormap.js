@@ -3,11 +3,11 @@
 // GUESS: the layout (cooler wall at the back, multideck on the left, aisles in a row,
 // checkouts and entrance at the front) is the mockup's until real store layouts arrive.
 import { planSvg } from './planmap.js';
-import { realFixtures, defaultPlan } from './plan.js';
+import { defaultPlan } from './plan.js';
 const ACC = '#8a2a2a';
 
 export function floorMap(W, H, store, o = {}) {
-  if (store.plan || !o.sm) return planSvg(store.plan || defaultPlan(store), W, H, store.name, { ...o, real: realFixtures(store) });
+  if (store.plan || !o.sm) return planSvg(store.plan || defaultPlan(store), W, H, store.name, o);
   // the home card of a store without a final layout
   const n = store.aisles.length;
   const p = W * .06;

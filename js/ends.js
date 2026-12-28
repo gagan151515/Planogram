@@ -3,7 +3,7 @@
 // shared promo endcap design (#/endcap). Records are made when an endcap is first used:
 //   aisle.ends = { A, B } (A = top or left end, B = bottom or right end, unless the layout was turned: endAt in js/plan.js), st.ends = [own-standing ones]
 //   record = { promo?: true, sides: { A: [section] } }. No DOM here.
-import { aislesOf, endcapsOf, endcapKey, titleOf, endAt, iceCode, lookOf, realFixtures } from './plan.js';
+import { aislesOf, endcapsOf, endcapKey, titleOf, endAt, iceCode, lookOf } from './plan.js';
 
 const W = 121.92;                          // 4 ft
 export const endShelfH = n => 213 / n - 4; // cm, GUESS: 7 ft endcap split evenly, as on the promo endcap
@@ -17,7 +17,7 @@ const newCold = () => ({ cold: true, sides: { A: [{ w: COLD.w, shelves: COLD.spa
 
 // The sideways freezer across the end of a frozen island: one freezer shelf, as wide as the island.
 export const newIce = w => ({ sides: { A: [{ w, shelves: [{ h: 34, blocks: [] }] }] } });
-export const isIce = (st, it) => !!it && !!it.capD && realFixtures(st) && lookOf(it) === 'freezer';
+export const isIce = it => !!it && !!it.capD && lookOf(it) === 'freezer';
 
 // [{ key, title, name, rec, make }]: key goes in the address (4A, or E1 for one that stands on its own),
 // cold = an open cooler, ice = the end of a frozen island (neither can be a promo endcap),
@@ -29,7 +29,7 @@ export function endsOf(st) {
     ['A', 'B'].forEach(q => {
       if (!it || !it['cap' + q]) return;
       const far = q === endAt(it, true), where = it.v ? (far ? 'bottom' : 'top') : (far ? 'right' : 'left');
-      const ice = isIce(st, it);
+      const ice = isIce(it);
       out.push({
         key: a.num + q, title: ice ? `${a.name || `Aisle ${a.num}`} · ${iceCode(st.plan, it, 'end', q)}` : `Aisle ${a.num} · ${where} end`, name: a.name || '', ice,
         rec: a.ends && a.ends[q] || null,

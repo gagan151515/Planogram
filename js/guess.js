@@ -1,0 +1,34 @@
+// Which sizes on a layout are still a guess. Every size is one until someone types it or says it is right: item.sure (and
+// plan.sure for the store itself) keeps the confirmed values, so a size that changes later is a guess again. No DOM here.
+import { isShelving, isBend, lookOf, runLen } from './plan.js';
+
+const FT = 30.48, RUN = ['len', 'n', 'secW'], same = (a, b) => Math.abs(a - b) < .6;
+const valOf = (o, f) => f === 'W' ? o.w : f === 'D' ? o.d : f === 'len' ? runLen(o) : o[f];
+export const NAMES = { len: 'length', dep: 'depth', n: 'number of sections', secW: 'section width', shelves: 'shelves', shelfH: 'shelf gap', a: 'one end', b: 'other end', W: 'width', D: 'depth' };
+
+function fieldsOf(it) {
+  if (it.kind === 'coldcap') return []; // from the maker's catalogue
+  if (it.kind === 'entrance') return ['len'];
+  if (isBend(it)) return ['len', 'dep', 'a', 'b', 'shelves', 'shelfH'];
+  if (it.kind === 'corner') return ['len', 'dep', 'shelves'];
+  if (!isShelving(it)) return ['len', 'dep'];
+  return [...RUN, 'dep', 'shelves', ...(it.kind === 'aisle' && lookOf(it) !== 'freezer' ? [] : ['shelfH'])]; // an aisle has its heights per shelf, on its own screen
+}
+// What was measured in the stores before sizes could be confirmed here.
+function known(st, it) {
+  const id = st && st.id;
+  if (it.kind === 'aisle') return ['s3', 's4', 's5'].includes(id) && !isBend(it) && lookOf(it) !== 'freezer' ? { secW: 4 * FT } : {};
+  if (id === 's4' && it.kind === 'cooler') return { secW: 2.5 * FT };
+  if (id === 's3' && lookOf(it) === 'case') return { n: 9, secW: 4 * FT };
+  if (id === 's3' && it.kind === 'cooler' && it.n === 3) return { n: 3, len: 8 * FT, dep: 2.25 * FT };
+  return {};
+}
+// The names of the sizes that are still a guess. Two out of length, number and width give the third.
+export function guesses(st, it) {
+  const s = { ...known(st, it), ...it.sure }, ok = f => s[f] != null && same(s[f], valOf(it, f)), run = isShelving(it) && RUN.filter(ok).length > 1;
+  return fieldsOf(it).filter(f => !ok(f) && !(run && RUN.includes(f)));
+}
+export const storeGuesses = plan => ['W', 'D'].filter(f => !plan.sure || plan.sure[f] == null || !same(plan.sure[f], valOf(plan, f)));
+export const confirm = (o, ...fields) => { o.sure = { ...o.sure, ...Object.fromEntries(fields.map(f => [f, valOf(o, f)])) }; };
+// The one confirmed size of a run, to keep when another one is typed.
+export const kept = (st, it) => { const l = RUN.filter(f => !guesses(st, it).includes(f)); return l.length === 1 ? l[0] : undefined; };
