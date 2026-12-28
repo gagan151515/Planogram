@@ -117,5 +117,12 @@ test('the depth of the dry shelves on a frozen island is a guess until typed, an
   assert.ok(!guesses(st, it).includes('dryD')); assert.equal(Math.min(dryTop(it).w, dryTop(it).h), 100);
   const back = readPlan(JSON.stringify(st.plan), st).items[0];
   assert.equal(back.dryD, 100); assert.equal(back.sure.dryD, 100);
+  it.dryL = 300; it.dryH = 40; it.shelfH = 60;
+  assert.equal(Math.max(dryTop(it).w, dryTop(it).h), 300);
+  const len = runLen(it); applyPlan(st, st.plan);
+  const a = st.aisles[0].sides.A, last = a[0].shelves.length - 1;
+  assert.ok(Math.abs(a.reduce((t, s) => t + s.w, 0) - len) < .01); // the freezers keep their own length
+  a.forEach(s => s.shelves.forEach((sh, i) => { assert.equal(sh.h, i < last ? 40 : 60); assert.equal(sh.w, i < last ? 300 / a.length : undefined); }));
+  assert.equal(readPlan(JSON.stringify(st.plan), st).items[0].dryL, 300);
   it.dep = 60; assert.equal(Math.min(dryTop(it).w, dryTop(it).h), 60); // never wider than the island
 });

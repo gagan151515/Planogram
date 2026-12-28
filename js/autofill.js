@@ -155,7 +155,7 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
 }
 
 // The steps of an island are not all as wide: each one is filled as a section of its own. A view on the real shelves.
-export const stepsOf = secs => secs.flatMap(s => s.shelves.some(sh => sh.w) ? s.shelves.map(sh => ({ w: wideOf(s, sh), shelves: [sh] })) : [s]);
+export const stepsOf = secs => secs.flatMap(s => s.shelves.some(sh => sh.w && sh.w !== s.w) ? s.shelves.map(sh => ({ w: wideOf(s, sh), shelves: [sh] })) : [s]);
 
 export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, defCats, scope, store }) {
   const secs = holder.sides[side];

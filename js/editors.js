@@ -136,7 +136,7 @@ export function aisleScreen(node, route) {
   const VKEY = isCool ? 'planogram.coolerView' : 'planogram.aisleView', ZONES = ['Chilled', 'Dairy', 'Frozen', 'Produce'];
   let htOn = false; // Shelf heights is on: then every shelf shows
   const isDry = (sh, i, l) => (ice ? i < l.length - 1 : !!sh.dry);
-  const partOf = l => l.map(s => ({ ...s, shelves: s.shelves.filter((sh, i, q) => isDry(sh, i, q) === dry) }));
+  const partOf = l => l.map(s => { const shelves = s.shelves.filter((sh, i, q) => isDry(sh, i, q) === dry); return { ...s, ...(ice && dry && shelves[0].w ? { w: shelves[0].w } : {}), shelves }; }); // the dry shelves over a freezer can be longer or shorter than it
   const secs = fx ? fx.secs : () => split && !htOn ? partOf(holder.sides[side]) : holder.sides[side];
   // GUESS: the shelves are this much less deep than the fixture (its back, and a cooler's doors and machinery).
   const shelfDepth = isle ? step.dep : iceEnd ? holder.sides.A[0].w / 2 - 5 : cold ? COLD.shelfDep : fx ? Math.min(61, (fx.it ? fx.it.dep : 91) - 20) : one ? 56 : item ? (dry ? dryDepth(item) : item.dep) / (item.sides === 1 ? 1 : 2) - 5 : 56;
