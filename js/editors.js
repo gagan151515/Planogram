@@ -7,6 +7,7 @@ import { coverOf, overRows, cutRows, wideOf } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, drawn, flowZoom, wheelZoom, setUndo } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
+import { RUN, LIP } from './placed.js';
 import { autoFillDialog } from './autofill.js';
 import { nav } from './app.js';
 import { findEnd, setShelves, COLD } from './ends.js';
@@ -17,9 +18,6 @@ import { hOf, totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, ey
 import { state } from './data.js';
 import { endcapMini } from './ui.js';
 
-// Fixtures drawn as one connected run, like the real ones. Heights in px of the parts around the shelves (same as in css/app.css):
-// top edge, base, and the sliding lids above the freezer.
-const RUN = { shelves: [6, 20, 0], glass: [14, 14, 0], fridge: [22, 30, 0], counter: [24, 38, 0], freezer: [0, 46, 44], case: [20, COLD.deck, 0] }, LIP = 10; // px, but cm for the black case: it is drawn to scale
 const EYE = [1, 2]; // 2nd and 3rd shelf from the top. GUESS until real shelf heights arrive.
 
 // Shared: dirty tracking, save, undo, keyboard and the guard used when leaving.

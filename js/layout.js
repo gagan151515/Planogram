@@ -11,9 +11,9 @@ import { planSvg, fitPlan } from './planmap.js';
 import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
-import { fixtureSvg, tellOf } from './addpreview.js';
+import { placedAs, placedOn } from './placed.js';
 import { scopeOf, goodsFor } from './goods.js';
-import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, asKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, lookOf, realFixtures, ownHeights, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -51,7 +51,8 @@ export function layoutScreen(node, route) {
   <div class="card side-panel lay-panel"></div>`;
   bindNav(node, nav);
   const box = $('.lay-map', node), art = $('.lay-draw', node), side = $('.lay-panel', node);
-  const prev = $('.lay-prev', node), hidePrev = () => prev.classList.remove('on');
+  const prev = $('.lay-prev', node), hidePrev = () => { clearTimeout(prevT); prev.classList.remove('on'); };
+  let prevT = 0;
   let fitNow = null, pr = null;          // fitNow: the scale and offset on screen; pr: what overlaps or stands outside
   const view = { z: 1, x: .5, y: .5 };   // how far zoomed in, and the spot in the middle, as a share of the whole drawing
 
@@ -616,6 +617,7 @@ export function layoutScreen(node, route) {
     }
     $$('[data-unit]', side).forEach(b => { b.classList.toggle('on', b.dataset.unit === unit); b.addEventListener('click', () => { unit = b.dataset.unit; try { localStorage.setItem(UKEY, unit); } catch (e) { /* private mode */ } draw(); panel(); }); });
     const on = (q, fn) => { const b = $(q, side); if (b) b.addEventListener('click', fn); };
+    $$('[data-hit]', side).forEach(b => previews(b, () => itemCard(b.dataset.hit)));
     $$('[data-hit]', side).forEach(b => b.addEventListener('click', () => { sel = b.dataset.hit; draw(); panel(); revealItem(); }));
     on('[data-back2]', () => { sel = null; draw(); panel(); });
     on('[data-turn]', turn); on('[data-dup]', () => duplicate()); on('[data-del]', remove);
@@ -637,7 +639,7 @@ export function layoutScreen(node, route) {
     $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); const p = drawPoints(line()); reveal(...p[Math.floor(p.length / 2)]); }));
     $$('[data-kind]', side).forEach(b => {
       const k = b.dataset.kind;
-      previews(b, k, () => k === addKind(item()) ? clone(item()) : asKind(plan, item(), k));
+      previews(b, () => kindCard(k));
       b.addEventListener('click', () => { if (k !== addKind(item())) toKind(k); });
     });
     const kd = $('.lay-kind', side);
@@ -738,25 +740,45 @@ export function layoutScreen(node, route) {
     else { placeFree(plan, it); toast('Drag it to its corner, then press Fit between the two shelves'); }
     put(it);
   }));
-  // The mouse (or Tab) on a kind of fixture, under Add or in the side panel: a card with what it looks like in the store and on the plan.
-  function showPrev(b, k, it) {
-    const t = tellOf(k, it, unit), r = bounds(it), m = 12, label = ADD.find(a => a[0] === k)[1], card = prev.parentNode, at = b.getBoundingClientRect(), c = card.getBoundingClientRect();
-    const others = plan.items.filter(o => o.id !== it.id).map(o => ({ ...o, x: o.x - 1e5 })); // out of sight, but they decide its number
-    it.x += m - r.x; it.y += m - r.y;
-    prev.innerHTML = `<div class="lay-pv">${fixtureSvg(it)}</div><div class="lay-pt"><b>${label}</b><p>${t.what}</p><p class="mut">${t.size}</p></div><div class="lay-pp"><span class="mut">On the plan</span>${planSvg({ w: r.w + 2 * m, d: r.h + 2 * m, items: [...others, it] }, 110, 110, label, { edit: true, real: realFixtures(st), pad: 0 })}</div>`;
-    prev.style.left = Math.max(0, Math.min(at.left - c.left, card.clientWidth - prev.offsetWidth - 12)) + 'px';
-    prev.style.top = (side.contains(b) ? Math.max(8, Math.min(at.top - c.top - 40, card.clientHeight - prev.offsetHeight - 12)) : at.bottom - c.top + 8) + 'px';
+  // The mouse (or Tab) on a name, under Add, in the side panel or on the drawing: a card with what stands in this store under that name.
+  function showPrev(b, x) {
+    const card = prev.parentNode, c = card.getBoundingClientRect(), at = b.getBoundingClientRect(), maxW = Math.min(720, card.clientWidth - 24), top = b.closest('.lay-add');
+    prev.innerHTML = `<div class="lay-pt"><b>${esc(x.title)}</b><p>${esc(x.note)}</p>${x.more ? `<p class="mut">and ${x.more} more on this layout</p>` : ''}</div>${x.plan ? `<div class="lay-pp"><span class="mut">On the plan</span>${x.plan}</div>` : ''}${x.html}`;
+    const y = top ? at.bottom - c.top + 8 : 8, real = $$('.lay-real', prev), room = (card.clientHeight - y - 12 - 150) / Math.max(1, real.length) - 26;
+    const ks = real.map(r => Math.min(1, (maxW - 32) / r.firstChild.offsetWidth, room / r.firstChild.offsetHeight)), k = Math.min(...ks);
+    real.forEach(r => { const d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight; d.style.transform = `scale(${k})`; r.style.width = w * k + 'px'; r.style.height = h * k + 'px'; });
+    const w = prev.offsetWidth, h = prev.offsetHeight, fit = (v, m) => Math.max(8, Math.min(v, m - 12)), px = at.left - c.left, py = at.top - c.top;
+    prev.style.left = (side.contains(b) ? fit(1e4, card.clientWidth - w) : top ? fit(px, card.clientWidth - w) : fit(px + at.width + 14 + w < card.clientWidth ? px + at.width + 14 : px - w - 14, card.clientWidth - w)) + 'px';
+    prev.style.top = (top ? y : fit(py - (side.contains(b) ? 40 : h / 2), card.clientHeight - h)) + 'px';
     prev.classList.add('on');
   }
-  // make() gives the fixture as it would be, on its own: showing it changes nothing.
-  function previews(b, k, make) {
-    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showPrev(b, k, make()); });
+  function kindCard(k) {
+    const it = addItem(plan, k), r = bounds(it), m = 12;
+    it.x = m - r.x; it.y = m - r.y;
+    const others = plan.items.map(o => ({ ...o, x: o.x - 1e5 })); // out of sight, but they decide its number
+    return { title: ADD.find(a => a[0] === k)[1], ...placedAs(st, plan, k, it), plan: planSvg({ w: r.w + 2 * m, d: r.h + 2 * m, items: [...others, it] }, 110, 80, k, { edit: true, real: realFixtures(st), pad: 0 }) };
+  }
+  const itemCard = id => { const it = plan.items.find(i => i.id === id); return it && placedOn(st, plan, it); };
+  function previews(b, make) {
+    const show = () => { const x = b.isConnected && make(); if (x) showPrev(b, x); };
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(prevT); prevT = setTimeout(show, 120); } });
     b.addEventListener('pointerleave', hidePrev);
-    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) showPrev(b, k, make()); });
+    b.addEventListener('pointerdown', hidePrev);
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(); });
     b.addEventListener('blur', hidePrev);
     b.addEventListener('keydown', e => { if (e.key === 'Escape') hidePrev(); });
   }
-  $$('[data-add]', node).forEach(b => previews(b, b.dataset.add, () => addItem(plan, b.dataset.add)));
+  $$('[data-add]', node).forEach(b => previews(b, () => kindCard(b.dataset.add)));
+  // the names on the drawing: it is drawn again all the time, so listen on what it stands in
+  let onLab = null;
+  art.addEventListener('pointermove', e => {
+    const l = e.pointerType === 'mouse' && !e.buttons && !drawing && !placing && !shaping ? e.target.closest('[data-lab]') : null;
+    if (l === onLab) return;
+    onLab = l; hidePrev();
+    if (l) prevT = setTimeout(() => { const x = l.isConnected && !editing && itemCard(l.dataset.lab); if (x) showPrev(l, x); }, 300);
+  });
+  art.addEventListener('pointerleave', () => { if (onLab) { onLab = null; hidePrev(); } });
+  box.addEventListener('pointerdown', () => { onLab = null; hidePrev(); }, true);
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-copy]', node).addEventListener('click', async () => {
     const t = planText(st.name, plan, unit, spot);

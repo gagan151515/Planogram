@@ -1,16 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixtureSvg, tellOf } from '../js/addpreview.js';
 import { ADD, addItem, addKind, asKind, setKind, body, titleOf, buildStore } from '../js/plan.js';
-
-test('every name under Add has a picture and a size', () => {
-  ADD.forEach(([k]) => {
-    const it = addItem({ items: [] }, k), svg = fixtureSvg(it), t = tellOf(k, it, 'ft');
-    assert.ok(svg.length > 500 && !/NaN|undefined|Infinity/.test(svg), k);
-    assert.ok(t.what && t.size && !/NaN|undefined/.test(t.size), k);
-  });
-  assert.equal(tellOf('aisle', addItem({ items: [] }, 'aisle'), 'ft').size, '3 sections of 4 ft, 4 ft deep, 5 shelves');
-});
 
 test('another kind keeps the spot, the size and the name, and nothing else on the layout changes', () => {
   const box = { id: 'f1', kind: 'box', name: 'Back wall', x: 100, y: 2000, len: 1080, dep: 105, v: false };

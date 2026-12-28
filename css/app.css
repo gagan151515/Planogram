@@ -621,13 +621,14 @@ h1{font-size:50px;color:var(--acc)}
 .lay-add{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 .lay-add .chip{display:inline-flex;align-items:center;gap:3px}
 .lay-add .chip:hover{background:var(--acc-soft)}
-/* what a fixture looks like, while the mouse is on its name under Add */
-.lay-prev{position:absolute;z-index:8;left:0;top:0;width:440px;display:grid;grid-template-columns:1fr 110px;gap:12px 16px;padding:16px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px rgba(42,31,28,.07),0 18px 44px -12px rgba(42,31,28,.38);font-size:13px;line-height:1.45;pointer-events:none;visibility:hidden;opacity:0;transform:translateY(-4px);transition:opacity .15s var(--out),transform .15s var(--out),visibility 0s .15s}
+/* what stands in this store under a name, while the mouse is on it */
+.lay-prev{position:absolute;z-index:8;left:0;top:0;width:max-content;min-width:360px;max-width:calc(100% - 24px);display:grid;grid-template-columns:1fr 110px;gap:12px 16px;padding:16px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px rgba(42,31,28,.07),0 18px 44px -12px rgba(42,31,28,.38);font-size:13px;line-height:1.45;pointer-events:none;visibility:hidden;opacity:0;transform:translateY(-4px);transition:opacity .15s var(--out),transform .15s var(--out),visibility 0s .15s}
 .lay-prev.on{visibility:visible;opacity:1;transform:none;transition-delay:0s}
-.lay-pv{grid-column:1/-1;height:230px;border-radius:10px;background:var(--paper)}
-.map-card .lay-prev svg{display:block;width:100%;height:100%}.map-card .lay-pv svg{padding:12px}
-.lay-pt b{font:400 20px/1.2 Gloock,serif}.lay-pt p{margin-top:4px}
-.lay-pp{text-align:center}.lay-pp .sheet{margin-top:4px}.map-card .lay-pp .sheet{height:110px}.lay-pp .sheet>g:has(>[data-lab]){display:none}.lay-pp [data-floor]{stroke:none}
+.lay-prev figure{grid-column:1/-1;min-width:0}.lay-prev figcaption{margin-bottom:4px;font-weight:600}
+.lay-real{position:relative;margin:0 auto}.lay-real>div{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0}
+.lay-real .secs{overflow:visible;flex:none;padding:0 14px}
+.lay-pt{max-width:460px}.lay-pt b{font:400 20px/1.2 Gloock,serif}.lay-pt p{margin-top:4px}
+.lay-pp{text-align:center}.map-card .lay-pp .sheet{display:block;width:100%;height:80px;margin-top:4px}.lay-pp [data-floor]{stroke:none}.lay-pp .sheet>g:has(>[data-lab]){display:none}
 .lay-kind{margin-top:10px;font-size:14px}.lay-kind summary{display:flex;align-items:baseline;gap:6px;cursor:pointer;list-style:none}.lay-kind summary::-webkit-details-marker{display:none}
 .lay-kind summary b{font-weight:600}.lay-kind summary span{margin-left:auto;color:var(--acc);font-weight:500}.lay-kind[open] summary span{visibility:hidden}
 .lay-kind div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.lay-kind .chip:not(.on):hover{background:var(--acc-soft)}
