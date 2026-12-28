@@ -1,10 +1,10 @@
 // Which sizes on a layout are still a guess. Every size is one until someone types it or says it is right: item.sure (and
 // plan.sure for the store itself) keeps the confirmed values, so a size that changes later is a guess again. No DOM here.
-import { isShelving, isBend, lookOf, runLen } from './plan.js';
+import { isShelving, isBend, lookOf, runLen, dryTop, dryDepth } from './plan.js';
 
 const FT = 30.48, RUN = ['len', 'n', 'secW'], same = (a, b) => Math.abs(a - b) < .6;
-const valOf = (o, f) => f === 'W' ? o.w : f === 'D' ? o.d : f === 'len' ? runLen(o) : o[f];
-export const NAMES = { len: 'length', dep: 'depth', n: 'number of sections', secW: 'section width', shelves: 'shelves', shelfH: 'shelf gap', a: 'one end', b: 'other end', W: 'width', D: 'depth' };
+const valOf = (o, f) => f === 'W' ? o.w : f === 'D' ? o.d : f === 'len' ? runLen(o) : f === 'dryD' ? dryDepth(o) : o[f];
+export const NAMES = { len: 'length', dep: 'depth', n: 'number of sections', secW: 'section width', shelves: 'shelves', shelfH: 'shelf gap', a: 'one end', b: 'other end', W: 'width', D: 'depth', dryD: 'dry on top depth' };
 
 function fieldsOf(it) {
   if (it.kind === 'coldcap') return []; // from the maker's catalogue
@@ -12,7 +12,7 @@ function fieldsOf(it) {
   if (isBend(it)) return ['len', 'dep', 'a', 'b', 'shelves', 'shelfH'];
   if (it.kind === 'corner') return ['len', 'dep', 'shelves'];
   if (!isShelving(it)) return ['len', 'dep'];
-  return [...RUN, 'dep', 'shelves', ...(it.kind === 'aisle' && lookOf(it) !== 'freezer' ? [] : ['shelfH'])]; // an aisle has its heights per shelf, on its own screen
+  return [...RUN, 'dep', 'shelves', ...(it.kind === 'aisle' && lookOf(it) !== 'freezer' ? [] : ['shelfH']), ...(it.kind === 'aisle' && dryTop(it) ? ['dryD'] : [])]; // an aisle has its heights per shelf, on its own screen
 }
 // What was measured in the stores before sizes could be confirmed here.
 function known(st, it) {

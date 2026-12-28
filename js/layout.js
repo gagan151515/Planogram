@@ -14,7 +14,7 @@ import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeC
 import { emptyShelves } from './placed.js';
 import { guesses, markOf, storeGuesses, confirm, kept, NAMES } from './guess.js';
 import { scopeOf, goodsFor } from './goods.js';
-import { KINDS, LOOKS, lookOf, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, lookOf, runOf, isBend, dryTop, dryDepth, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -611,7 +611,7 @@ export function layoutScreen(node, route) {
         ${goodsPick(it)}
         <div class="lay-g">${aisle ? field('no', 'Aisle number') : ''}
         ${bend ? field(it.v ? 'dep' : 'len', 'Side to side') + field(it.v ? 'len' : 'dep', 'Top to bottom') + field('a', 'Shelf depth', it.at[1] === 'r' ? 'left end' : 'right end') + field('b', 'Shelf depth', it.at[0] === 'b' ? 'top end' : 'bottom end') + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : field('len', 'Length') + field('dep', 'Depth', aisle && it.sides !== 1 ? 'both sides' : '')}
-        ${bend ? '' : S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
+        ${bend ? '' : S ? field('n', `${k.unit}s`, aisle && it.sides !== 1 ? 'on each side' : '') + field('secW', `${k.unit} width`) + field('shelves', 'Shelves', dryTop(it) && aisle ? 'with freezer' : '') + field('shelfH', 'Shelf gap', 'shelf to shelf') : ''}${aisle && dryTop(it) ? field('dryD', 'Dry on top', 'depth') : ''}${it.kind === 'corner' ? field('shelves', 'Shelves') : ''}</div>
         ${bend ? `<button class="pill flat sm" data-join style="margin-top:12px">${icon('move-diagonal')} Fit between the two shelves</button>` : ''}
         ${bend || it.kind === 'corner' ? pick('at', 'Corner it fills', CORNER_AT, it.at) + pick('front', 'Front', CORNER_FRONT, it.front) : ''}
         ${bend ? `<div class="lay-cs">${check('one', 'One aisle with the shelves it touches')}</div>` : ''}<div class="mut lay-note" data-run hidden></div>
@@ -713,7 +713,7 @@ export function layoutScreen(node, route) {
   // Put the current numbers in the boxes without rebuilding them, so Tab moves on to the next box.
   function values() {
     const it = item(), b = it && bounds(it);
-    const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), a: L(it.a || 0), b: L(it.b || 0), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
+    const v = it ? { name: it.name, no: aisleNo(plan, it), len: L(runLen(it)), dep: L(it.dep), n: it.n, secW: L(it.secW || 0), shelves: it.shelves, shelfH: L(it.shelfH || 0, true), dryD: L(dryDepth(it)), a: L(it.a || 0), b: L(it.b || 0), x: L(b.x), y: L(b.y) } : { W: L(plan.w), D: L(plan.d) };
     $$('[data-f]', side).forEach(i => { i.value = i.defaultValue = v[i.dataset.f] ?? ''; });
     marks();
     if (it) { const c = { two: it.sides !== 1, capA: it.capA, capB: it.capB, one: it.one }; $$('[data-c]', side).forEach(i => { i.checked = !!c[i.dataset.c]; }); if (!shaping) $('.lay-ttl', side).textContent = titleOf(plan, it); }
@@ -739,7 +739,7 @@ export function layoutScreen(node, route) {
       v = /^\s*\d+\s*$/.test(text) ? +text : 0;
       if (v < 1 || v > COUNT[f]) { toast(`Type a whole number from 1 to ${COUNT[f]}`, 'ac'); values(); return; }
     } else {
-      const small = f === 'shelfH', [lo, hi] = f === 'dep' && isShelving(it) ? [10, 305] : LIM[f];
+      const small = f === 'shelfH', [lo, hi] = f === 'dryD' ? [10, it.dep] : f === 'dep' && isShelving(it) ? [10, 305] : LIM[f];
       v = parseLen(text, unit, small);
       if (v == null) { toast('Type a size like 12 ft 6 in, 150 in or 380 cm', 'ac'); values(); return; }
       if (v < lo || v > hi) { toast(`That is ${L(v, small)}. It has to be between ${L(lo, small)} and ${L(hi, small)}.`, 'ac'); values(); return; }
