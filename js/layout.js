@@ -742,8 +742,8 @@ export function layoutScreen(node, route) {
   // The mouse (or Tab) on a name under Add or Kind: a card with the empty shelves you get. Not on what already stands on the layout.
   function showPrev(b, x) {
     const card = prev.parentNode, c = card.getBoundingClientRect(), at = b.getBoundingClientRect(), maxW = Math.min(720, card.clientWidth - 24), top = b.closest('.lay-add');
-    prev.innerHTML = `<div class="lay-pt"><b>${esc(x.title)}</b></div><div class="lay-pp"><span class="mut">On the plan</span>${x.plan}</div>${x.html}`;
-    const y = top ? at.bottom - c.top + 8 : 8, r = $('.lay-real', prev), d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight, k = Math.min(1, (maxW - 32) / w, (card.clientHeight - y - 162) / h);
+    prev.innerHTML = `<b>${esc(x.title)}</b>${x.html}`;
+    const y = top ? at.bottom - c.top + 8 : 8, r = $('.lay-real', prev), d = r.firstChild, w = d.offsetWidth, h = d.offsetHeight, k = Math.min(1, (maxW - 32) / w, (card.clientHeight - y - 80) / h);
     d.style.transform = `scale(${k})`; r.style.width = w * k + 'px'; r.style.height = h * k + 'px';
     const right = card.clientWidth - prev.offsetWidth - 12;
     prev.style.left = (top ? Math.max(8, Math.min(at.left - c.left, right)) : right) + 'px';
@@ -751,11 +751,8 @@ export function layoutScreen(node, route) {
     prev.classList.add('on');
   }
   function kindCard(k) {
-    const it = addItem(plan, k), html = emptyShelves(st, it), r = bounds(it), m = 12;
-    if (!html) return null; // a checkout, the entrance, an area
-    it.x = m - r.x; it.y = m - r.y;
-    const others = plan.items.map(o => ({ ...o, x: o.x - 1e5 })); // out of sight, but they decide its number
-    return { title: ADD.find(a => a[0] === k)[1], html, plan: planSvg({ w: r.w + 2 * m, d: r.h + 2 * m, items: [...others, it] }, 110, 80, k, { edit: true, real: realFixtures(st), pad: 0 }) };
+    const html = emptyShelves(st, addItem(plan, k));
+    return html && { title: ADD.find(a => a[0] === k)[1], html }; // none for a checkout, the entrance, an area
   }
   function previews(b, k) {
     const show = () => { const x = b.isConnected && kindCard(k); if (x) showPrev(b, x); };
