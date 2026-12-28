@@ -28,6 +28,8 @@ export function guesses(st, it) {
   const s = { ...known(st, it), ...it.sure }, ok = f => s[f] != null && same(s[f], valOf(it, f)), run = isShelving(it) && RUN.filter(ok).length > 1;
   return fieldsOf(it).filter(f => !ok(f) && !(run && RUN.includes(f)));
 }
+// The mark on the drawing: '' = nothing to measure, 'guess' = red, 'ok' = every size is checked, green.
+export const markOf = (st, it) => !fieldsOf(it).length ? '' : guesses(st, it).length ? 'guess' : 'ok';
 export const storeGuesses = plan => ['W', 'D'].filter(f => !plan.sure || plan.sure[f] == null || !same(plan.sure[f], valOf(plan, f)));
 export const confirm = (o, ...fields) => { o.sure = { ...o.sure, ...Object.fromEntries(fields.map(f => [f, valOf(o, f)])) }; };
 // The one confirmed size of a run, to keep when another one is typed.

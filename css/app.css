@@ -958,6 +958,9 @@ h1{font-size:50px;color:var(--acc)}
 .lay-guess span{margin-left:auto;font-weight:500;text-decoration:underline;text-underline-offset:2px}.lay-guess{width:100%}
 .lay-allok,.lay-toCheck{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fdecec;font-size:13px;line-height:1.4}.lay-allok{flex-wrap:wrap}.lay-allok>span{flex:1}.lay-allok .pill{margin-left:24px;background:#fff}
 .guess-key{display:flex;align-items:center;gap:7px;font-size:12px;margin-top:18px}
+/* checked: green */
+.gmark.ok{background:#3f7d3a}.lay-allok.ok{background:#eaf3e6}
+.lay-mark{pointer-events:none}.lay-map .lay-mark{pointer-events:all;cursor:pointer}.lay-map .lay-mark:hover circle:last-of-type{stroke:var(--ink);stroke-width:1.6}
 /* how the selected fixture looks now, under its photos */
 .lay-now{margin-top:12px;padding:10px;border-radius:12px;background:#f6f3ec;overflow:hidden}
 .lay-now-h{display:flex;align-items:baseline;gap:7px;margin-bottom:8px;font-size:13.5px}

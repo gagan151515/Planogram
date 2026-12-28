@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
-import { guesses } from './guess.js';
+import { guesses, markOf } from './guess.js';
 import { fixturesOf, findFixture, placedIn, spotsIn, clearStore } from './fixtures.js';
 import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
@@ -29,7 +29,7 @@ export function mapScreen(node, route) {
   const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice).sort((a, b) => a.title.localeCompare(b.title)), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   const back = cleared[st.id] && cleared[st.id].can();
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
-  <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo, guess: it => guesses(st, it) })}</div>
+  <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo, mark: it => markOf(st, it) })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
@@ -44,7 +44,7 @@ export function mapScreen(node, route) {
     ${ends.length ? `<h3>Endcaps</h3>
     <div class="mut" style="font-size:12px;margin-bottom:6px">Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.</div>
     <div class="alist">${ends.map(e => { const i = endInfo[e.key]; return `<div class="erow"><button class="arow" data-end="${e.key}"><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${i.promo ? '' : i.fill + '%'}</span></button><button class="promo-tg${i.promo ? ' on' : ''}" data-promo="${e.key}" aria-pressed="${i.promo}" title="${i.promo ? 'Promo endcap. Press to plan it yourself' : 'Make this a promo endcap'}">${icon('tag')} Promo</button></div>`; }).join('')}</div>` : ''}
-    ${st.plan && st.plan.items.some(it => guesses(st, it).length) ? '<div class="mut guess-key"><i class="gmark">!</i> A size here is still a guess. Press Edit layout to check it.</div>' : ''}
+    ${st.plan && st.plan.items.some(it => guesses(st, it).length) ? '<div class="mut guess-key"><i class="gmark">!</i> A size here is still a guess. Press Edit layout to check it. <i class="gmark ok">✓</i> Checked.</div>' : ''}
     <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or top side, B the right or bottom side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
   </div>
   <div class="card tip"></div>`;

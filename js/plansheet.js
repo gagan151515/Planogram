@@ -133,7 +133,8 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
     else if (it.kind === 'entrance') names.push(doorName(it, b));
     else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), 10, 'font-weight="600"', 4, .72);
-    if (o.guess && o.guess(it).length) { const r = live ? 7 : 6.5, c = px(bounds(it)); names.push(`<g transform="translate(${c.x},${c.y})" class="guess" pointer-events="none"><circle r="${r}" fill="#d3232f" stroke="#fff" stroke-width="1.2"/><path d="M0-3.7V.9M0 3.1V3.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></g>`); }
+    const mark = o.mark && o.mark(it); // red: a size is still a guess, green: all sizes checked
+    if (mark) { const c = px(bounds(it)); names.push(`<g transform="translate(${c.x},${c.y})" class="lay-mark" data-mark="${esc(it.id)}">${live ? '' : `<title>${mark === 'ok' ? 'Sizes checked. Click to mark them as a guess again' : 'A size here is still a guess. Click when the sizes are right'}</title><circle r="11" fill="transparent"/>`}<circle r="${live ? 7 : 6.5}" fill="${mark === 'ok' ? '#3f7d3a' : '#d3232f'}" stroke="#fff" stroke-width="1.2"/><path d="${mark === 'ok' ? 'M-2.9.2L-.8 2.3L3-2.2' : 'M0-3.7V.9M0 3.1V3.2'}" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>`); }
     s += '</g>';
   });
   (plan.draws || []).forEach(o => {

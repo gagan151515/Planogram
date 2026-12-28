@@ -12,7 +12,7 @@ import { loadPics, picsStrip } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
 import { emptyShelves } from './placed.js';
-import { guesses, storeGuesses, confirm, kept, NAMES } from './guess.js';
+import { guesses, markOf, storeGuesses, confirm, kept, NAMES } from './guess.js';
 import { scopeOf, goodsFor } from './goods.js';
 import { KINDS, LOOKS, lookOf, runOf, isBend, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
@@ -61,7 +61,7 @@ export function layoutScreen(node, route) {
   function draw() {
     const W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return;
-    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, pad: PAD, unit, guess: it => guesses(st, it) }) + '<svg class="lay-marks"></svg>';
+    art.innerHTML = planSvg(plan, W, H, st.name, { edit: true, pad: PAD, unit, mark: it => markOf(st, it) }) + '<svg class="lay-marks"></svg>';
     pr = problems(plan);
     look();
     $$('[data-hit]', side).forEach(r => r.classList.toggle('hl', r.dataset.hit === sel));
@@ -529,6 +529,7 @@ export function layoutScreen(node, route) {
   });
 
   // ---------- side panel ----------
+  const gmark = m => m ? ` <i class="gmark${m === 'ok' ? ' ok" title="Sizes checked">✓' : '" title="Has a guessed size">!'}</i>` : '';
   const field = (f, label, hint = '') => `<label class="lay-f" for="lf-${f}"><span>${label}${hint ? `<small class="mut">${hint}</small>` : ''}</span><input class="field" id="lf-${f}" data-f="${f}" autocomplete="off"><button type="button" class="lay-guess" data-ok="${f}" title="Nobody measured this yet. Type the real size, or press here if it is right." hidden><i class="gmark">!</i> Guess<span>It is right</span></button></label>`;
   const pick = (f, label, list, on) => `<label class="lay-f"><span>${label}</span><select class="field" data-pick="${f}">${Object.entries(list).map(([v, l]) => `<option value="${v}"${v === on ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   // Dry, Cooler or Frozen: what the shelf shows to place. A freezer that looks like one always holds frozen items, with its own dry shelves.
@@ -593,7 +594,7 @@ export function layoutScreen(node, route) {
         <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. Click a name or size on the drawing to type over it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere. <b>Draw</b> adds curved or straight walls and shelves.</div>
         ${(plan.notes || []).length ? `<div class="lay-sub">Comments</div><div class="alist">${plan.notes.map((n, i) => `<button class="arow lay-cm" data-cm="${esc(n.id)}"><span class="lay-num">${i + 1}</span><span>${esc(n.text.split('\n')[0])}${n.text.includes('\n') ? ' …' : ''}</span></button>`).join('')}</div>` : ''}
         <div class="lay-sub">On this layout</div>
-        <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}${guesses(st, i).length ? ' <i class="gmark" title="Has a guessed size">!</i>' : ''}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
+        <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}${gmark(markOf(st, i))}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
     } else {
       const S = isShelving(it), k = KINDS[it.kind], bend = isBend(it), aisle = it.kind === 'aisle';
@@ -604,7 +605,7 @@ export function layoutScreen(node, route) {
         <div class="lay-now" hidden></div>
         ${bend || it.kind === 'corner' ? '' : `<details class="lay-kind"${kindOpen ? ' open' : ''}><summary>Kind: <b>${ADD.find(a => a[0] === addKind(it))[1]}</b><span>Change</span></summary><div>${ADD.filter(([q]) => q !== 'bend').map(([q, l]) => `<button class="chip${q === addKind(it) ? ' on' : ''}" data-kind="${q}" aria-pressed="${q === addKind(it)}" aria-describedby="lay-prev">${l}</button>`).join('')}</div></details>`}
         ${!bend && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-        <div class="lay-allok" hidden><i class="gmark">!</i><span>Not measured yet. Type the real sizes.</span><button class="pill flat sm" data-allok>All are right</button></div>
+        <div class="lay-allok" hidden></div>
         <div class="lay-warn"></div>
         ${it.kind === 'checkout' ? '' : field('name', 'Name', S || it.kind === 'entrance' ? 'optional' : '')}
         ${goodsPick(it)}
@@ -653,7 +654,6 @@ export function layoutScreen(node, route) {
     const lk = $('[data-look]', side);
     if (lk) lk.addEventListener('change', () => { base.hist.push(); item().look = lk.value; draw(); showNow(); });
     $$('[data-ok]', side).forEach(b => b.addEventListener('click', e => { e.preventDefault(); isRight([b.dataset.ok]); }));
-    on('[data-allok]', () => isRight(guesses(st, item())));
     values(); status(); draw();
   }
 
@@ -683,15 +683,30 @@ export function layoutScreen(node, route) {
     if (!l.length) return;
     base.hist.push(); confirm(it || plan, ...l); draw(); values();
   }
+  // A click on the mark of a fixture: red to green, all its sizes are right now. Green to red: they need checking again.
+  function flip(it) {
+    const done = markOf(st, it) === 'ok';
+    base.hist.push();
+    if (done) it.sure = null; else confirm(it, ...guesses(st, it));
+    draw(); if (sel) values(); else panel();
+    toast(done ? `${titleOf(plan, it)} is marked to check again` : `${titleOf(plan, it)}: sizes checked ✓`);
+  }
+  box.addEventListener('pointerdown', e => { if (!shaping && !e.button && e.target.closest('[data-mark]')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  box.addEventListener('click', e => { const m = !shaping && e.target.closest('[data-mark]'), it = m && plan.items.find(i => i.id === m.dataset.mark); if (it) flip(it); });
   // The red marks: beside every size that nobody measured or confirmed.
   function marks() {
     const it = item(), g = it ? guesses(st, it) : storeGuesses(plan);
     $$('[data-ok]', side).forEach(b => { b.hidden = !g.includes(b.dataset.ok); });
     const all = $('.lay-allok', side), todo = $('.lay-toCheck', side);
-    if (all) all.hidden = !g.length;
+    if (all) {
+      const m = markOf(st, it), ok = m === 'ok';
+      all.hidden = !m; all.classList.toggle('ok', ok);
+      all.innerHTML = `${gmark(m)}<span>${ok ? 'Sizes checked.' : 'Not measured yet. Type the real sizes.'}</span><button class="pill flat sm" data-allok>${ok ? 'Check again' : 'Mark as done'}</button>`;
+      $('[data-allok]', all).addEventListener('click', () => flip(it));
+    }
     if (todo) {
       const n = plan.items.filter(i => guesses(st, i).length).length;
-      todo.hidden = !n; todo.innerHTML = `<i class="gmark">!</i><span><b>${n} of ${plan.items.length} have a size to check.</b> Click one, then type the real size or press It is right.</span>`;
+      todo.hidden = !n; todo.innerHTML = `<i class="gmark">!</i><span><b>${n} of ${plan.items.length} have a size to check.</b> Click one, then type the real size or click its red mark when it is right.</span>`;
     }
   }
 
