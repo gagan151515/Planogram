@@ -1,11 +1,12 @@
 import { icon } from './icons.js';
-import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf } from './data.js';
+import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf, P } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
 import { guesses, markOf } from './guess.js';
 import { fixturesOf, findFixture, placedIn, spotsIn, clearStore } from './fixtures.js';
 import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
+import { spotsOf, findPlaced } from './finder.js';
 import { lookOf, aislesOf } from './plan.js';
 import { esc, $, $$, toast, clone, dialog, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -28,7 +29,7 @@ export function mapScreen(node, route) {
   const isles = islandsOf(st).flatMap(x => { const l = x.rec ? Object.values(x.rec.sides).flat() : [], f = dry => l.length ? secsFill(l.map(s => ({ ...s, shelves: s.shelves.filter(sh => !!sh.dry === dry) }))) : 0; return x.look === 'cheese' ? [{ ...x, part: '', fill: f(false) }, { ...x, part: 'dry', title: `${x.title} · dry on top`, fill: f(true) }] : [{ ...x, part: '', fill: f(false) }]; });
   const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice).sort((a, b) => a.title.localeCompare(b.title)), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   const back = cleared[st.id] && cleared[st.id].can();
-  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
+  node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<div class="map-find"><label class="it-find">${icon('search')}<input type="search" placeholder="Find an item: name, brand or PLU" aria-label="Find an item in this store by name, brand or PLU" autocomplete="off"></label><div class="card mf-list" hidden></div></div>${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
   <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo, mark: it => markOf(st, it) })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
@@ -70,20 +71,62 @@ export function mapScreen(node, route) {
   const tip = $('.tip', node), card = $('.map-card', node);
   const born = performance.now();
 
+  // Find an item: its aisle flashes and stays marked until the search is emptied
+  const findBox = $('.map-find', node), findIn = $('input', findBox), findList = $('.mf-list', findBox), MOST = 40;
+  let hits = [], found = null;
+  const spotText = l => `${l[0].where}${l.length > 1 ? ` and ${l.length - 1} more ${l.length > 2 ? 'places' : 'place'}` : ''}`;
+  const lookUp = () => {
+    hits = findPlaced(spotsOf(st, widthOf), P, findIn.value);
+    findList.hidden = !findIn.value.trim();
+    findList.innerHTML = hits.slice(0, MOST).map(({ p, spots }, i) => `<button class="mf-row" data-hit="${i}">${p.src ? `<img src="${p.src}" alt="">` : '<span></span>'}<span class="mf-txt"><b>${esc(p.name)}</b><span>${esc(spotText(spots))}</span>${p.plu ? `<small>PLU ${esc(p.plu)}</small>` : ''}</span></button>`).join('')
+      + (hits.length > MOST ? `<div class="mut mf-say">${hits.length - MOST} more. Keep typing to narrow it down.</div>` : hits.length ? '' : `<div class="mut mf-say" role="status">No item on the shelves of ${esc(st.name)} matches “${esc(findIn.value.trim())}”.</div>`);
+  };
+  const mark = hit => {
+    $$('.found', card).forEach(x => x.classList.remove('found'));
+    found = hit;
+    if (hit) { hit.spots.forEach(s => $$(s.sel, card).forEach(x => x.classList.add('found'))); findList.hidden = true; }
+    untip();
+  };
+  function untip() {
+    const at = found && $(found.spots[0].sel, card);
+    tip.classList.toggle('on', !!at); tip.classList.toggle('pin', !!at);
+    if (!at) return;
+    tip.innerHTML = `<b style="font-size:16px">${esc(found.p.name)}</b>${found.spots.slice(0, 4).map((s, i) => `<div class="tip-spot"><span class="mut">${esc(s.where)}</span><button data-spot="${i}" title="Show it on the shelf" aria-label="Show it on the shelf: ${esc(s.where)}">${icon('arrow-right')}</button></div>`).join('')}${found.spots.length > 4 ? `<div class="mut" style="font-size:14px">and ${found.spots.length - 4} more</div>` : ''}`;
+    const r = at.getBoundingClientRect(), nr = node.getBoundingClientRect();
+    let x = r.right + 14 - nr.left;
+    if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(90, Math.min(r.top + r.height / 2 - 70 - nr.top, nr.height - tip.offsetHeight - 16)) + 'px';
+  }
+  const find = () => (found ? found.p.id : null); // goes along to the shelf screen, which marks it there
+  tip.addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (b) $(found.spots[+b.dataset.spot].sel, card).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  findIn.addEventListener('input', () => { mark(null); lookUp(); });
+  findIn.addEventListener('focus', () => { if (findIn.value.trim()) lookUp(); });
+  findBox.addEventListener('focusout', e => { if (!findBox.contains(e.relatedTarget)) findList.hidden = true; });
+  findList.addEventListener('mousedown', e => e.preventDefault()); // Safari: a pressed button takes no focus, so the list would close before the click
+  findList.addEventListener('click', e => { const b = e.target.closest('[data-hit]'); if (b) mark(hits[+b.dataset.hit]); });
+  findBox.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target === findIn && hits.length && !findList.hidden) { e.preventDefault(); mark(hits[0]); }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const l = [findIn, ...$$('.mf-row', findList)], to = l[l.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (to && !findList.hidden) to.focus();
+  });
+
   const openSide = (n, side, rectNode, dry) => {
     const r = rectNode ? rectNode.getBoundingClientRect() : null;
-    nav(`#/store/${st.id}/aisle/${n}/${side}${dry ? '/dry' : ''}`, { kind: r ? 'zoom-in' : '', focus: r });
+    nav(`#/store/${st.id}/aisle/${n}/${side}${dry ? '/dry' : ''}`, { kind: r ? 'zoom-in' : '', focus: r, find: find() });
   };
   const wide = n => { const b = $(`[data-aisle="${n}"] .aisle-body`, card).getBoundingClientRect(); return b.width > b.height; }; // runs side to side
   const go = (kind, no) => {
     const f = findFixture(st, kind, no), spot = $(`[data-go="${kind}"]${no ? `[data-no="${no}"]` : ''} rect`, card);
-    if (f) nav(`#/store/${st.id}/${f.path}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {});
+    if (f) nav(`#/store/${st.id}/${f.path}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() });
   };
 
   $$('.hit', card).forEach(h => {
     const n = +h.closest('[data-aisle]').dataset.aisle, side = h.dataset.side, a = st.aisles[n - 1], dry = !!h.dataset.part;
     h.addEventListener('mouseenter', () => {
-      if (performance.now() - born < 900) return; // ignore while zooming in
+      if (found || performance.now() - born < 900) return; // the card of a found item stays, and ignore while zooming in
       const f = isIce[n - 1] ? part(a.sides[side], dry) : sideFill(a.sides[side]);
       tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">${isIce[n - 1] ? `${dry ? 'Dry on top' : 'Frozen'} · Side ${side}` : `Aisle ${n} · Side ${side}`}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A on the top side, B on the bottom side' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
       const r = h.getBoundingClientRect(), nr = node.getBoundingClientRect();
@@ -94,15 +137,15 @@ export function mapScreen(node, route) {
       tip.classList.add('on');
       highlight(n);
     });
-    h.addEventListener('mouseleave', () => { tip.classList.remove('on'); highlight(null); });
+    h.addEventListener('mouseleave', () => { untip(); highlight(null); });
     h.addEventListener('click', () => openSide(n, side, h, dry));
   });
   $$('[data-end]', node).forEach(z => {
     const i = endInfo[z.dataset.end], onMap = !!z.closest('svg'), spot = $(`.ecspot[data-end="${i.key}"]`, card);
-    z.addEventListener('click', () => nav(`#/store/${st.id}/end/${i.key}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
+    z.addEventListener('click', () => nav(`#/store/${st.id}/end/${i.key}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() }));
     z.addEventListener('mouseenter', () => {
       spot && spot.classList.add('hl');
-      if (!onMap || performance.now() - born < 900) return;
+      if (!onMap || found || performance.now() - born < 900) return;
       tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.ice ? `Freezer turned sideways, ${i.fill}% full` : i.cold ? `Chilled drinks, ${i.fill}% full` : i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open ${i.ice ? 'freezer' : 'endcap'} ${icon('arrow-right')}</div>`;
       const r = z.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
@@ -110,14 +153,14 @@ export function mapScreen(node, route) {
       tip.style.left = x + 'px'; tip.style.top = Math.max(90, r.top + r.height / 2 - 60 - nr.top) + 'px';
       tip.classList.add('on');
     });
-    z.addEventListener('mouseleave', () => { tip.classList.remove('on'); spot && spot.classList.remove('hl'); });
+    z.addEventListener('mouseleave', () => { untip(); spot && spot.classList.remove('hl'); });
   });
   $$('[data-island]', node).forEach(z => {
     const x = isles.find(i => i.id === z.dataset.island && i.part === (z.dataset.part || '')), side = z.dataset.side, spot = $(`.ecspot[data-island="${x.id}"]`, card);
-    z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/${side || 'A'}${x.part ? '/dry' : ''}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {}));
+    z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/${side || 'A'}${x.part ? '/dry' : ''}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() }));
     z.addEventListener('mouseenter', () => {
       spot.classList.add('hl');
-      if (!z.closest('svg') || performance.now() - born < 900) return;
+      if (!z.closest('svg') || found || performance.now() - born < 900) return;
       const full = !side ? x.fill : x.rec ? secsFill(x.rec.sides[side].map(s => ({ ...s, shelves: s.shelves.filter(sh => !sh.dry) }))) : 0;
       tip.innerHTML = `<b style="font-size:18px">${esc(x.title)}${side ? ` · ${sideNames(x.it)[side]}` : ''}</b><div class="mut" style="font-size:14px;margin-top:4px">${x.part ? 'Dry shelf' : x.look === 'cheese' ? 'Open cooler with steps' : 'Wooden steps'}, ${full}% full. ${side ? 'Click any of the 4 sides.' : 'Shop from 4 sides.'}</div><div class="pill ac">Open${side ? ' ' + sideNames(x.it)[side].toLowerCase() : ''} ${icon('arrow-right')}</div>`;
       const r = spot.getBoundingClientRect(), nr = node.getBoundingClientRect();
@@ -126,7 +169,7 @@ export function mapScreen(node, route) {
       tip.style.left = left + 'px'; tip.style.top = Math.max(90, r.top + r.height / 2 - 60 - nr.top) + 'px';
       tip.classList.add('on');
     });
-    z.addEventListener('mouseleave', () => { tip.classList.remove('on'); spot.classList.remove('hl'); });
+    z.addEventListener('mouseleave', () => { untip(); spot.classList.remove('hl'); });
   });
   $$('[data-promo]', node).forEach(b => b.addEventListener('click', () => {
     const e = ends.find(x => x.key === b.dataset.promo), rec = e.make();

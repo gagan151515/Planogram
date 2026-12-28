@@ -75,10 +75,10 @@ function bindPromo(node, st, end, save) {
   }));
 }
 const toEnd = (st, key) => ({ kind: 'zoom-out', focusFn: m => { const t = m.querySelector(`.ecspot[data-end="${key}"]`); return t && t.getBoundingClientRect(); } });
-export function endScreen(node, route) {
+export function endScreen(node, route, ctx) {
   const st = findStore(route.store), end = st && findEnd(st, route.end);
   if (!end) return { redirect: true };
-  if (!end.rec || !end.rec.promo) return aisleScreen(node, route);
+  if (!end.rec || !end.rec.promo) return aisleScreen(node, route, ctx);
   const ec = state().endcap, own = end.rec.sides.A[0].shelves.reduce((t, sh) => t + sh.blocks.length, 0);
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], [end.title]], promoTabs(true)) + `
   <div class="card promo-card">
@@ -97,7 +97,7 @@ export function endScreen(node, route) {
 
 let hideProds = false; // the arrow on the products: stays as it was while going from shelf to shelf
 const DROP = 230, ARROW = 211; // px the products and their arrow move down (css: .ed-card, .tray-arrow)
-export function aisleScreen(node, route) {
+export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to point out, picked in the search on the store map
   const st = findStore(route.store);
   if (!st) return { redirect: true };
   const isMd = route.name === 'multideck';
@@ -176,7 +176,7 @@ export function aisleScreen(node, route) {
   base.hist = history(getAll, v => { setAll(v); drawNames(); ed.render(); sizeSecs(); if (trayCtl) trayCtl.refresh(); }, () => { base.markDirty(); if (trayCtl) trayCtl.refresh(); });
   const storeNo = state().stores.indexOf(st);
   const ed = shelfEditor({
-    store: storeNo, root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow,
+    store: storeNo, root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow, find: ctx.find,
     depth: shelfDepth, lies: i => look === 'counter' || frost && i === secs()[0].shelves.length - 1,
     shelfLabel: (si, i) => `Drop on ${one ? U : called(si)} · ${frost && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
     onSize: () => { base.markDirty(); ed.render(); sizeSecs(); },
@@ -516,6 +516,12 @@ export function aisleScreen(node, route) {
   trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, reasons: sc => { showNotCarried(storeNo, PIDS.map(id => P[id]).filter(p => fits(p, sc)).map(p => p.cat)); nav('#/items'); }, placed: placedIds });
   if (goodsState === 'loading') goodsReady.then(() => { if (node.isConnected) ed.mark(); });
   keys(base, ed);
+  if (ctx.find) {
+    node.classList.add('flashing');
+    const show = () => { const b = $('.blk.found', secsEl); if (!b) return; const r = b.getBoundingClientRect(), v = secsEl.getBoundingClientRect(); secsEl.scrollLeft += r.left + r.width / 2 - v.left - v.width / 2; };
+    requestAnimationFrame(() => requestAnimationFrame(show)); setTimeout(show, 620); // again after the last sizeSecs
+    setTimeout(() => node.classList.remove('flashing'), 4200); // it stays marked, but doesn't flash again at every change
+  }
   // The arrow: the products slide off the screen and the shelves grow along with them. Up again the same way.
   // To keep it smooth nothing is laid out while it moves: the shelves are put in their big place once, and drawn
   // from their small place with transforms only, which the graphics card does by itself.

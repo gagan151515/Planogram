@@ -137,6 +137,24 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .tip{position:absolute;width:250px;padding:16px;z-index:25;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
 .tip.on{opacity:1;transform:none}
 .tip .pill{width:100%;justify-content:center;margin-top:12px;box-shadow:none}
+.map-find{position:relative}.map-find .it-find{width:290px;background:#fff}
+.mf-list{position:absolute;right:0;top:calc(100% + 8px);width:400px;max-width:calc(100vw - 120px);max-height:min(480px,calc(100vh - 110px));overflow:auto;padding:8px;z-index:40}.mf-list[hidden]{display:none}
+.mf-row{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:12px;text-align:left}
+.mf-row:hover,.mf-row:focus-visible{background:var(--acc-soft)}
+.mf-row>:first-child{width:44px;height:48px;object-fit:contain;flex:none}
+.mf-txt{min-width:0;font-size:14px}.mf-txt>*{display:block}.mf-txt b{font-weight:600}.mf-txt span{color:var(--acc)}.mf-txt small{font-size:12px;color:var(--mut)}
+.mf-say{padding:10px 8px;font-size:14px}
+/* where a found item is: flashes, then stays marked */
+.map-card .found{fill:rgba(138,42,42,.42);stroke:var(--acc);stroke-width:3.5;animation:found .45s ease-in-out 6 alternate}
+/* and the same on its shelf */
+.blk.found::before{content:'';position:absolute;inset:0;border:3px solid var(--acc);border-radius:4px;background:rgba(138,42,42,.3);pointer-events:none;z-index:4}
+.flashing .blk.found::before{animation:foundp .45s ease-in-out .5s 7 alternate backwards}
+@keyframes foundp{from{opacity:.1}to{opacity:1}}
+.tip.pin.on{pointer-events:auto}
+.tip-spot{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.tip-spot span{flex:1;min-width:0}
+.tip-spot button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--acc-soft);color:var(--acc)}.tip-spot button:hover{background:var(--acc);color:#fff}.tip-spot .ic{width:16px;height:16px}
+@keyframes found{from{fill-opacity:1;stroke-opacity:1}to{fill-opacity:.1;stroke-opacity:.25}}
+
 
 /* editor layout */
 .ed-card{position:absolute;left:24px;top:84px;right:24px;bottom:252px;padding:20px 22px;display:flex;flex-direction:column}
