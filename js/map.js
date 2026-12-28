@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
-import { fixturesOf, placedIn, spotsIn, clearStore } from './fixtures.js';
+import { fixturesOf, findFixture, placedIn, spotsIn, clearStore } from './fixtures.js';
 import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
 import { realFixtures, lookOf, aislesOf } from './plan.js';
@@ -74,7 +74,7 @@ export function mapScreen(node, route) {
   };
   const wide = n => { const b = $(`[data-aisle="${n}"] .aisle-body`, card).getBoundingClientRect(); return b.width > b.height; }; // runs side to side
   const go = (kind, no) => {
-    const f = fixtures.find(x => x.kind === kind && (!x.no || x.no === no)), spot = $(`[data-go="${kind}"]${no ? `[data-no="${no}"]` : ''} rect`, card);
+    const f = findFixture(st, kind, no), spot = $(`[data-go="${kind}"]${no ? `[data-no="${no}"]` : ''} rect`, card);
     if (f) nav(`#/store/${st.id}/${f.path}`, spot ? { kind: 'zoom-in', focus: spot.getBoundingClientRect() } : {});
   };
 
