@@ -30,7 +30,7 @@ function rowsOf(st, it) {
       add(side && side + ' · frozen', part(secs, false), { look, flow: true }); add(side && side + ' · dry on top', part(secs, true), { look: 'shelves look-open', flow: true });
     });
   } else if (it.kind === 'cooler') add('', it.from ? st.cooler.doors.slice(it.from - 1, it.from - 1 + it.had) : fresh(it), { look: 'glass' });
-  else if (it.kind === 'multideck') add('', it.from ? st.multideck.sides.A.slice(it.from - 1, it.from - 1 + it.had) : fresh(it), { look: real ? look : 'shelves', flow: true });
+  else if (it.kind === 'multideck') add('', it.from ? st.multideck.sides.A.slice(it.from - 1, it.from - 1 + it.had) : fresh(it), { look: real || it.look === 'case' ? look : 'shelves', flow: true });
   else if (it.kind === 'box') {
     const x = islandsOf(st).find(i => i.id === it.id), step = x && STEPS[x.look];
     if (x && x.rec) Object.entries(sideNames(it)).forEach(([q, l]) => add(l, x.rec.sides[q], { step, isle: x.look, own: true }));

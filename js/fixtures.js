@@ -8,24 +8,26 @@ import { idsOn } from './flow.js';
 
 // [{ kind, no, path, title, look, it, secs() }]: path goes in the address (cooler/2). A store with
 // no real layout yet has one cooler wall and one multideck (path without a number). Glass coolers open one by one in
-// every store, but fridges only in the stores in realFixtures: the others keep all their bays in one multideck.
+// every store, but fridges only in the stores in realFixtures: the others keep their bays in one multideck, except for the
+// black open cooler (Dairy & drinks) that was picked for them.
 export function fixturesOf(st) {
   const lists = { cooler: () => st.cooler.doors, multideck: () => st.multideck.sides.A }, out = [];
   Object.entries(lists).forEach(([kind, list]) => {
     const real = kind === 'cooler' || realFixtures(st);
+    const own = it => real || it.look === 'case', items = st.plan ? st.plan.items.filter(it => it.kind === kind) : [];
+    const part = it => { const a = firstNo(st.plan, it) - 1; return list().slice(a, a + it.n); };
     if (!st.plan || !real) {
-      if (list().length) out.push({ kind, no: 0, path: kind, title: kind === 'cooler' ? 'Cooler wall' : 'Multideck', look: real ? lookOf({ kind }) : 'shelves', it: null, secs: list });
-      return;
+      const rest = items.some(own) ? () => items.filter(it => !own(it)).flatMap(part) : list;
+      if (rest().length) out.push({ kind, no: 0, path: kind, title: kind === 'cooler' ? 'Cooler wall' : 'Multideck', look: real ? lookOf({ kind }) : 'shelves', it: null, secs: rest });
     }
-    const items = st.plan.items.filter(it => it.kind === kind);
     items.forEach((it, i) => {
-      const a = firstNo(st.plan, it) - 1;
-      out.push({ kind, no: i + 1, path: `${kind}/${i + 1}`, title: it.name || (kind === 'cooler' ? 'Cooler' : 'Multideck') + (items.length > 1 ? ` ${i + 1}` : ''), look: lookOf(it), it, secs: () => list().slice(a, a + it.n) });
+      if (!own(it)) return;
+      out.push({ kind, no: i + 1, path: `${kind}/${i + 1}`, title: it.name || (kind === 'cooler' ? 'Cooler' : 'Multideck') + (items.length > 1 ? ` ${i + 1}` : ''), look: lookOf(it), it, secs: () => part(it) });
     });
   });
   return out.filter(f => f.secs().length);
 }
-export const findFixture = (st, kind, no) => { const l = fixturesOf(st).filter(f => f.kind === kind); return l.find(f => f.no === no) || (no && l.some(f => f.no) ? undefined : l[0]); };
+export const findFixture = (st, kind, no) => { const l = fixturesOf(st).filter(f => f.kind === kind); return l.find(f => f.no === no) || l.find(f => !f.no) || (no && l.some(f => f.no) ? undefined : l[0]); };
 // Every product that has a place in the store: aisles, coolers, freezers, endcaps and islands share one list, so a
 // product goes in one spot. A promo endcap is left out, it shows the shared design. but: sections to leave out.
 export const placedIn = (st, widthOf, but = []) => new Set([

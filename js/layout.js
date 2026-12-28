@@ -532,7 +532,7 @@ export function layoutScreen(node, route) {
   const pick = (f, label, list, on) => `<label class="lay-f"><span>${label}</span><select class="field" data-pick="${f}">${Object.entries(list).map(([v, l]) => `<option value="${v}"${v === on ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   // Dry, Cooler or Frozen: what the shelf shows to place. A freezer that looks like one always holds frozen items, with its own dry shelves.
   const goodsPick = it => {
-    if (it.kind !== 'cooler' && it.kind !== 'aisle' && !(it.kind === 'multideck' && realFixtures(st)) || it.kind === 'aisle' && realFixtures(st) && lookOf(it) === 'freezer') return '';
+    if (it.kind !== 'cooler' && it.kind !== 'aisle' && !(it.kind === 'multideck' && (realFixtures(st) || it.look === 'case')) || it.kind === 'aisle' && realFixtures(st) && lookOf(it) === 'freezer') return '';
     const old = it.kind === 'aisle' && st.aisles[it.from - 1], doors = it.kind === 'cooler' && it.from ? st.cooler.doors.slice(it.from - 1, it.from - 1 + it.had) : [];
     const lead = runOf(plan, it).find(o => o.goods);
     const on = scopeOf({ kind: it.kind, look: it.look, name: it.name, zones: doors.map(d => d.zone), goods: lead ? lead.goods : old && old.goods });
@@ -640,7 +640,7 @@ export function layoutScreen(node, route) {
     $$('[data-kind]', side).forEach(b => {
       const k = b.dataset.kind;
       previews(b, () => kindCard(k));
-      b.addEventListener('click', () => { if (k !== addKind(item())) toKind(k); });
+      b.addEventListener('click', () => { if (k !== addKind(item()) || k === 'dairy' && !item().look) toKind(k); });
     });
     const kd = $('.lay-kind', side);
     if (kd) kd.addEventListener('toggle', () => { kindOpen = kd.open; });

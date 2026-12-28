@@ -341,15 +341,16 @@ export function newItem(plan, kind) {
   return { id: newId(plan), kind, name: '', x: 0, y: 0, ...k, ...(k.n ? { from: null } : {}) };
 }
 // The names under Add in the layout editor, and the fixture each one makes.
-export const ADD = [['aisle', 'Aisle'], ['wall', 'Wall shelf'], ['bend', 'Corner shelf'], ['cooler', 'Cooler'], ['multideck', 'Multideck'], ['freezer', 'Freezer island'], ['counter', 'Service counter'], ['endcap', 'Endcap'], ['coldcap', 'Cooler endcap'], ['checkout', 'Checkout'], ['entrance', 'Entrance'], ['box', 'Other']];
+export const ADD = [['aisle', 'Aisle'], ['wall', 'Wall shelf'], ['bend', 'Corner shelf'], ['cooler', 'Cooler'], ['multideck', 'Multideck'], ['dairy', 'Dairy & drinks'], ['freezer', 'Freezer island'], ['counter', 'Service counter'], ['endcap', 'Endcap'], ['coldcap', 'Cooler endcap'], ['checkout', 'Checkout'], ['entrance', 'Entrance'], ['box', 'Other']];
 const ADDED = { // GUESS: sizes of a freezer island and a counter, as on the layouts made so far
   wall: ['aisle', { sides: 1, capA: false, capB: false, dep: 2 * FT, name: 'Wall shelf' }],
   freezer: ['aisle', { look: 'freezer', name: 'Freezer island', secW: 5 * FT, dep: 6 * FT, shelves: 2, capA: false, capB: false }],
+  dairy: ['multideck', { look: 'case', name: 'Dairy & drinks', n: 9, secW: 4 * FT }], // the black open cooler of LFM Pitt Meadows
   counter: ['multideck', { look: 'counter', name: 'Counter', n: 3, secW: 4 * FT, dep: 4 * FT, shelves: 3 }],
 };
 export const addItem = (plan, k) => ADDED[k] ? Object.assign(newItem(plan, ADDED[k][0]), ADDED[k][1]) : newItem(plan, k);
 // Which name under Add a fixture belongs to.
-export const addKind = it => isBend(it) ? 'bend' : it.kind === 'aisle' ? (lookOf(it) === 'freezer' ? 'freezer' : it.sides === 1 ? 'wall' : 'aisle') : it.kind === 'multideck' && lookOf(it) === 'counter' ? 'counter' : it.kind;
+export const addKind = it => isBend(it) ? 'bend' : it.kind === 'aisle' ? (lookOf(it) === 'freezer' ? 'freezer' : it.sides === 1 ? 'wall' : 'aisle') : it.kind === 'multideck' ? { counter: 'counter', case: 'dairy' }[lookOf(it)] || it.kind : it.kind;
 // The same fixture as another kind: its place, size, direction, name, notes and photos stay. Sections and products stay too
 // when both kinds keep them in the same list (an aisle and a wall shelf). Returns a new fixture and changes nothing.
 export function asKind(plan, it, k) {
@@ -363,8 +364,8 @@ export function asKind(plan, it, k) {
   if (to.kind === 'aisle' && (!same || k !== 'aisle')) out.capA = out.capB = false; // endcaps would make it longer
   if (!same && it.shape && shapeable(to)) out.shape = it.shape;
   delete out.look; delete out.goods; if (k !== 'freezer') delete out.capD;
-  const look = { aisle: 'shelves', wall: 'shelves', freezer: 'freezer', multideck: 'fridge', counter: 'counter' }[k];
-  if (look && addKind(out) !== k) out.look = look;
+  const look = { aisle: 'shelves', wall: 'shelves', freezer: 'freezer', multideck: 'fridge', dairy: 'case', counter: 'counter' }[k];
+  if (look && (k === 'dairy' || addKind(out) !== k)) out.look = look; // picked by hand: that is what gives it its own screen in every store (js/fixtures.js)
   return out;
 }
 // Put it in the layout. On another list it goes last, so the numbers of the fixtures that were there stay as they are.
