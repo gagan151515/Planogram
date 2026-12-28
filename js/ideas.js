@@ -3,7 +3,8 @@ import { icon } from './icons.js';
 // Each idea can have a "remind me" date; when it comes, the idea moves to "Due now"
 // and the home page shows a badge. Saved with the rest of the planogram data (shared).
 import { state, persist } from './data.js';
-import { esc, $, $$, toast, localDay } from './util.js';
+import { esc, $, $$, toast, dialog, localDay } from './util.js';
+import { loadPics, picUrl } from './sitepics.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
@@ -37,7 +38,17 @@ export function ideas() {
 }
 export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= localDay()).length;
 
-export function ideasScreen(node) {
+// Pictures under an idea. They may show sales figures, so they sit locked in layouts/photos/<set>/ like the store photos;
+// the key comes with a link and is saved on the idea (x.pics = "<set>.<key>").
+async function showPics(box, code) {
+  try {
+    const { pics } = (await loadPics(code))[0], urls = await Promise.all(pics.map(p => picUrl(code, p.file)));
+    box.innerHTML = pics.map((p, i) => `<button data-pic="${i}" title="Open it bigger"><img src="${urls[i]}" alt=""><span>${esc(p.label)}</span></button>`).join('');
+    $$('[data-pic]', box).forEach((b, i) => b.addEventListener('click', () => dialog(`<div class="lay-h"><h2>${esc(pics[i].label)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div><img class="lay-pic-big" src="${urls[i]}" alt="${esc(pics[i].label)}">`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); })));
+  } catch (e) { box.innerHTML = '<span class="mut">The pictures could not be loaded. Reload the page to try again.</span>'; }
+}
+
+export function ideasScreen(node, route = {}) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Future ideas']], '') + `
   <div class="card ideas">
     <div class="id-head"><div><h2>Future ideas</h2><div class="mut">Things we agreed to bring in later. Set a date and it comes back to remind you.</div></div></div>
@@ -54,13 +65,14 @@ export function ideasScreen(node) {
     const done = L.filter(x => x.done);
     const row = x => `<div class="id-row${x.done ? ' done' : ''}" data-id="${esc(x.id)}">
       <label class="id-ck" title="${x.done ? 'Not done yet' : 'Mark as brought in'}"><input type="checkbox" data-done ${x.done ? 'checked' : ''}></label>
-      <div class="id-tx"><b contenteditable="true" spellcheck="false" data-ed="title">${esc(x.title)}</b><div class="mut" contenteditable="true" spellcheck="false" data-ed="note" data-ph="Add a note">${esc(x.note || '')}</div></div>
+      <div class="id-tx"><b contenteditable="true" spellcheck="false" data-ed="title">${esc(x.title)}</b><div class="mut" contenteditable="true" spellcheck="false" data-ed="note" data-ph="Add a note">${esc(x.note || '')}</div>${x.pics ? '<div class="id-pics"></div>' : ''}</div>
       ${x.done ? '' : `<label class="id-rm" title="Remind me on">${icon('history')}<input type="date" data-rem aria-label="Remind me on" value="${esc(x.remind || '')}"></label>`}
       <button class="hx" data-del title="Delete" aria-label="Delete ${esc(x.title)}">${icon('x')}</button></div>`;
     const group = (h, xs, cls = '') => xs.length ? `<div class="id-g ${cls}"><div class="id-gh">${h}<span class="tag">${xs.length}</span></div>${xs.map(row).join('')}</div>` : '';
     $('.id-list', node).innerHTML = group(`${icon('history')} Due now`, due, 'due') + group('Later', later) + group('Brought in', done, 'dn') || '<div class="mut">No ideas yet. Type one above and pick a date. On that day it shows as due on the home page.</div>';
     $$('.id-row', node).forEach(r => {
       const x = L.find(i => i.id === r.dataset.id);
+      if (x.pics) showPics($('.id-pics', r), x.pics);
       $('[data-done]', r).addEventListener('change', e => { x.done = e.target.checked; save(); draw(); });
       const rem = $('[data-rem]', r); if (rem) rem.addEventListener('change', () => { x.remind = rem.value; save(); draw(); });
       $('[data-del]', r).addEventListener('click', () => { L.splice(L.indexOf(x), 1); save(); draw(); toast('Idea deleted'); });
@@ -77,5 +89,12 @@ export function ideasScreen(node) {
     $('[data-t]', node).value = ''; save(); draw();
   });
   draw();
+  if (route.pics) loadPics(route.pics).then(([{ idea }]) => {
+    const x = ideas().find(i => i.id === idea);
+    if (!x) { toast('The idea these pictures belong to was deleted', 'ac'); return; }
+    if (x.pics !== route.pics) { x.pics = route.pics; save(); draw(); }
+    $(`[data-id="${idea}"]`, node).scrollIntoView({ block: 'center' });
+    toast('The pictures are in');
+  }).catch(() => toast('That link does not hold pictures', 'ac'));
   return {};
 }
