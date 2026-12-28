@@ -5,7 +5,7 @@ import { choices, fits, unitsDeep, carried } from './goods.js';
 import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, rowCap, rowUsed, wideOf } from './flow.js';
-import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog } from './util.js';
+import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog, showBar } from './util.js';
 import { SCOPE_NAME } from './goods.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
@@ -180,15 +180,11 @@ export function shelfEditor(cfg) {
     const up = stackFits(p, sh, st + 1), deep = unitsDeep(p, cfg.depth);
     const bar = el(`<div class="selbar card"><span class="nm">${esc(p.name)}</span>
       <span class="grp"><button data-a="f-1" aria-label="One less facing" ${b.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${b.f} facing${b.f > 1 ? 's' : ''}</b><button data-a="f1" aria-label="One more facing">${icon('plus')}</button></span>
-      <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${st > 1 ? `Stacked ${st} high` : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
+      <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b title="Stacked ${st} high">${st > 1 ? st : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
       <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)}${p.d ? ` × ${cmOf(p.d)}` : ''} cm</button>
-      ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth)} cm deep">Holds ${p.est ? 'about ' : ''}${b.f * st * deep}</span>` : ''}
+      ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth)} cm deep">Holds ${p.est ? 'about ' : ''}<b>${b.f * st * deep}</b></span>` : ''}
       <button data-a="del" aria-label="Delete">${icon('trash-2')}</button>${notHere(p) ? `<div class="why"><b>Not carried here.</b> ${sayHTML(adviceFor(p, cfg.store))}</div>` : ''}</div>`);
-    document.body.appendChild(bar);
-    const r = node.getBoundingClientRect(), bw = bar.offsetWidth;
-    bar.style.left = Math.max(72, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
-    bar.style.top = Math.max(8, r.top - bar.offsetHeight - 8) + 'px';
-    bar.addEventListener('pointerdown', e => e.stopPropagation());
+    showBar(bar, node, 8);
     $$('[data-a]', bar).forEach(x => x.addEventListener('click', () => {
       const a = x.dataset.a;
       if (a === 'del') ed.deleteSelected();
