@@ -672,13 +672,15 @@ h1{font-size:50px;color:var(--acc)}
 .lay-draw,.lay-notes{position:absolute;inset:0}.lay-notes{pointer-events:none}
 .lay-notebtn{background:#fbe9b7}.lay-add .lay-notebtn:hover{background:#f7dc91}.lay-notebtn.on{background:var(--acc);color:#fff}
 .lay-map.placing,.lay-map.placing *{cursor:crosshair!important}
-.lay-n{position:absolute;width:max-content;max-width:210px;pointer-events:auto;cursor:grab;background:#fff3c9;border:1px solid #e3c46c;border-radius:3px 10px 10px 10px;padding:5px 9px;font-size:12.5px;line-height:1.35;box-shadow:0 4px 10px rgba(42,31,28,.16)}
+.lay-n{position:absolute;width:max-content;max-width:210px;pointer-events:auto;cursor:grab;background:#fff3c9;border:1px solid #e3c46c;border-radius:3px 10px 10px 10px;padding:5px 17px 5px 9px;font-size:12.5px;line-height:1.35;box-shadow:0 4px 10px rgba(42,31,28,.16)}
 .lay-n .t{white-space:pre-wrap;overflow-wrap:anywhere}
 .lay-n.edit{z-index:3;width:210px;cursor:auto;border-color:var(--acc)}
 .lay-n textarea{display:block;width:100%;border:0;outline:none;background:none;resize:none;font:inherit;color:inherit;overflow:hidden}
-.lay-n [data-nx]{position:absolute;right:-8px;top:-8px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;opacity:0}
+.lay-n [data-nx]{position:absolute;right:-8px;top:-8px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
 .lay-n [data-nx] .ic{width:12px;height:12px}
-.lay-n:hover [data-nx],.lay-n [data-nx]:focus-visible{opacity:1}
+.lay-n [data-nx]:is(:hover,:focus-visible){background:var(--red)}
+.lay-cx{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--mut)}.lay-cx .ic{width:15px;height:15px}
+.lay-cx:is(:hover,:focus-visible){background:var(--acc-soft);color:var(--red)}
 .lay-open{cursor:pointer;position:relative}.lay-open input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
 .lay-open:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 
@@ -735,7 +737,7 @@ h1{font-size:50px;color:var(--acc)}
 /* store photos: a strip under the map in the layout editor */
 .lay-picbtn.on{background:var(--acc);color:#fff}
 .lay-pics{flex:none;height:min(280px,36vh);display:flex;gap:16px;border-top:1px solid var(--line,#e5ded2);padding-top:12px}
-.lay-pics[hidden],.lay-picbtn[hidden]{display:none!important}
+.lay-pics[hidden],.lay-picbtn[hidden],[data-comments][hidden]{display:none!important}
 .lay-pic{flex:1;min-width:0;border:0;padding:0;border-radius:12px;overflow:hidden;background:#efebe3;cursor:zoom-in}
 .lay-pic img{display:block;width:100%;height:100%;object-fit:contain}.lay-pic img:not([src]){visibility:hidden}
 .lay-pic-side{width:250px;flex:none;display:flex;flex-direction:column;gap:7px;font-size:14px;line-height:1.4;overflow:auto}
@@ -744,7 +746,7 @@ h1{font-size:50px;color:var(--acc)}
 .lay-pic-nav{display:flex;gap:6px;margin-top:auto}
 .lay-pic-dlg{width:min(1500px,94vw)!important;max-width:none!important}
 .lay-pic-big{display:block;width:100%;max-height:78vh;object-fit:contain;margin-top:12px;border-radius:10px}
-.lay-n.has-pic{display:flex;align-items:center;gap:8px;padding:4px 9px 4px 4px}.lay-n.has-pic .t{flex:1;min-width:0}.lay-n.hl{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.lay-n.has-pic{display:flex;align-items:center;gap:8px;padding:4px 17px 4px 4px}.lay-n.has-pic .t{flex:1;min-width:0}.lay-n.hl{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .lay-n [data-pic]{flex:none;width:50px;height:38px;border:0;padding:0;border-radius:5px;overflow:hidden;background:#e9dcae;cursor:zoom-in}
 .lay-n [data-pic] img{display:block;width:100%;height:100%;object-fit:cover}.lay-n [data-pic] img:not([src]){visibility:hidden}
 /* what a note points at */
