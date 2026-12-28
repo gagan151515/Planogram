@@ -330,8 +330,22 @@ export function layoutScreen(node, route) {
     });
     if (fitNow) placeNotes();
   }
+  function removeNote(id) {
+    if (writing) writing.finish();
+    if (openNote === id) openNote = null;
+    if ((plan.notes || []).some(n => n.id === id)) { base.hist.push(); plan.notes = plan.notes.filter(n => n.id !== id); toast('Comment deleted. Undo brings it back.'); }
+    drawNotes(); listNotes();
+  }
+  // The comments in the side panel.
+  function listNotes() {
+    const list = $('[data-cms]', side), all = plan.notes || [];
+    if (!list) return;
+    list.innerHTML = all.length ? `<div class="lay-sub">Comments</div><div class="alist">${all.map((n, i) => `<div class="erow"><button class="arow lay-cm" data-cm="${esc(n.id)}"><span class="lay-num">${i + 1}</span><span>${esc(n.text.split('\n')[0])}${n.text.includes('\n') ? ' …' : ''}</span></button><button class="lay-cx" data-cx="${esc(n.id)}" title="Delete comment" aria-label="Delete comment ${i + 1}">${icon('trash-2')}</button></div>`).join('')}</div>` : '';
+    $$('[data-cm]', list).forEach(b => b.addEventListener('click', () => { showNote(b.dataset.cm); const s = spot(plan.notes.find(n => n.id === openNote)); if (s && s.it) revealItem(s.it); else if (s) reveal(s.x, s.y); }));
+    $$('[data-cx]', list).forEach(b => b.addEventListener('click', () => removeNote(b.dataset.cx)));
+  }
   function noteNode(n) {
-    const d = el(`<div class="lay-n" title="Drag to move, click to edit"><div class="t">${esc(n.text)}</div><button data-nx title="Remove note" aria-label="Remove note">${icon('x')}</button></div>`);
+    const d = el(`<div class="lay-n" title="Drag to move, click to edit"><div class="t">${esc(n.text)}</div><button data-nx title="Delete comment" aria-label="Delete comment">${icon('trash-2')}</button></div>`);
     d.pos = n;
     d.ptr = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     d.ptr.innerHTML = '<rect rx="5"/><line/><circle r="5.5"><title>Drag to point at something else</title></circle>';
@@ -352,7 +366,8 @@ export function layoutScreen(node, route) {
       d.prepend(b);
       d.classList.toggle('has-pic', true); d.classList.toggle('hl', pics.isFor(n));
     }
-    $('[data-nx]', d).addEventListener('click', () => { base.hist.push(); plan.notes = plan.notes.filter(o => o.id !== n.id); drawNotes(); toast('Note removed. Undo brings it back.'); });
+    $('[data-nx]', d).addEventListener('mousedown', e => e.preventDefault()); // else typing ends here and redraws the note under the click
+    $('[data-nx]', d).addEventListener('click', () => removeNote(n.id));
     let p0, keep; // keep = what it pointed at, so a note without its own spot keeps pointing there when it is moved
     drag(d, {
       filter: e => !e.target.closest('[data-nx],[data-pic],textarea'),
@@ -377,6 +392,7 @@ export function layoutScreen(node, route) {
         base.hist.push();
         if (!text) plan.notes = plan.notes.filter(o => o.id !== n.id);
         else { n.text = text; if (fresh) { plan.notes = [...(plan.notes || []), n]; openNote = n.id; } }
+        listNotes();
       }
       drawNotes();
     };
@@ -465,7 +481,7 @@ export function layoutScreen(node, route) {
     threshold: 3,
     filter: e => {
       labHit = null;
-      if (e.target.closest('.lay-tools,.lay-edit')) return false;
+      if (e.target.closest('.lay-tools,.lay-edit,.lay-n')) return false; // an open note handles its own presses
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // commit a value being typed, while its fixture is still selected
       closeNote();
       const at = q => e.target.closest(`[data-${q}]`), num = (q, a) => +at(q).dataset[a];
@@ -592,7 +608,7 @@ export function layoutScreen(node, route) {
         <button class="pill flat sm lay-storeshape" data-shape-store>${icon('move-diagonal')} Change the store's shape</button>
         <div class="lay-warn"></div>
         <div class="mut lay-note">Type sizes like <b>12 ft 6 in</b>, <b>150 in</b> or <b>380 cm</b>. Click a fixture to change, turn or copy it, drag it to move it. Click a name or size on the drawing to type over it. To write a note, double-click an empty spot or press <b>Write a note</b> and click anywhere. <b>Draw</b> adds curved or straight walls and shelves.</div>
-        ${(plan.notes || []).length ? `<div class="lay-sub">Comments</div><div class="alist">${plan.notes.map((n, i) => `<button class="arow lay-cm" data-cm="${esc(n.id)}"><span class="lay-num">${i + 1}</span><span>${esc(n.text.split('\n')[0])}${n.text.includes('\n') ? ' …' : ''}</span></button>`).join('')}</div>` : ''}
+        <div data-cms></div>
         <div class="lay-sub">On this layout</div>
         <div class="alist">${plan.items.map(i => `<button class="arow" data-hit="${esc(i.id)}"><span class="lbl">${esc(titleOf(plan, i))}${isShelving(i) && i.name ? ` <span class="mut">${esc(i.name)}</span>` : ''}</span><span class="mut" style="font-size:13px">${itemPics && itemPics.of(i).length ? `${icon('image')} ` : ''}${L(runLen(i))}${gmark(markOf(st, i))}</span></button>`).join('')}${(plan.draws || []).map(o => `<button class="arow" data-line="${esc(o.id)}"><span class="lbl">${esc(o.name || `Drawn ${DRAW_KINDS[o.kind].label.toLowerCase()}`)}</span><span class="mut" style="font-size:13px">${L(Math.round(drawLen(o) / 2.54) * 2.54)}</span></button>`).join('')}</div>
         <div class="mut lay-state"></div>`;
@@ -640,7 +656,8 @@ export function layoutScreen(node, route) {
     }));
     $$('[data-pick]', side).forEach(s => s.addEventListener('change', () => { if (s.dataset.pick === 'goods') { setGoods(item(), s.value); return; } base.hist.push(); item()[s.dataset.pick] = s.value; draw(); if (s.dataset.pick === 'at') panel(); }));
     if (it && !shaping) { showPics(); showNow(); }
-    $$('[data-cm]', side).forEach(b => b.addEventListener('click', () => { showNote(b.dataset.cm); const s = spot(plan.notes.find(n => n.id === openNote)); if (s && s.it) revealItem(s.it); else if (s) reveal(s.x, s.y); }));
+    const cms = $('[data-cms]', side);
+    if (cms) { cms.addEventListener('mousedown', e => e.preventDefault()); listNotes(); } // same reason as on the note itself
     $$('[data-line]', side).forEach(b => b.addEventListener('click', () => { dsel = b.dataset.line; draw(); panel(); const p = drawPoints(line()); reveal(...p[Math.floor(p.length / 2)]); }));
     $$('[data-kind]', side).forEach(b => {
       const k = b.dataset.kind;
