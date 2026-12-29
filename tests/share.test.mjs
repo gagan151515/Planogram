@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shareOut, tilesFor, salesOf, tilesNamed, oneMore, oneLess, countOf } from '../js/share.js';
+import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf } from '../js/share.js';
 import { fillByPlan } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
@@ -20,13 +20,6 @@ test('cooler, dry and frozen each count only their own items, for one store', ()
   assert.deepEqual(salesOf(rows, 1, 'frozen').map(c => [c.name, c.sales]), [['Dessert', 1]]);
 });
 test('categories of one main category stay together', () => assert.equal(tilesFor(cats, 10).join(''), 'aaaaaccbbb'));
-test('an aisle gets the categories in its name first, and the numbers stay the same', () => {
-  const dry = [['Baked Goods', 5], ['Snacks Sweet', 4], ['Beverage', 3]].map(([key, sales]) => ({ key, cat: key, sales }));
-  const t = tilesNamed(dry, [['Pop (map 24)', 4], ['Map 23', 4], ['Bread wall', 4]]);
-  assert.deepEqual(t.slice(0, 3), ['Beverage', 'Beverage', 'Beverage']);
-  assert.deepEqual(t.slice(8), Array(4).fill('Baked Goods'));
-  assert.deepEqual(t.slice().sort(), tilesFor(dry, 12).sort());
-});
 test('one shelf more takes an empty one first, then from the category most over its share', () => {
   assert.equal(oneMore(['a', '', 'b', 'c'], cats, 'b').join(), 'a,b,b,c');
   const t = oneMore(tilesFor(cats, 10), cats, 'b');

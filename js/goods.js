@@ -74,6 +74,7 @@ export function brandsOf(names) {
     let k = 1;
     while (k < Math.min(4, w.length - 1)) {
       const at = next.get(w.slice(0, k).join(' ').toLowerCase()), on = next.get(w.slice(0, k + 1).join(' ').toLowerCase());
+      if (!at || !on) break; // a name that is not in the list
       const joins = /^(&|and|of|the|de|la)$/i, small = joins.test(w[k]) || joins.test(w[k - 1]);
       // go on while (nearly) every name that starts like this has the same next word
       if (small || (at.n > 2 && on.n / at.n >= .75) || (on.n > 3 && at.after.size <= at.n * .2)) k++; else break;

@@ -38,25 +38,6 @@ export function tilesFor(cats, n) {
   return mains.flatMap(m => cats.flatMap((c, i) => (c.cat === m ? Array(nums[i]).fill(c.key) : [])));
 }
 
-// What an aisle is called says what belongs in it ("Pop", "Cookies, pasta"). GUESS: these words, from the names in use now.
-const NAMED = {
-  Beverage: /\b(pop|drinks?|juice|water|coffee|tea|beverages?)\b/i, 'Snacks Sweet': /\b(cookies?|candy|chocolate|sweets?)\b/i, 'Pasta, Noodles & Grains': /\b(pasta|noodles?|rice|grains?)\b/i,
-  'Canned, Dried & Pickled': /\b(tomato(es)?|canned|cans|pickles?|soup|beans?)\b/i, Baking: /\b(flour|baking)\b/i, Breakfast: /\b(pb&j|cereals?|jam|breakfast|granola)\b/i, Condiment: /\b(sauces?|dressings?|condiments?|spices?)\b/i,
-  Household: /\b(household|cleaning)\b/i, 'Baked Goods': /\b(bread|bakery|buns?)\b/i, 'Snacks Plain & Salty': /\b(nuts?|chips|crackers?)\b/i, 'Oil, Vinegar & Cooking Wine': /\b(oils?|vinegar)\b/i, Pet: /\bpets?\b/i,
-  'Chilled Dairy|Cheese': /\bcheese\b/i,
-};
-// Same numbers as tilesFor, but an aisle first gets the categories in its name, evenly. What is left fills the rest in order.
-// spots: [[title, number of shelves]]
-export function tilesNamed(cats, spots) {
-  const left = tilesFor(cats, spots.reduce((t, s) => t + s[1], 0)), take = (key, n) => { const i = left.indexOf(key); return i < 0 ? [] : left.splice(i, Math.min(n, countOf(left, key))); };
-  const named = spots.map(([title, n]) => {
-    const out = [], hits = cats.filter(c => NAMED[c.key] && NAMED[c.key].test(title));
-    hits.forEach((c, i) => out.push(...take(c.key, Math.ceil((n - out.length) / (hits.length - i)))));
-    return out;
-  });
-  return spots.flatMap(([, n], i) => [...named[i], ...left.splice(0, n - named[i].length)]);
-}
-
 // The shelves of a store that hold cooler, dry or frozen items: [{ id, title, on, lies, secs: [{ name, w, src, shelves }] }].
 // shelves are the store's own, src the section they are in. on: takes part unless someone picks otherwise. lies: items lie flat in a freezer.
 export function unitsOf(st, scope) {
@@ -89,7 +70,7 @@ export function planOf(st, scope, cats) {
   const p = st.salesPlan && st.salesPlan[scope] || {}, units = unitsOf(st, scope), picked = units.filter(u => (p.pick ? p.pick.includes(u.id) : u.on));
   const slots = picked.flatMap(u => u.secs.flatMap(s => s.shelves.map(sh => ({ u, s, sh })))), known = new Set(cats.map(c => c.key));
   const byHand = !!p.tiles && p.tiles.length === slots.length; // the layout got other shelves since: the sales decide again
-  return { units, picked, slots, byHand, tiles: byHand ? p.tiles.map(k => (known.has(k) ? k : '')) : tilesNamed(cats, picked.map(u => [u.title, u.secs.reduce((t, s) => t + s.shelves.length, 0)])) };
+  return { units, picked, slots, byHand, tiles: byHand ? p.tiles.map(k => (known.has(k) ? k : '')) : tilesFor(cats, slots.length) };
 }
 export const countOf = (tiles, key) => tiles.reduce((t, k) => t + (k === key), 0);
 

@@ -5,7 +5,7 @@ import { $$, el } from './util.js';
 const LINKS = [
   ['#/', 'store', 'All stores', ['home', 'map', 'layout', 'aisle', 'end', 'island', 'cooler', 'multideck', 'sales']],
   ['#/endcap', 'endcaps', 'Endcaps', ['endcap', 'history']],
-  ['#/items', 'shopping-bag', 'Products', ['items', 'fix']],
+  ['#/items', 'shopping-bag', 'Products', ['items', 'fix', 'advice']],
   ['#/ideas', 'flask-conical', 'Future ideas', ['ideas']],
 ];
 let rail = null;
