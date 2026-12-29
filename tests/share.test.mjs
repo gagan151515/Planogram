@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf } from '../js/share.js';
-import { fillByPlan } from '../js/autofill.js';
+import { fillByPlan, facingsBySales } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
 const row = (cat, sub, sales) => ['1', 'x', cat, sub, [1, 0], sales, 1];
@@ -36,4 +36,10 @@ test('filling keeps every shelf to its own category and within its width', () =>
   assert.deepEqual(s.shelves.map(sh => [...new Set(sh.blocks.map(b => b.id))].join()), ['m1', 'kept', 'e1', 'e1', '']);
   s.shelves.forEach((sh, i) => { if (i !== 1) assert.ok(sh.blocks.reduce((t, b) => t + P[b.id].w * b.f, 0) <= 100); });
   assert.equal(r.bare, 0);
+});
+test('facings follow the sales: twice the units is about twice the facings, slow items stay at 1', () => {
+  [['x', 20], ['y', 10], ['z', 1]].forEach(([id]) => { P[id] = { id, name: id, w: 10, h: 20 }; });
+  const sold = { x: 200, y: 100, z: 5 };
+  assert.deepEqual(facingsBySales(['x', 'y', 'z'], 130, id => sold[id]), { x: 8, y: 4, z: 1 });
+  assert.deepEqual(facingsBySales(['x', 'y'], 60, id => sold[id], () => 2), { x: 4, y: 2 }); // over one shelf each, only because there is room
 });
