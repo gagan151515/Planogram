@@ -117,7 +117,7 @@ async function transition(prev, next, ctx) {
     const t = typeof ctx.toRect === 'function' ? ctx.toRect(next.node) : ctx.toRect;
     animate(next.node, [{ opacity: 0 }, { opacity: 1 }], 240, { delay: 40 });
     prev.node.querySelectorAll('.side-panel,.top').forEach(n => animate(n, [{ opacity: 1 }, { opacity: 0 }], 180));
-    if (t) await animate(card, [{ transform: 'none' }, { transform: `translate(${t.left - r.left}px,${t.top - r.top}px) scale(${t.width / r.width},${t.height / r.height})`, opacity: .4 }], T, zoom);
+    if (t) await animate(card, [{ transform: 'none' }, { transform: `translate(${t.left - r.left}px,${t.top - r.top}px) scale(${t.width / r.width},${t.height / r.height})`, opacity: 0 }], T, zoom);
     else await animate(prev.node, [{ opacity: 1 }, { opacity: 0 }], 250);
   } else if (ctx.kind === 'zoom-in' && ctx.focus) {
     // map zooms into the chosen aisle side while the shelves fade in

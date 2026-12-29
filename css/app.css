@@ -22,7 +22,7 @@ input,select{font:inherit;color:inherit}
 .mut{color:var(--mut)}
 #app{position:fixed;inset:0;overflow:hidden}
 .screen{position:absolute;inset:0;overflow:hidden;contain:layout paint}
-.screen.over{background:var(--bg)}
+.screen.over,.screen.home.over{background-color:var(--bg)}
 
 /* icon strip on the left of every page (js/rail.js) */
 .railed #app{left:64px}
