@@ -49,6 +49,16 @@ export function setAbove(aisle, n) {
   return true;
 }
 
+// Once: the glass coolers of LFM Pitt Meadows are glass freezers. Its open coolers, counter and islands stay as they are.
+export function glassFreezers(st) {
+  if (st.id !== 's3' || !st.plan || st.glassIce) return false;
+  [st.planDraft, st.plan].forEach(plan => plan && plan.items.filter(it => it.kind === 'cooler').forEach(it => {
+    it.goods = 'frozen'; it.name = (it.name || 'Glass freezer').replace(/cooler/i, m => (m[0] === 'C' ? 'Freezer' : 'freezer'));
+  }));
+  st.cooler.doors.forEach(d => { d.zone = 'Frozen'; });
+  return st.glassIce = true;
+}
+
 // Once per frozen island: it was drawn as one long freezer. In the store it is separate units on both long sides, one
 // more turned sideways across each end, and 2 dry shelves over the units in the middle. capD on the layout item says it is done.
 // Its products move along: what no longer fits on the freezers of a side goes in the unit at that end.
