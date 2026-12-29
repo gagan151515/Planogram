@@ -13,6 +13,7 @@ const from = () => {
   const q = {
     select: () => q, not: () => q,
     insert: r => { op = 'insert'; row = r; return q; },
+    upsert: r => { put(r); return Promise.resolve({ error: null }); },
     update: r => { op = 'update'; row = r; return q; },
     eq: (col, v) => { tests.push(r => r[col] === v); return q; },
     in: (col, vs) => { tests.push(r => vs.includes(r[col])); return q; },
@@ -31,7 +32,7 @@ const from = () => {
   return q;
 };
 globalThis.window = { supabase: { createClient: () => ({ from }) } };
-const { loadState, saveState, flush, queueMail, onStatus, clashes, keepMine, isStale } = await import('../js/storage.js');
+const { loadState, saveState, flush, queueMail, onStatus, clashes, keepMine, isStale, loadAdvice, saveAdvice, isAdvice } = await import('../js/storage.js');
 const { localDay } = await import('../js/util.js');
 
 const store = id => ({ id, name: id, aisles: [{ num: 1, name: '', sides: { A: [], B: [] } }], cooler: { doors: [] } });
@@ -90,4 +91,13 @@ test('the evening is still today', () => {
   process.env.TZ = 'America/Vancouver';
   assert.equal(localDay(new Date('2026-12-29T03:00:00Z')), '2026-12-28');
   if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+});
+
+test('sales advice: a good file is saved for all staff, any other file is refused', async () => {
+  const good = { info: { total: 2, best: 1, stopShare: .1, slowShare: .1 }, rows: [{ g: 'stop', plu: '1', name: 'A', cat: '', sub: '', do: 'Take out', why: '', tone: 2, sales: 5, u: Array(12).fill(1), st: [0] }] };
+  assert.equal(await loadAdvice(), null);
+  await saveAdvice(good);
+  assert.ok(isAdvice(await loadAdvice()));
+  for (const bad of [null, {}, { items: [] }, { ...good, rows: [] }, { ...good, rows: [{ ...good.rows[0], sales: '<img>' }] }, { ...good, rows: [{ ...good.rows[0], tone: '"x' }] }]) await assert.rejects(saveAdvice(bad));
+  delete db['feed:advice'];
 });
