@@ -36,6 +36,7 @@ export function pickForShelves(ids, secs, store, fill, facings) {
 }
 
 const wide = id => P[id] ? P[id].w : 10;
+const single = id => !!P[id] && P[id].sub === 'Eggs'; // eggs always get one facing, stacked. More only by hand
 // flow: the sections are one connected shelf. false: doors, each on its own. Not given: an endcap, everything on it counts.
 const placedOn = (holder, flow) => new Set(Object.values(holder.sides).flatMap(ss => flow == null ? ss.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (flow ? [ss] : ss.map(s => [s])).flatMap(l => idsOn(l, wide))));
 
@@ -71,7 +72,7 @@ export function fillSecs(secs, ids, { clear = false } = {}) {
     for (let grew = true; grew;) {
       grew = false;
       for (const b of bs) {
-        if (b.f >= 8) continue;
+        if (b.f >= 8 || single(b.id)) continue;
         if (shelfUsed(sh) + P[b.id].w <= sec.w * TARGET) { b.f++; extra++; grew = true; }
       }
     }
@@ -90,7 +91,7 @@ export function fillSecs(secs, ids, { clear = false } = {}) {
 // Sections that already have products are left as they are.
 export function fillRetail(secs, ids, { clear = false } = {}) {
   if (clear) secs.forEach(sec => sec.shelves.forEach(sh => { sh.blocks = []; }));
-  const MINF = 2;
+  const minf = p => (single(p.id) ? 1 : 2);
   // brand groups, in the given order (category, then brand)
   const groups = [];
   ids.forEach(id => { const p = P[id]; if (!p) return; const g = groups[groups.length - 1]; if (g && g.brand === (p.brand || p.name) && g.cat === kindOf(p)) g.items.push(p); else groups.push({ brand: p.brand || p.name, cat: kindOf(p), items: [p] }); });
@@ -111,11 +112,11 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   let si = 0, usedW = 0;
   const nOf = sec => sec.shelves.length;
   // spread the blocks over all the empty sections, not just the first ones
-  const colNeed = g => Math.max(Math.max(...g.items.map(p => p.w * MINF)), g.items.reduce((t, p) => t + p.w * MINF, 0) / nSh * 1.08);
+  const colNeed = g => Math.max(Math.max(...g.items.map(p => p.w * minf(p))), g.items.reduce((t, p) => t + p.w * minf(p), 0) / nSh * 1.08);
   const share = free.length ? groups.reduce((t, g) => t + colNeed(g), 0) / free.length : 0;
   // split items into n shelf rows, bottom row first (items are tallest first, so tall ones go low)
   const chunk = (items, n) => { const rows = Array.from({ length: n }, () => []); const per = Math.ceil(items.length / n); items.forEach((p, i) => rows[n - 1 - Math.min(n - 1, Math.floor(i / per))].push(p)); return rows; };
-  const rowW = row => row.reduce((t, p) => t + p.w * MINF, 0);
+  const rowW = row => row.reduce((t, p) => t + p.w * minf(p), 0);
   const queue = groups.map(g => g.items.filter(p => { const ok = free.length && free[0].shelves.some(sh => stackFits(p, sh, 1)); if (!ok) left.push(p); return ok; })).filter(x => x.length);
   while (queue.length) {
     const items = queue.shift();
@@ -127,7 +128,7 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
     if (items[0].w > sec.w) { left.push(...items); continue; }
     // an item too tall for its row moves down to the first row it fits
     for (let r = 0; r < n; r++) rows[r] = rows[r].filter(p => { if (stackFits(p, sec.shelves[r], 1)) return true; for (let q = r + 1; q < n; q++) if (stackFits(p, sec.shelves[q], 1)) { rows[q].push(p); return false; } left.push(p); return false; });
-    cols.push({ sec, w, segs: rows.map(row => row.map(p => ({ id: p.id, f: need > cap ? 1 : MINF }))) });
+    cols.push({ sec, w, segs: rows.map(row => row.map(p => ({ id: p.id, f: need > cap ? 1 : minf(p) }))) });
     usedW += w;
   }
   // 5) widen the columns evenly so each section ends up about 95% full, then add facings to match
@@ -141,14 +142,14 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
         grew = false;
         for (const b of seg) {
           const used = seg.reduce((t, x) => t + P[x.id].w * x.f, 0);
-          if (b.f < 24 && used + P[b.id].w <= c.w) { b.f++; grew = true; }
+          if (b.f < 24 && !single(b.id) && used + P[b.id].w <= c.w) { b.f++; grew = true; }
         }
       }
     }));
     sec.shelves.forEach((sh, r) => {
       sh.blocks = cs.flatMap(c => c.segs[r]);
       // a shelf with gaps (a small block above) shares the spare room among its products
-      for (let grew = true; grew;) { grew = false; for (const b of sh.blocks) if (b.f < 24 && shelfUsed(sh) + P[b.id].w <= sec.w * TARGET) { b.f++; grew = true; } }
+      for (let grew = true; grew;) { grew = false; for (const b of sh.blocks) if (b.f < 24 && !single(b.id) && shelfUsed(sh) + P[b.id].w <= sec.w * TARGET) { b.f++; grew = true; } }
       sh.blocks.forEach(b => { placed++; facings += b.f; });
     });
   });
@@ -168,6 +169,7 @@ export function stackOf(p, sh) {
 // No product stands in two places, and no shelf stays empty while there are products for it. An empty shelf gets, in this order: products
 // without a place of the kind that is already in the section, half of the products of a fuller shelf in the section, other products without a
 // place, half of any fuller shelf. Shelves that are not full yet get more facings, by sales.
+// A shelf with only eggs has one facing of each: the room that is left gets other products too.
 // Then what can be stacked is stacked. flat: shelves where things lie, not stacked.
 // ids: products without a place. shelves: the ones to look at. Returns the facings added and the products placed.
 export function fillBare(secs, ids, store, shelves, flat = new Set()) {
@@ -176,20 +178,20 @@ export function fillBare(secs, ids, store, shelves, flat = new Set()) {
   let kinds = new Set(), placed = 0;
   secs.forEach(s => {
     const on = s.shelves.flatMap(sh => sh.blocks.map(b => P[b.id]).filter(Boolean).map(kindOf)); if (on.length) kinds = new Set(on);
-    s.shelves.filter(sh => shelves.has(sh) && !sh.blocks.length).forEach(sh => {
-      const cap = wideOf(s, sh) * TARGET, ok = id => P[id] && P[id].w <= cap && stackFits(P[id], sh, 1);
-      const take = l => { let w = 0; const got = l.filter(ok).slice(0, 3).filter(id => (w += P[id].w) <= cap); got.forEach(id => { sh.blocks.push({ id, f: 1 }); free.splice(free.indexOf(id), 1); placed++; }); return got.length; };
+    s.shelves.filter(sh => shelves.has(sh) && sh.blocks.every(b => single(b.id)) && shelfUsed(sh) < wideOf(s, sh) * .8).forEach(sh => {
+      const eggs = sh.blocks.length, cap = wideOf(s, sh) * TARGET, room = () => cap - shelfUsed(sh), ok = id => P[id] && P[id].w <= room() && stackFits(P[id], sh, 1);
+      const take = l => { const max = room(); let w = 0; const got = l.filter(ok).slice(0, 3).filter(id => (w += P[id].w) <= max); got.forEach(id => { sh.blocks.push({ id, f: 1 }); free.splice(free.indexOf(id), 1); placed++; }); return got.length; };
       const share = of => {
-        const from = of.filter(x => shelves.has(x) && x.blocks.length > 1 && x.blocks.some(b => ok(b.id))).sort((a, b) => b.blocks.length - a.blocks.length)[0]; if (!from) return 0;
-        let w = 0; const move = from.blocks.filter(b => ok(b.id)).slice(-Math.floor(from.blocks.length / 2)).filter(b => (w += P[b.id].w) <= cap);
-        from.blocks = from.blocks.filter(b => !move.includes(b)); sh.blocks = move.map(b => ({ ...b, f: 1 })); return move.length;
+        const from = of.filter(x => x !== sh && shelves.has(x) && x.blocks.length > 1 && x.blocks.some(b => ok(b.id) && !single(b.id))).sort((a, b) => b.blocks.length - a.blocks.length)[0]; if (!from) return 0;
+        const max = room(); let w = 0; const move = from.blocks.filter(b => ok(b.id) && !single(b.id)).slice(-Math.floor(from.blocks.length / 2)).filter(b => (w += P[b.id].w) <= max);
+        from.blocks = from.blocks.filter(b => !move.includes(b)); sh.blocks.push(...move.map(b => ({ ...b, f: 1 }))); return move.length;
       };
-      take(free.filter(id => kinds.has(kindOf(P[id])))) || share(s.shelves) || take(free) || share(secs.flatMap(x => x.shelves));
+      take(free.filter(id => kinds.has(kindOf(P[id])) && !(eggs && single(id)))) || (eggs ? take(free) || share(s.shelves) : share(s.shelves) || take(free)) || share(secs.flatMap(x => x.shelves));
     });
   });
   const high = (b, sh) => (flat.has(sh) ? 1 : stackOf(P[b.id], sh));
   secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => {
-    for (let b; (b = sh.blocks.filter(q => P[q.id] && shelfUsed(sh) + P[q.id].w <= wideOf(s, sh) * TARGET).sort((p, q) => sold(q.id) / q.f / high(q, sh) - sold(p.id) / p.f / high(p, sh))[0]);) b.f++;
+    for (let b; (b = sh.blocks.filter(q => P[q.id] && !single(q.id) && shelfUsed(sh) + P[q.id].w <= wideOf(s, sh) * TARGET).sort((p, q) => sold(q.id) / q.f / high(q, sh) - sold(p.id) / p.f / high(p, sh))[0]);) b.f++;
     sh.blocks.forEach(b => { const n = high(b, sh); if (n > 1) b.s = n; else delete b.s; });
   }));
   return { facings: count() - was, placed };
@@ -200,7 +202,7 @@ export function facingsBySales(ids, room, soldOf, most = () => 24) {
   const f = {}; let left = room;
   ids.forEach(id => { f[id] = 1; left -= P[id].w; });
   for (let times = 1; ;) { // first no item gets more than one full shelf. Is there room after that, they get another
-    const can = ids.filter(id => P[id].w <= left), next = can.filter(id => f[id] < most(id) * times).sort((a, b) => soldOf(b) / f[b] - soldOf(a) / f[a])[0];
+    const can = ids.filter(id => !single(id) && P[id].w <= left), next = can.filter(id => f[id] < most(id) * times).sort((a, b) => soldOf(b) / f[b] - soldOf(a) / f[a])[0];
     if (next) { f[next]++; left -= P[next].w; } else if (can.length) times++; else return f;
   }
 }
@@ -220,17 +222,18 @@ export function fillByPlan(slots, scope, store, taken, spread) {
     const ok = free.filter(id => keyOf(P[id].cat, P[id].sub, scope) === key && shelves.some(s => P[id].w <= s.w && stackFits(P[id], s, 1)));
     const most = Math.ceil(ok.length * Math.min(1, mine.length / (spread ? spread(key) || 1 : mine.length)));
     let used = 0;
-    const list = ok.slice(0, most).filter((id, n) => (used += P[id].w) <= room * VARIETY || n < mine.length);
+    const list = ok.slice(0, most).filter((id, n) => (used += P[id].w * (single(id) ? VARIETY : 1)) <= room * VARIETY || n < mine.length);
     const f = facingsBySales(list, room, id => sold(id) / stackOf(P[id], low), id => Math.max(1, Math.floor(widest / P[id].w))), brand = id => P[id].brand || P[id].name, sales = {};
     list.forEach(id => { sales[brand(id)] = (sales[brand(id)] || 0) + sold(id); });
     // brand by brand, and what is alike side by side. Each shelf takes the next ones until their facings fill it.
     let queue = list.slice().sort((a, b) => sales[brand(b)] - sales[brand(a)] || brand(a).localeCompare(brand(b)) || alike(P[a]).localeCompare(alike(P[b])) || sold(b) - sold(a));
     let want = queue.reduce((t, id) => t + P[id].w * f[id], 0), space = room;
     shelves.forEach((s, i) => {
-      const goal = want * s.w / space, on = []; let w = 0, min = 0;
+      const goal = single(queue[0]) ? Infinity : want * s.w / space, on = []; // eggs don't get wider: fill shelf after shelf
+      let w = 0, min = 0;
       for (const id of queue) {
         const p = P[id], x = p.w * f[id];
-        if (on.length && (w + x / 2 > goal || queue.length - on.length <= shelves.length - 1 - i)) break;
+        if (on.length && (w + x / 2 > goal || !single(id) && queue.length - on.length <= shelves.length - 1 - i)) break;
         if (stackFits(p, s, 1) && min + p.w <= s.w) { on.push(id); w += x; min += p.w; }
       }
       queue = queue.filter(id => !on.includes(id)); want -= w; space -= s.w;
