@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runsOf, placeRow, rowUsed, coverOf, overRows, trimRows, flowFill, cutRows, idsOn } from '../js/flow.js';
+import { runsOf, placeRow, rowUsed, coverOf, overRows, trimRows, flowFill, cutRows, idsOn, holdRow } from '../js/flow.js';
 
 const W = { a: 10, b: 20 }, width = id => W[id];
 const sec = (blocks, h = 34) => ({ w: 100, shelves: [{ h, blocks: blocks.map(([id, f]) => ({ id, f })) }] });
@@ -27,6 +27,16 @@ test('a product dropped first in a section stays at its left edge, unless the sp
   assert.equal(xs([sec([['a', 12]]), drop(sec([['b', 1]]))])[1], 120);
   assert.deepEqual(xs([sec([['a', 9]]), drop(sec([['b', 1]])), sec([['a', 10]])]), [0, 100, 200]);
   assert.equal(xs([sec([['a', 9]]), drop(sec([['a', 11]]))])[1], 90);
+});
+
+test('when a section changes, the sections next to it stay where they are until its facings reach them', () => {
+  const s = [sec([['a', 9]]), sec([['b', 1], ['a', 2]]), sec([['a', 3]])], first = q => s[q].shelves[0].blocks, change = f => { const keep = holdRow(s, [0, 1, 2], 0, width); f(); keep(); return xs(s); };
+  assert.deepEqual(xs(s), [0, 90, 200]);
+  assert.deepEqual(change(() => { first(0)[0].f = 4; }), [0, 90, 200]);
+  assert.deepEqual(change(() => { first(0)[0].f = 12; }), [0, 120, 200]);
+  assert.deepEqual(change(() => { first(0)[0].f = 11; }), [0, 120, 200]);
+  assert.deepEqual(change(() => { first(1).shift(); }), [0, 120, 200]);
+  assert.deepEqual(change(() => { first(0).length = 0; }).slice(1), [120, 200]);
 });
 
 test('products move toward the start when the end of the aisle is reached, so everything that fits is shown', () => {
