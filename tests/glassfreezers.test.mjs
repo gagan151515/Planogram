@@ -15,3 +15,11 @@ test('only the glass coolers of Pitt Meadows become freezers, once, and products
   assert.equal(st.plan.items[0].goods, 'cooler');
   assert.equal(glassFreezers(store('s4')), false);
 });
+test('a service counter that is off is left out, and the other coolers keep their numbers and sections', () => {
+  const it = (id, name) => ({ id, kind: 'multideck', name, n: 1 }), A = [{ shelves: [] }, { shelves: [] }];
+  const st = { ...store('s4'), plan: { items: [it('f1', 'Deli counter'), it('f2', 'Open cooler')] }, multideck: { sides: { A } } };
+  st.plan.items.forEach(x => { x.idle = true; }); // an open cooler has no switch, so it stays
+  const l = fixturesOf(st);
+  assert.deepEqual(l.map(f => [f.title, f.no]), [['Open cooler', 2]]);
+  assert.equal(l[0].secs()[0], A[1]);
+});

@@ -4,7 +4,7 @@
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, isFrozen, iceCode, lookOf, dryTop, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, sectionNo, runLen, fmtLen } from './plan.js';
+import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, isFrozen, iceCode, lookOf, isOff, dryTop, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, sectionNo, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
 import { cornersOf, inside, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
@@ -49,9 +49,9 @@ export function sheetSvg(plan, W, H, name, o = {}) {
   const X = v => ox + v * k, Y = v => oy + v * k, all = { x: 0, y: 0, w: plan.w, h: plan.d }, line = l => l.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(2)},${Y(p.y).toFixed(2)}`).join(' '), path = (shape, b, attr) => `<path d="${outlinePath(cornersOf(shape, b), X, Y)}" ${attr}/>`;
   s += plan.shape ? path(plan.shape, all, `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`) : rect(px(all), `fill="#fff" stroke="${INK}" stroke-width="3" data-floor`);
   plan.items.forEach(it => {
-    const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = COOL.includes(it.kind) ? it.kind : '';
+    const b = px(body(it)), no = it.kind === 'aisle' ? aisleNo(plan, it) : 0, goes = COOL.includes(it.kind) ? it.kind : '', off = isOff(it), open = live && !off;
     const cold = goes || (no && lookOf(it) === 'freezer'), fill = cold ? COLD : it.kind === 'entrance' ? RED : '#fff';
-    s += `<g data-item="${esc(it.id)}"${no ? ` data-aisle="${no}"` : ''}${live && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(x => x.kind === goes).indexOf(it) + 1}"` : ''}>`;
+    s += `<g data-item="${esc(it.id)}"${off ? ' opacity=".35"' : ''}${no ? ` data-aisle="${no}"` : ''}${open && goes ? ` class="zone" data-go="${goes}" data-no="${plan.items.filter(x => x.kind === goes).indexOf(it) + 1}"` : ''}>`;
     const end = (r, key, code, back = '#fff', edge = INK) => {
       const e = live && o.ends && o.ends[key];
       s += rect(r, `fill="${e && e.promo ? RED : back}" stroke="${e && e.promo ? RED : edge}" stroke-width="1.1"${e ? ` class="ecspot" data-end="${key}" style="cursor:pointer"` : ''}`);
@@ -69,16 +69,16 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     if (it.kind === 'corner') s += `<path d="${cornerPath(it, b.x, b.y, b.w, b.h)}" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="fx"/>`;
     else if (isBend(it)) s += `<path d="${line(bendPoly(it))}Z" fill="${fill}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" class="aisle-body" data-fill="${fill}" data-line="${INK}"/>`;
     else if (isle) {
-      s += rect(b, `fill="${isle === 'cheese' ? COLD : '#f3e6cf'}" stroke="${INK}" stroke-width="1.1" class="${live ? 'ecspot' : 'fx'}" data-island="${esc(it.id)}"${live ? ' style="cursor:pointer"' : ''}`);
+      s += rect(b, `fill="${isle === 'cheese' ? COLD : '#f3e6cf'}" stroke="${INK}" stroke-width="1.1" class="${open ? 'ecspot' : 'fx'}"${off ? '' : ` data-island="${esc(it.id)}"`}${open ? ' style="cursor:pointer"' : ''}`);
       // its four sides, like a roof seen from above: each one opens on its own
       const m = Math.min(b.w, b.h), at = (l, tp, r, bt) => [[b.x + l, b.y + tp], [b.x + b.w - r, b.y + tp], [b.x + b.w - r, b.y + b.h - bt], [b.x + l, b.y + b.h - bt]];
       const c = at(0, 0, 0, 0), n = top ? [[top.x, top.y], [top.x + top.w, top.y], [top.x + top.w, top.y + top.h], [top.x, top.y + top.h]] : at(m * .24, m * .24, m * .24, m * .24), h = at(m / 2, m / 2, m / 2, m / 2);
       s += `<path d="${c.map((q, i) => `M${q}L${n[i]}`).join('')}${top ? '' : `M${n.join('L')}Z`}" fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"/>`;
-      if (live) s += (it.v ? 'CBDA' : 'ADBC').split('').map((q, i) => `<path d="M${[c[i], c[(i + 1) % 4], h[(i + 1) % 4], h[i]].join('L')}Z" class="dryspot" data-island="${esc(it.id)}" data-side="${q}"/>`).join('');
+      if (open) s += (it.v ? 'CBDA' : 'ADBC').split('').map((q, i) => `<path d="M${[c[i], c[(i + 1) % 4], h[(i + 1) % 4], h[i]].join('L')}Z" class="dryspot" data-island="${esc(it.id)}" data-side="${q}"/>`).join('');
     }
     else if (it.shape) s += path(it.shape, body(it), `fill="${fill}" stroke="#a39a8c" stroke-width=".8" class="fx"`);
     else s += rect(b, `fill="${fill}" stroke="${isShelving(it) ? INK : '#a39a8c'}" stroke-width="${isShelving(it) ? 1.1 : .8}" ${no ? `class="aisle-body" data-fill="${fill}" data-line="${INK}"` : 'class="fx"'}`);
-    if (isle && top) s += dryStrip(top, () => live ? rect(top, `class="dryspot" data-island="${esc(it.id)}" data-part="dry"`) : '');
+    if (isle && top) s += dryStrip(top, () => open ? rect(top, `class="dryspot" data-island="${esc(it.id)}" data-part="dry"`) : '');
     if (isShelving(it)) {
       if (isBend(it)) {
         // its code goes in the box between the back corner and the middle of the front
@@ -107,7 +107,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     if (isShelving(it) || isle) {
       // name on the floor beside it: the first clear place, else no name
       // in the editor an aisle without a name shows an empty box, to click and type in
-      const own = it.name || (no || isle ? '' : titleOf(plan, it)), t = (own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
+      const own = it.name || (no || isle ? '' : titleOf(plan, it)), t = (live && off ? `${it.name || titleOf(plan, it)} · off` : own || (live ? '' : 'Type a name')).toUpperCase(), size = isBend(it) ? `${fmtLen(Math.round(bendLen(it) / 2.54) * 2.54, o.unit)} front` : `${fmtLen(runLen(it), o.unit)}${it.capD ? ' + 2 ends' : ''} × ${fmtLen(it.dep, o.unit)}`, all = px(bounds(it));
       // no clear place at that size: smaller in the editor, where you can zoom in, so every aisle has a label to type on
       const find = (q, far = 0) => {
         const w = (Math.max(t.length * 5.9, size.length * 3.9) + 4) * q, h = (t ? 19 : 9) * q, cx = all.x + all.w / 2, cy = all.y + all.h / 2, gap = 2 * q + far;
@@ -133,7 +133,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     } else if (it.kind === 'corner') { /* the outline says enough, a label does not fit in it */ }
     else if (it.kind === 'entrance') names.push(doorName(it, b));
     else s += label(it.shape ? shapeLabel(it, titleOf(plan, it)) : b, titleOf(plan, it).toUpperCase(), 10, 'font-weight="600"', 4, .72);
-    const mark = o.mark && o.mark(it); // red: a size is still a guess, green: all sizes checked
+    const mark = !(live && off) && o.mark && o.mark(it); // red: a size is still a guess, green: all sizes checked
     if (mark) { const c = px(bounds(it)); names.push(`<g transform="translate(${c.x},${c.y})" class="lay-mark" data-mark="${esc(it.id)}">${live ? '' : `<title>${mark === 'ok' ? 'Sizes checked. Click to mark them as a guess again' : 'A size here is still a guess. Click when the sizes are right'}</title><circle r="11" fill="transparent"/>`}<circle r="${live ? 7 : 6.5}" fill="${mark === 'ok' ? '#3f7d3a' : '#d3232f'}" stroke="#fff" stroke-width="1.2"/><path d="${mark === 'ok' ? 'M-2.9.2L-.8 2.3L3-2.2' : 'M0-3.7V.9M0 3.1V3.2'}" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>`); }
     s += '</g>';
   });

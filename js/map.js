@@ -7,7 +7,7 @@ import { fixturesOf, findFixture, placedIn, spotsIn, clearStore } from './fixtur
 import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
 import { spotsOf, findPlaced } from './finder.js';
-import { lookOf, aislesOf } from './plan.js';
+import { lookOf, aislesOf, canOff, isOff, titleOf } from './plan.js';
 import { esc, $, $$, toast, clone, dialog, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
@@ -28,6 +28,7 @@ export function mapScreen(node, route) {
   st.aisles.forEach((a, i) => { if (isIce[i]) { sideFills[i] = [part(a.sides.A, false), part(a.sides.B, false)]; fills[i] = part([...a.sides.A, ...a.sides.B], false); } });
   const isles = islandsOf(st).flatMap(x => { const l = x.rec ? Object.values(x.rec.sides).flat() : [], f = dry => l.length ? secsFill(l.map(s => ({ ...s, shelves: s.shelves.filter(sh => !!sh.dry === dry) }))) : 0; return x.look === 'cheese' ? [{ ...x, part: '', fill: f(false) }, { ...x, part: 'dry', title: `${x.title} · dry on top`, fill: f(true) }] : [{ ...x, part: '', fill: f(false) }]; });
   const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice).sort((a, b) => a.title.localeCompare(b.title)), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
+  const special = st.plan ? st.plan.items.filter(canOff) : [];
   const back = cleared[st.id] && cleared[st.id].can();
   node.innerHTML = topbar([['All stores', '#/'], [st.name]], `<div class="map-find"><label class="it-find">${icon('search')}<input type="search" placeholder="Find an item: name, brand or PLU" aria-label="Find an item in this store by name, brand or PLU" autocomplete="off"></label><div class="card mf-list" hidden></div></div>${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/sales/cooler" title="How many shelves each category gets, from this store's sales">${icon('rows-3')} Shelves by sales</button><button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
   <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo, mark: it => markOf(st, it) })}</div>
@@ -40,6 +41,9 @@ export function mapScreen(node, route) {
     <div class="alist">${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : 'section'; return row(`data-go="${f.kind}" data-no="${f.no}"`, icon('snowflake'), f.title, f.kind === 'cooler' ? secsFill(f.secs()) : sideFill(f.secs()), `${n} ${u}${n > 1 ? 's' : ''}`, true); }).join('')}</div>` : ''}
     ${ices.length || isles.length ? `<h3>Islands</h3>
     <div class="alist">${ices.map(e => row(`data-end="${e.key}"`, icon('snowflake'), e.title, endInfo[e.key].fill, '', true)).join('')}${isles.map(x => { const cool = x.look === 'cheese' && !x.part; return row(`data-island="${x.id}"${x.part ? ' data-part="dry"' : ''}`, icon(cool ? 'snowflake' : x.look === 'bakery' ? 'croissant' : 'shopping-bag'), x.title, x.fill, '', cool); }).join('')}</div>` : ''}
+    ${special.length ? `<h3>Special fixtures</h3>
+    <div class="mut" style="font-size:12px;margin-bottom:6px">Turn off what this store doesn't use now. Its shelves and products stay saved.</div>
+    <div class="alist">${special.map(it => `<button class="arow sw-row" role="switch" aria-checked="${!isOff(it)}" data-use="${esc(it.id)}"><span class="lbl">${esc(it.name || titleOf(st.plan, it))}</span><span class="mut">${isOff(it) ? 'Off' : 'On'}</span><i class="sw-tg"></i></button>`).join('')}</div>` : ''}
     ${colds.length ? `<h3>Cooler endcaps</h3>
     <div class="alist">${colds.map(e => row(`data-end="${e.key}"`, icon('snowflake'), e.title, endInfo[e.key].fill, '', true)).join('')}</div>` : ''}
     ${ends.length ? `<h3>Endcaps</h3>
@@ -171,6 +175,15 @@ export function mapScreen(node, route) {
     });
     z.addEventListener('mouseleave', () => { untip(); spot.classList.remove('hl'); });
   });
+  $$('[data-use]', node).forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.use, it = special.find(x => x.id === id), idle = !isOff(it), before = placedIn(st, widthOf);
+    [st.planDraft, st.plan].forEach(p => p && p.items.forEach(x => { if (x.id === id) x.idle = idle; })); // the draft too, or Make final would bring the old choice back
+    persist();
+    const isle = islandsOf(st).find(x => x.id === id), fx = fixturesOf(st).find(f => f.it === it), secs = isle && isle.rec ? Object.values(isle.rec.sides).flat() : fx ? fx.secs() : [];
+    const twice = idle ? 0 : new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(x => x.id))).filter(p => before.has(p))).size;
+    toast(`${it.name || titleOf(st.plan, it)} is ${idle ? 'off. Its products stay saved' : 'on'} ✓${twice ? ` ${twice} of its products also got a place elsewhere while it was off.` : ''}`);
+    again();
+  }));
   $$('[data-promo]', node).forEach(b => b.addEventListener('click', () => {
     const e = ends.find(x => x.key === b.dataset.promo), rec = e.make();
     if (rec.promo) delete rec.promo; else rec.promo = true;

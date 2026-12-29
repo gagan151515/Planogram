@@ -2,7 +2,7 @@
 // narrower toward the top. Records are made when an island is first opened:
 //   st.islands[id of the box] = { sides: { A, B, C, D } }, A and B the long sides (A = top or left), C and D the ends.
 //   Every side is one section, and every shelf in it has its own width (sh.w, cm). No DOM here.
-import { bounds, lookOf } from './plan.js';
+import { bounds, lookOf, isOff } from './plan.js';
 
 // GUESS, read off the store photos. From the bottom: how far each step stands back and how much its corners are cut,
 // and the clear space above it (cm). base = from the floor to the lowest shelf. dry: this shelf takes dry items.
@@ -25,7 +25,7 @@ export const sideIcon = (it, q) => {
 // if needed, and makes the shelves as wide as the box is now.
 export function islandsOf(st) {
   if (!st.plan) return [];
-  return st.plan.items.filter(it => it.kind === 'box' && STEPS[lookOf(it)]).map(it => {
+  return st.plan.items.filter(it => it.kind === 'box' && STEPS[lookOf(it)] && !isOff(it)).map(it => {
     const look = lookOf(it), all = st.islands || {};
     return {
       id: it.id, title: it.name || (look === 'cheese' ? 'Cheese island' : 'Bakery'), look, it, rec: all[it.id] || null,
@@ -56,6 +56,12 @@ export function measureNotes(st) {
     notes.push({ id: 'n' + (Math.max(0, ...notes.map(n => +n.id.slice(1) || 0)) + 1), x: b.x + b.w, y: b.y, to: it.id, text });
   }));
   return st.toMeasure = true;
+}
+// Once: the cheese island and the bakery start switched off in every store, they are not in use yet. The store map turns them on.
+export function islandsOff(st) {
+  if (st.isleOff) return false;
+  [st.planDraft, st.plan].forEach(plan => plan && plan.items.forEach(it => { if (it.kind === 'box' && STEPS[lookOf(it)]) it.idle = true; }));
+  return st.isleOff = true;
 }
 export const findIsland = (st, id) => islandsOf(st).find(x => x.id === id);
 export const islandSecs = st => islandsOf(st).filter(x => x.rec).flatMap(x => Object.values(x.rec.sides).flat());

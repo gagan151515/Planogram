@@ -82,6 +82,10 @@ export function lookOf(it) {
   if (it.kind === 'box') return /cheese/i.test(it.name || '') ? 'cheese' : /^bakery$/i.test((it.name || '').trim()) ? 'bakery' : 'plain';
   return 'glass';
 }
+// Not every store uses these now, so the store map has a switch for each one. Off (item.idle): grey on the map, does not
+// open and takes no part in counts, search and fills. Its shelves and products stay saved.
+export const canOff = it => ['cheese', 'bakery', 'counter'].includes(lookOf(it));
+export const isOff = it => !!it.idle && canOff(it);
 // Outline of a corner shelf in the box x, y, w, h: its back fills the corner `at`, its front faces the opposite one.
 export function cornerPath(it, x, y, w, h) {
   const t = Math.min(w, h) * .5, right = it.at[1] === 'r', low = it.at[0] === 'b';
@@ -577,6 +581,7 @@ export function readPlan(text, st) {
     const it = newItem(plan, o.kind);
     it.name = str(o.name, 40); it.v = !!o.v;
     if (Object.hasOwn(LOOKS[it.kind] || {}, o.look)) it.look = o.look;
+    if (o.idle) it.idle = true;
     if (readSure(o.sure)) it.sure = readSure(o.sure);
     if (isShelving(it) && Object.hasOwn(GOODS, o.goods)) it.goods = o.goods;
     it.x = num(o.x, 0, 15000, 0); it.y = num(o.y, 0, 15000, 0); it.dep = num(o.dep, 10, 1500, it.dep);
