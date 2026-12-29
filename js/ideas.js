@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 // and the home page shows a badge. Saved with the rest of the planogram data (shared).
 import { state, persist } from './data.js';
 import { esc, $, $$, toast, dialog, localDay } from './util.js';
-import { loadPics, picUrl, photoBytes } from './sitepics.js';
+import { loadPics, picUrl, ownCode } from './sitepics.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 
@@ -57,16 +57,6 @@ async function showPics(box, code) {
   } catch (e) { box.innerHTML = '<span class="mut">The pictures could not be loaded. Reload the page to try again.</span>'; }
 }
 
-// The code of the pictures of "Shelves by sales", without a link: it is in the set too, locked with the key of a store's photos,
-// which only signed-in staff have. '' when no store has photos.
-async function ownCode() {
-  for (const { photos } of state().stores) {
-    const [set, key] = (photos || '').split('.');
-    try { if (key) return new TextDecoder().decode(await photoBytes(`ideas1.${key}`, `key-${set}`)); } catch (e) { /* try the next store */ }
-  }
-  return '';
-}
-
 export function ideasScreen(node, route = {}) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Future ideas']], '') + `
   <div class="card ideas">
@@ -115,6 +105,6 @@ export function ideasScreen(node, route = {}) {
     $(`[data-id="${idea}"]`, node).scrollIntoView({ block: 'center' });
     toast('The pictures are in');
   }).catch(() => toast('That link does not hold pictures', 'ac'));
-  else ownCode().then(code => { const x = ideas().find(i => i.id === 'i13'); if (code && x && !x.pics) { x.pics = code; save(); draw(); } });
+  else ownCode('ideas1').then(code => { const x = ideas().find(i => i.id === 'i13'); if (code && x && !x.pics) { x.pics = code; save(); draw(); } });
   return {};
 }

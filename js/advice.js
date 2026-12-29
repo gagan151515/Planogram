@@ -1,10 +1,11 @@
 // Products → Sales advice: what 12 months of sales say to take out, look into, shrink, grow, never run out of or order for a season.
-// The rows are worked out beforehand and staff add them from a file (loadAdvice in js/storage.js). Sales figures: never commit them.
+// The rows are worked out beforehand and come locked with the site (layouts/photos/sales1), or from a newer file that staff loaded. Sales figures: never commit them unlocked.
 // shortcut: the months and the texts are for December 2025 to November 2026, move them into the file when it gets newer months or sales per store.
 import { icon } from './icons.js';
 import { state } from './data.js';
 import { itemTabs, pictureOf } from './items.js';
 import { loadAdvice, saveAdvice } from './storage.js';
+import { ownCode, photoBytes } from './sitepics.js';
 import { esc, $, $$, plain, wordsOf, toast } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
@@ -25,6 +26,11 @@ const KINDS = [['stop', 'Not sold for 2 months'], ['slow', 'Slow all year'], ['d
 function bars(u) {
   const top = Math.max(...u, 1);
   return `<div class="ad-bars" role="img" aria-label="${u.map((v, i) => `${MONTHS[i]} ${v}`).join(', ')}">${u.map((v, i) => `<span data-tip="${MONTHS[i]}: ${v.toLocaleString()} sold"><i style="height:${v ? Math.max(6, v / top * 100) : 0}%"></i></span>`).join('')}</div>`;
+}
+
+async function lockedAdvice() {
+  const code = await ownCode('sales1');
+  return code ? JSON.parse(new TextDecoder().decode(await photoBytes(code, 'sales'))) : null;
 }
 
 export function adviceScreen(node) {
@@ -78,7 +84,7 @@ export function adviceScreen(node) {
     try { const d = JSON.parse(await f.text()); await saveAdvice(d); data = d; draw(true); toast('Sales file loaded for all staff'); }
     catch (err) { toast(`Could not load that file: ${err.message}`, 'ac'); }
   });
-  loadAdvice().then(d => {
+  loadAdvice().then(d => d || lockedAdvice()).then(d => {
     if (!d) { none.textContent = 'The sales are not here yet. Press “Load a new sales file” below and pick sales-advice.json.'; return; }
     data = d; draw(true);
   }).catch(e => { none.textContent = `Could not load the sales. Check your internet, then reload the page. (${e.message})`; });
