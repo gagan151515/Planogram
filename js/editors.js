@@ -164,7 +164,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   const allAisles = () => st.aisles.flatMap(al => Object.values(al.sides).flat());
   const base = editorBase(node, holder, label, getAll, setAll);
   const clrWhat = () => (dry ? 'the dry shelves' : isle ? 'the cooler' : 'the freezers');
-  const partTabs = split ? `<div class="seg-tg part-tg" role="group" aria-label="Which shelves"><button data-part="" class="${dry ? '' : 'on'}" aria-pressed="${!dry}">${icon('snowflake')} ${ice ? 'Freezer' : 'Cheese'}</button><button data-part="dry" class="${dry ? 'on' : ''}" aria-pressed="${dry}">${ice ? icon('shopping-bag') + ' Dry' : 'Dry on top'}</button></div>` : '';
+  const partTabs = split ? `<div class="seg-tg part-tg" role="group" aria-label="Which shelves"><button data-part="" class="${dry ? '' : 'on'}" aria-pressed="${!dry}">${icon('snowflake')} ${ice ? 'Freezer <span data-kindpct="0"></span>' : 'Cheese'}</button><button data-part="dry" class="${dry ? 'on' : ''}" aria-pressed="${dry}">${ice ? icon('shopping-bag') + ' Dry <span data-kindpct="1"></span>' : 'Dry on top'}</button></div>` : '';
   const sideTabs = isle || cold || iceEnd ? '' : one ? promoTabs(false) : isMd || isCool || !a.sides.B.length ? '' : `<div class="seg-tg" role="group" aria-label="Side of the aisle">${['A', 'B'].map(s => `<button data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('')}</div>`;
   node.innerHTML = topbar([['Home page', '#/'], [st.name, `#/store/${st.id}`], [title]],
     `${partTabs}${sideTabs}<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
@@ -191,13 +191,17 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
       $('.secfills', node).innerHTML = flow || isCool ? '' : secs().map((s, i) => { const f = secsFill([s]); return `<span>${one ? 'Full' : `Section ${i + 1}`} <b class="fillnum" style="color:${fcol(f)}">${f}%</b></span>`; }).join('');
       const pct = flow ? coverOf(secs(), widthOf) : secs().map(s => secsFill([s]));
       $$('[data-pct]', node).forEach(x => { const f = pct[+x.dataset.pct]; x.textContent = f + '%'; x.style.color = fcol(f); });
+      if (both) { // over every unit: one number for the dry shelves and one for the freezer
+        const [d, c] = [true, false].map(k => coverOf(partOf(holder.sides[side], k), widthOf));
+        $$('[data-pct]', node).forEach(x => { const i = +x.dataset.pct; x.style.color = ''; x.innerHTML = [['Dry', d[i]], ['Freezer', c[i]]].map(([l, f]) => `<span>${l} <b style="color:${fcol(f)}">${f}%</b></span>`).join(''); });
+      }
       const over = flow ? overRows(secs(), widthOf) : secs().reduce((t, sec) => t + sec.shelves.filter(sh => shelfFill(sh, wideOf(sec, sh)) > 100).length, 0);
       if (over || holder.squeeze) $('.secfills', node).insertAdjacentHTML('afterbegin', `<label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${holder.squeeze ? ' checked' : ''}> Squeeze to fit</label>`);
       if (isle) $$('[data-sidepct]', node).forEach(x => { const l = holder.sides[x.dataset.sidepct]; x.textContent = secsFill(split ? partOf(l) : l) + '%'; });
       if (own) drawHeights();
       if (plain) $('[data-shelves]', node).value = secs()[0].shelves.length;
       if (ice) { item.shelves = above() + 1; $('[data-above]', node).value = above(); }
-      if (both) [true, false].forEach(d => { $(`[data-kindpct="${+d}"]`, node).textContent = secsFill(partOf(holder.sides[side], d)) + '%'; });
+      if (both) [true, false].forEach(d => { const f = secsFill(partOf(holder.sides[side], d)) + '%'; $$(`[data-kindpct="${+d}"]`, node).forEach(x => { x.textContent = f; }); });
       if (both && ed.selected) pickPart(+ed.selected.split(':')[1] < above());
       if (trayCtl) trayCtl.refresh();
     },
