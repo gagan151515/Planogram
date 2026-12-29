@@ -155,34 +155,54 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
+// Facings by sales: every item gets one, the rest go to the item that sells the most units per facing it has. So an item that
+// sells twice as much gets about twice the facings, and a slow one stays at 1 or 2. room: cm of shelf. Returns { id: facings }.
+export function facingsBySales(ids, room, soldOf, most = () => 24) {
+  const f = {}; let left = room;
+  ids.forEach(id => { f[id] = 1; left -= P[id].w; });
+  for (let times = 1; ;) { // first no item gets more than one full shelf. Is there room after that, they get another
+    const can = ids.filter(id => P[id].w <= left), next = can.filter(id => f[id] < most(id) * times).sort((a, b) => soldOf(b) / f[b] - soldOf(a) / f[a])[0];
+    if (next) { f[next]++; left -= P[next].w; } else if (can.length) times++; else return f;
+  }
+}
 // Fill shelves that each have a category (js/share.js). slots: [{ s: section, sh: shelf, key, lies }], in order. taken: products that
-// already have a place. Only empty shelves are filled. Per category: brand blocks first, then the next best sellers in the gaps,
-// then more facings, so every shelf is full and keeps to its own category.
+// already have a place. Only empty shelves are filled, each with its own category: the best sellers that fit, brand by brand.
+const VARIETY = .6; // GUESS: at one facing each, the items take up to this much of the shelves. The rest is for more facings
 export function fillByPlan(slots, scope, store, taken) {
   const by = new Map(), out = { placed: 0, facings: 0, left: [], bare: 0 };
   slots.forEach(x => { if (!x.sh.blocks.length && x.key) by.set(x.key, [...(by.get(x.key) || []), x]); });
   by.forEach((mine, key) => {
-    const sold = id => P[id].units[store];
-    const ids = PIDS.filter(id => carried(P[id], store) && !taken.has(id) && keyOf(P[id].cat, P[id].sub, scope) === key)
-      .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name));
-    // the shelves of one section as a section of their own. In a freezer items lie flat, so their height doesn't count.
-    const secs = [];
-    mine.forEach(x => {
-      const w = wideOf(x.s, x.sh), last = secs[secs.length - 1], view = { h: x.lies ? 999 : x.sh.h || 34, blocks: x.sh.blocks };
-      if (last && last.src === x.s && last.w === w) last.shelves.push(view); else secs.push({ src: x.s, w, shelves: [view] });
-      x.view = view;
+    const sold = id => P[id].units[store], ids = PIDS.filter(id => carried(P[id], store) && !taken.has(id) && keyOf(P[id].cat, P[id].sub, scope) === key).sort((a, b) => sold(b) - sold(a));
+    // in a freezer items lie flat, so their height doesn't count
+    const shelves = mine.map(x => ({ src: x.s, w: wideOf(x.s, x.sh), h: x.lies ? 999 : x.sh.h || 34 })), room = shelves.reduce((t, s) => t + s.w, 0), widest = Math.max(...shelves.map(s => s.w));
+    const ok = ids.filter(id => shelves.some(s => P[id].w <= s.w && stackFits(P[id], s, 1)));
+    const pack = share => {
+      let used = 0;
+      const list = ok.filter(id => (used += P[id].w) <= room * VARIETY * share), brands = [...new Set((list.length ? list : ok.slice(0, 1)).map(id => P[id].brand || P[id].name))];
+      const f = facingsBySales(list.length ? list : ok.slice(0, 1), room * share, sold, id => Math.max(1, Math.floor(widest / P[id].w)));
+      let queue = brands.flatMap(b => Object.keys(f).filter(id => (P[id].brand || P[id].name) === b).sort((a, b) => sold(b) - sold(a)));
+      const rows = shelves.map(s => {
+        const blocks = []; let left = s.w;
+        for (const id of queue) { const n = stackFits(P[id], s, 1) ? Math.min(f[id], Math.floor((left + .01) / P[id].w)) : 0; if (n) { blocks.push({ id, f: n }); f[id] -= n; left -= n * P[id].w; } }
+        queue = queue.filter(id => f[id]);
+        return blocks;
+      });
+      return { rows, on: new Set(rows.flatMap(r => r.map(b => b.id))), all: Object.keys(f).length };
+    };
+    // whole items don't fill a shelf to the end: plan a little less until every item has a place
+    const { rows } = ok.length ? [1, .95, .9, .85, .8].map(pack).reduce((a, b) => (a.on.size === a.all ? a : b)) : { rows: shelves.map(() => []) };
+    // in one section the tallest items go lowest
+    shelves.forEach((s, i) => {
+      if (i && shelves[i - 1].src === s.src) return;
+      const at = shelves.flatMap((o, k) => (o.src === s.src ? [k] : [])), tall = r => Math.max(0, ...r.map(b => P[b.id].h)), low = at.map(k => rows[k]).sort((a, b) => tall(a) - tall(b));
+      if (at.every((k, n) => shelves[k].w === s.w && tall(low[n]) <= shelves[k].h)) at.forEach((k, n) => { rows[k] = low[n]; });
     });
-    fillRetail(secs, pickForShelves(ids, secs, store, fillRetail, 2));
-    const on = new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))));
-    fillSecs(secs, bestThatFit(ids.filter(id => !on.has(id)), secs, store, 1, .7));
-    // more shelves than products: a best seller gets a second spot in its own category
-    const best = ids.slice().sort((a, b) => sold(b) - sold(a));
-    let n = 0;
-    secs.forEach(s => s.shelves.forEach(sh => {
-      if (!sh.blocks.length) { const fit = best.filter(id => P[id].w <= s.w && stackFits(P[id], sh, 1)); if (fit.length) sh.blocks.push({ id: fit[n++ % fit.length], f: 1 }); }
-      for (let grew = true; grew;) { grew = false; for (const b of sh.blocks) if (shelfUsed(sh) + P[b.id].w <= s.w) { b.f++; grew = true; } }
-    }));
-    mine.forEach(x => { x.sh.blocks = x.view.blocks; });
+    const have = id => rows.reduce((t, r) => t + r.reduce((u, b) => u + (b.id === id ? b.f : 0), 0), 0);
+    mine.forEach((x, i) => {
+      const s = shelves[i], sh = x.sh; sh.blocks = rows[i];
+      if (!sh.blocks.length) { const id = ok.filter(q => P[q].w <= s.w && stackFits(P[q], s, 1)).sort((a, b) => sold(b) / (have(b) || 1) - sold(a) / (have(a) || 1))[0]; if (id) sh.blocks.push({ id, f: 1 }); }
+      for (let b; (b = sh.blocks.filter(q => shelfUsed(sh) + P[q.id].w <= s.w).sort((p, q) => sold(q.id) / have(q.id) - sold(p.id) / have(p.id))[0]);) b.f++;
+    });
     const all = mine.flatMap(x => x.sh.blocks), used = new Set(all.map(b => b.id));
     out.placed += used.size; out.facings += all.reduce((t, b) => t + b.f, 0); out.bare += mine.filter(x => !x.sh.blocks.length).length;
     out.left.push(...ids.filter(id => !used.has(id)));
