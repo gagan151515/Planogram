@@ -41,7 +41,7 @@ export function salesScreen(node, route) {
   }
   function draw() {
     plan = planOf(st, scope, cats);
-    const { tiles, slots, units, picked } = plan, T = cats.reduce((t, c) => t + c.sales, 0), top = cats[0] ? cats[0].sales : 1, exact = shareOut(cats.map(c => c.sales), tiles.length), used = tiles.filter(Boolean).length;
+    const { tiles, slots, units, picked } = plan, T = cats.reduce((t, c) => t + c.sales, 0), top = cats[0] ? cats[0].sales : 1, exact = shareOut(cats.map(c => c.sales), tiles.length, cats.map(c => c.max)), used = tiles.filter(Boolean).length;
     $('[data-n]', node).textContent = tiles.length;
     $('tbody', node).innerHTML = cats.map((c, i) => { const n = countOf(tiles, c.key), d = n - exact[i]; return `<tr><td><span class="sbs-cat" data-cat="${i}" title="Drag onto a box"><i class="sw" style="background:${look[c.key][0]};box-shadow:inset 0 0 0 1px ${look[c.key][1]}55"></i>${esc(c.name)}</span></td><td class="r">$${Math.round(c.sales).toLocaleString('en')}</td><td><span class="pb"><i style="width:${c.sales / top * 100}%"></i></span>${(c.sales / T * 100).toFixed(2)}%</td>
       <td class="c"><span class="stp"><button data-less="${i}" aria-label="One shelf less for ${esc(c.name)}" ${n ? '' : 'disabled'}>${icon('minus')}</button><b>${n}</b><button data-more="${i}" aria-label="One shelf more for ${esc(c.name)}" ${n < tiles.length ? '' : 'disabled'}>${icon('plus')}</button><small title="${d ? `The sales give ${exact[i]}` : ''}">${d ? (d > 0 ? '+' : '−') + Math.abs(d) : ''}</small></span></td></tr>`; }).join('');

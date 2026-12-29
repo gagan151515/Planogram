@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf } from '../js/share.js';
-import { fillByPlan, facingsBySales, fillBare, stackOf } from '../js/autofill.js';
+import { fillByPlan, facingsBySales, fillBare, stackOf, fillSecs, fillRetail } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
 const row = (cat, sub, sales) => ['1', 'x', cat, sub, [1, 0], sales, 1];
@@ -12,6 +12,12 @@ test('the shelves always add up to the number to share out', () => {
   assert.deepEqual(shareOut([50, 30, 20], 10), [5, 3, 2]);
   assert.deepEqual(shareOut([0, 0], 5), [0, 0]);
   for (let n = 0; n < 60; n++) assert.equal(shareOut([93, 59, 32, 30, 5.5, .3], n).reduce((a, b) => a + b), n);
+});
+test('a category that needs only a few shelves leaves the others to the rest', () => {
+  assert.deepEqual(shareOut([50, 30, 20], 10, [2]), [2, 5, 3]);
+  assert.deepEqual(shareOut([50, 30, 20], 10, [9]), [5, 3, 2]);
+  assert.deepEqual(shareOut([50], 10, [2]), [10]);
+  assert.equal(salesOf(Array.from({ length: 9 }, () => row('Chilled (Non-Dairy)', 'Eggs', [5, 0])), 0, 'cooler')[0].max, 3);
 });
 test('cooler, dry and frozen each count only their own items, for one store', () => {
   const rows = [row('Chilled Dairy', 'Butter', [10, 99]), row('Beverage', 'Water', [7, 1]), row('Beverage', 'Tea', [5, 1]), row('Frozen', 'Dessert', [3, 1]), row('Bottle Return', '', [8, 8])];
@@ -65,4 +71,14 @@ test('flat things are stacked, up to 4 high and with room for a hand, and then n
   fillBare([{ w: 120, shelves: [sh] }], [], 0, new Set([sh]));
   assert.equal(sh.blocks[0].s, 4); assert.equal(sh.blocks[1].s, undefined);
   assert.ok(sh.blocks[0].f < sh.blocks[1].f);
+});
+test('eggs always get one facing, stacked, and the rest of their shelf gets other products', () => {
+  const mk = (id, sub, w, sold) => { P[id] = { id, name: id, w, h: 7, kind: 'block', cat: 'Milk', sub, brand: id, units: [sold] }; return id; };
+  const eggs = [mk('e1', 'Eggs', 30, 900), mk('e2', 'Eggs', 30, 500)], other = mk('ot', 'Cheese', 10, 5);
+  assert.deepEqual(facingsBySales([...eggs, other], 120, id => P[id].units[0]), { e1: 1, e2: 1, ot: 6 });
+  assert.deepEqual(facingsBySales(eggs, 300, id => P[id].units[0]), { e1: 1, e2: 1 });
+  const sh = { h: 34, blocks: eggs.map(id => ({ id, f: 1 })) };
+  fillBare([{ w: 120, shelves: [sh] }], [other], 0, new Set([sh]));
+  assert.deepEqual(sh.blocks.map(b => [b.id, b.f, b.s]), [['e1', 1, 3], ['e2', 1, 3], ['ot', 5, 4]]);
+  for (const fill of [fillSecs, fillRetail]) { const x = { h: 34, blocks: [] }; fill([{ w: 120, shelves: [x] }], [...eggs, other]); assert.ok(x.blocks.length === 3 && x.blocks.every(b => b.f === 1 || b.id === 'ot'), fill.name); }
 });

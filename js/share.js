@@ -12,7 +12,7 @@ export const SCOPES = { cooler: 'Cooler', dry: 'Dry', frozen: 'Frozen' };
 // A cooler or freezer is split by subcategory, dry shelves by main category: there are too many subcategories to give each a shelf.
 export const keyOf = (cat, sub, scope) => (scope === 'dry' ? cat : `${cat}|${sub}`);
 
-// [{ key, name, cat, sales }], best sellers first, for one store. rows: the products list (js/suggest.js), sales in r[5].
+// [{ key, name, cat, sales, max }], best sellers first, for one store. rows: the products list (js/suggest.js), sales in r[5].
 // GUESS: the list holds 8 weeks. Longer sales per store can come in the same rows.
 export function salesOf(rows, store, scope) {
   const m = new Map();
@@ -20,12 +20,16 @@ export function salesOf(rows, store, scope) {
     if (HIDE.test(r[2]) || !fits({ cat: r[2] }, scope) || !(r[5][store] > 0)) return;
     const key = keyOf(r[2], r[3], scope), e = m.get(key) || { key, cat: r[2], name: scope === 'dry' ? r[2] : r[3] === 'Beverage' ? 'Chilled drinks' : r[3] || r[2], sales: 0 };
     e.sales += r[5][store]; m.set(key, e);
+    if (r[3] === 'Eggs' && scope !== 'dry') { e.items = (e.items || 0) + 1; e.max = Math.ceil(e.items / 4); } // eggs get one facing each. GUESS: 4 cartons side by side on a 4 ft shelf
   });
   return [...m.values()].sort((a, b) => b.sales - a.sales);
 }
 
 // Share out n shelves. Rounded so they always add up to n: what is left goes to the largest remainders.
-export function shareOut(sales, n) {
+// max: the most shelves a category can use. What it can't use goes to the others.
+export function shareOut(sales, n, max = []) {
+  const at = sales.findIndex((v, i) => v && max[i] != null && v / sales.reduce((a, b) => a + b, 0) * n > max[i]);
+  if (at >= 0 && sales.some((v, i) => v && i !== at)) { const r = shareOut(sales.map((v, i) => (i === at ? 0 : v)), n - Math.min(n, max[at]), max); r[at] = Math.min(n, max[at]); return r; }
   const T = sales.reduce((a, b) => a + b, 0);
   if (!T) return sales.map(() => 0);
   const x = sales.map(v => v / T * n), f = x.map(Math.floor);
@@ -34,7 +38,7 @@ export function shareOut(sales, n) {
 }
 // The category of each of n shelves in a row. Categories of one main category stay together (all dairy, then the other chilled items).
 export function tilesFor(cats, n) {
-  const nums = shareOut(cats.map(c => c.sales), n), mains = [...new Set(cats.map(c => c.cat))];
+  const nums = shareOut(cats.map(c => c.sales), n, cats.map(c => c.max)), mains = [...new Set(cats.map(c => c.cat))];
   return mains.flatMap(m => cats.flatMap((c, i) => (c.cat === m ? Array(nums[i]).fill(c.key) : [])));
 }
 
