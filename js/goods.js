@@ -15,7 +15,7 @@ export const FITS = {
   cold: [...COOLER, ...FROZEN], // one wall with both chilled and frozen doors
 };
 const LAST = [...COOLER, 'Frozen', 'Uncategorized']; // after the dry categories on an aisle
-const HIDE = /^Bottle Return$/;
+export const HIDE = /^Bottle Return$/;
 
 // Categories the planner used before the products list was connected, in the list's own words.
 export const FROM_OLD = {

@@ -97,6 +97,7 @@ export function adviceFor(p, store) {
   const r = rowOf.get(p.plu);
   return r && !(r[4][store] > 0) ? advise(r, store) : null;
 }
+export const salesRows = () => (feed ? feed.items : []);
 function loadGoods() {
   loadItems().then(d => { if (d) { feed = d; addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
     .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
