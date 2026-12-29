@@ -45,7 +45,7 @@ export const LOOKS = {
   box: { plain: 'Plain', cheese: 'Cheese island', bakery: 'Bakery steps' }, // js/islands.js
 };
 // What a shelf is for, picked by hand (item.goods). Without a pick it follows from the kind and the look (scopeOf in js/goods.js).
-export const GOODS = { dry: 'Dry', cooler: 'Cooler', frozen: 'Frozen' };
+export const GOODS = { dry: 'Dry', cooler: 'Cooler', frozen: 'Frozen', produce: 'Produce' };
 // The dry shelves over a frozen island have sizes of their own: dryL long, dryD deep (both sides together), dryH from shelf
 // to shelf. GUESS until someone types them: as long as the freezers under them, 2 ft deep, the freezer's own height.
 export const hasDry = it => it.kind === 'aisle' && !isBend(it) && it.sides !== 1 && lookOf(it) === 'freezer';
@@ -84,7 +84,7 @@ export function lookOf(it) {
 }
 // Not every store uses these now, so the store map has a switch for each one. Off (item.idle): grey on the map, does not
 // open and takes no part in counts, search and fills. Its shelves and products stay saved.
-export const canOff = it => ['cheese', 'bakery', 'counter'].includes(lookOf(it));
+export const canOff = it => ['cheese', 'bakery', 'counter'].includes(lookOf(it)) || isProduce(it);
 export const isOff = it => !!it.idle && canOff(it);
 // Outline of a corner shelf in the box x, y, w, h: its back fills the corner `at`, its front faces the opposite one.
 export function cornerPath(it, x, y, w, h) {
@@ -324,11 +324,14 @@ export const aisleNo = (plan, it) => { const run = runOf(plan, it); return aisle
 export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
 // Glass doors or open coolers that hold frozen items: their codes are F, counting on after the units of the frozen islands.
 export const isFrozen = it => (it.kind === 'cooler' || it.kind === 'multideck') && (it.goods ? it.goods === 'frozen' : /freezer|frozen/i.test(it.name || ''));
+// Coolers for fruit and vegetables only, apart from the grocery coolers: their codes are P, from 1.
+export const isProduce = it => (it.kind === 'cooler' || it.kind === 'multideck') && (it.goods ? it.goods === 'produce' : /produce/i.test(it.name || ''));
+export const codeLetter = it => (isFrozen(it) ? 'F' : isProduce(it) ? 'P' : 'C');
 const iceUnits = o => (o.kind === 'aisle' && lookOf(o) === 'freezer' ? o.n * (o.sides === 1 ? 1 : 2) + (o.capD ? !!o.capA + !!o.capB : 0) : 0);
 const sum = (l, f) => l.reduce((t, o) => t + f(o), 0);
 // The number in its code on the drawing (C-14): multideck sections count on after the last cooler door, so no code is used twice.
-// The other numbers stay as they are when a cooler turns into a freezer.
-export const codeNo = (plan, it) => isFrozen(it) ? sum(plan.items, iceUnits) + sum(plan.items.slice(0, plan.items.indexOf(it)).filter(isFrozen), o => o.n) + 1 : firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
+// The other numbers stay as they are when a cooler turns into a freezer or a produce cooler.
+export const codeNo = (plan, it) => isProduce(it) ? sum(plan.items.slice(0, plan.items.indexOf(it)).filter(isProduce), o => o.n) + 1 : isFrozen(it) ? sum(plan.items, iceUnits) + sum(plan.items.slice(0, plan.items.indexOf(it)).filter(isFrozen), o => o.n) + 1 : firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
 // The code of a unit of a frozen island, F-01 and on: side A, side B, then the freezers across its ends. at = 'A' or 'B' with the
 // section number, or 'end' with the end's letter. A second island counts on.
 export function iceCode(plan, it, at, no) {
@@ -338,7 +341,7 @@ export function iceCode(plan, it, at, no) {
 }
 export function titleOf(plan, it) {
   if (it.kind === 'aisle') return `Aisle ${aisleNo(plan, it)}`;
-  if (isShelving(it)) { const a = codeNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${isFrozen(it) ? 'Freezer' : KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
+  if (isShelving(it)) { const a = codeNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${isFrozen(it) ? 'Freezer' : isProduce(it) ? 'Produce cooler' : KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
   if (it.kind === 'coldcap') return it.name || `${KINDS.coldcap.label} ${endcapNo(plan, it)}`;
   return it.name || KINDS[it.kind].label;
 }

@@ -4,7 +4,7 @@
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
-import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, isFrozen, iceCode, lookOf, isOff, dryTop, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, sectionNo, runLen, fmtLen } from './plan.js';
+import { isShelving, body, bounds, caps, titleOf, aisleNo, endcapKey, codeNo, codeLetter, iceCode, lookOf, isOff, dryTop, cornerPath, isBend, bendFront, bendPoly, bendLen, polyOf, sideAt, sectionNo, runLen, fmtLen } from './plan.js';
 import { fitPlan } from './planmap.js';
 import { cornersOf, inside, outlinePath, outlinePoly, labelSpot, drawPath, drawMiddle } from './shapes.js';
 
@@ -95,7 +95,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
           const nth = no ? sectionNo(plan, it, i) : 0;
           s += rect(r, `fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"`);
           if (top) { const cut = (it.v ? top.w : top.h) / 2; if (it.v) { r.w -= cut; if (j) r.x += cut; } else { r.h -= cut; if (j) r.y += cut; } } // the code stands beside the dry shelves
-          s += label(r, no && cold ? iceCode(plan, it, q, nth) : no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `${isFrozen(it) ? 'F' : 'C'}-${two(codeNo(plan, it) + i)}`, 9);
+          s += label(r, no && cold ? iceCode(plan, it, q, nth) : no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `${codeLetter(it)}-${two(codeNo(plan, it) + i)}`, 9);
         }
         // how full the side is: a thin line along its outer edge
         const v = no && o.sideFills && (o.sideFills[no - 1] || [])['AB'.indexOf(q)];

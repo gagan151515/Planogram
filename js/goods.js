@@ -12,6 +12,7 @@ const FROZEN = ['Frozen'];
 export const FITS = {
   cooler: COOLER,
   frozen: FROZEN,
+  produce: ['Produce'], // GUESS at its name: the products list has no fruit and vegetables yet
   cold: [...COOLER, ...FROZEN], // one wall with both chilled and frozen doors
 };
 const LAST = [...COOLER, 'Frozen', 'Uncategorized']; // after the dry categories on an aisle
@@ -28,13 +29,13 @@ const ICONS = {
 };
 
 export const fits = (p, scope) => (scope === 'dry' ? !FITS.cold.includes(p.cat) : !FITS[scope] || FITS[scope].includes(p.cat));
-export const SCOPE_NAME = { cooler: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items' };
+export const SCOPE_NAME = { cooler: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items', produce: 'produce items' };
 
 // A store carries an item if it sold any in the last 8 weeks. An item that isn't in the products list has no sales anywhere.
 export const carried = (p, store) => !!p.units && p.units[store] > 0;
 
-// What can be picked for a fixture: a cooler or a fridge never holds dry items.
-export const goodsFor = kind => Object.entries(GOODS).filter(([g]) => kind === 'aisle' || g !== 'dry');
+// What can be picked for a fixture: a cooler or a fridge never holds dry items, and only those can be for produce.
+export const goodsFor = kind => Object.entries(GOODS).filter(([g]) => g !== (kind === 'aisle' ? 'produce' : 'dry'));
 
 // Which part of the store a fixture is. kind: aisle, cooler, multideck, end or coldcap. A freezer is one by its look
 // or its name, a cooler door also by its temperature. zones: the temperature of each door.
@@ -43,6 +44,7 @@ export function scopeOf({ kind, look = '', name = '', zones = [], goods }) {
   if (Object.hasOwn(GOODS, goods || '')) return goods;
   if (kind === 'coldcap') return 'cooler';
   if (look === 'freezer' || kind !== 'end' && look !== 'shelves' && /freezer|frozen/i.test(name)) return 'frozen';
+  if ((kind === 'cooler' || kind === 'multideck') && /produce/i.test(name)) return 'produce';
   if (kind !== 'cooler') return kind === 'multideck' ? 'cooler' : 'dry';
   const iced = zones.filter(z => z === 'Frozen').length;
   return !iced ? 'cooler' : iced === zones.length ? 'frozen' : 'cold';
