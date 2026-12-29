@@ -86,3 +86,11 @@ test('what runs past the end comes off, in shelf order, and is not counted as pl
   assert.equal(rowUsed(s, [0, 1], 0, width), 200);
   assert.deepEqual(cutRows(s, width), { gone: [], facings: 0 });
 });
+
+test('dry shelves over a freezer have their own length: products and percentages go by that', () => {
+  const two = () => ({ w: 100, shelves: [{ h: 34, w: 50, blocks: [] }, { h: 34, blocks: [] }] }), s = [two(), two()];
+  s[1].shelves[0].blocks = [{ id: 'a', f: 5 }]; s[1].shelves[1].blocks = [{ id: 'a', f: 5 }];
+  assert.equal(placeRow(s, [0, 1], 0, width)[1].x, 50);
+  assert.equal(placeRow(s, [0, 1], 1, width)[1].x, 100);
+  assert.deepEqual(coverOf(s, width), [0, 67]); // 50 of 50 and 50 of 100 cm
+});

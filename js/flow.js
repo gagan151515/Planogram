@@ -26,7 +26,7 @@ export function placeRow(secs, run, i, widthOf, k = 1) {
   const out = {}, all = [], cap = rowCap(secs, run);
   let sec = 0, end = 0;
   run.forEach(si => {
-    const w = secs[si].w, gap = sec - end, start = gap > 0 && end > 0 && gap < w * CLOSE ? end : Math.max(sec, end);
+    const w = wideOf(secs[si], secs[si].shelves[i]), gap = sec - end, start = gap > 0 && end > 0 && gap < w * CLOSE ? end : Math.max(sec, end);
     out[si] = { sec, x: start, len: 0, xs: [], ws: [] };
     secs[si].shelves[i].blocks.forEach((b, n) => {
       const at = n || k < 1 || b.at == null ? null : b.at === 1 ? 0 : b.at; // 1: saved on 2026-12-29, meant the left edge
@@ -67,12 +67,12 @@ export function flowFill(secs, widthOf) {
   return { used, cap };
 }
 export function coverOf(secs, widthOf) {
-  const used = secs.map(() => 0);
+  const used = secs.map(() => 0), wide = (si, i) => wideOf(secs[si], secs[si].shelves[i]);
   runsOf(secs).forEach(run => secs[run[0]].shelves.forEach((sh, i) => {
     const row = Object.values(placeRow(secs, run, i, widthOf));
-    row.forEach(p => p.xs.forEach((x, m) => run.forEach((si, n) => { const a = row[n].sec; used[si] += Math.max(0, Math.min(a + secs[si].w, x + p.ws[m]) - Math.max(a, x)); })));
+    row.forEach(p => p.xs.forEach((x, m) => run.forEach((si, n) => { const a = row[n].sec; used[si] += Math.max(0, Math.min(a + wide(si, i), x + p.ws[m]) - Math.max(a, x)); })));
   }));
-  return used.map((u, si) => Math.round(100 * u / (secs[si].w * secs[si].shelves.length)));
+  return used.map((u, si) => Math.round(100 * u / secs[si].shelves.reduce((t, sh, i) => t + wide(si, i), 0)));
 }
 // Shelves that hold more than fits.
 export const overRows = (secs, widthOf) => runsOf(secs).reduce((t, run) => t + secs[run[0]].shelves.filter((sh, i) => rowUsed(secs, run, i, widthOf) > rowCap(secs, run, i) + .01).length, 0);
