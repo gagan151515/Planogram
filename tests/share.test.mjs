@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf } from '../js/share.js';
+import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf, openAfter } from '../js/share.js';
 import { fillByPlan, facingsBySales, fillBare, stackOf, fillSecs, fillRetail } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
@@ -81,4 +81,14 @@ test('eggs always get one facing, stacked, and the rest of their shelf gets othe
   fillBare([{ w: 120, shelves: [sh] }], [other], 0, new Set([sh]));
   assert.deepEqual(sh.blocks.map(b => [b.id, b.f, b.s]), [['e1', 1, 3], ['e2', 1, 3], ['ot', 5, 4]]);
   for (const fill of [fillSecs, fillRetail]) { const x = { h: 34, blocks: [] }; fill([{ w: 120, shelves: [x] }], [...eggs, other]); assert.ok(x.blocks.length === 3 && x.blocks.every(b => b.f === 1 || b.id === 'ot'), fill.name); }
+});
+
+test('after a fill the shelves it was for open: where it was started from, or the only ones filled', () => {
+  const u = (id, name) => ({ id, secs: [{ name }] }), aisle = u('aisle/1', 'B1'), wall = u('multideck/2', '1');
+  assert.equal(openAfter([aisle, wall], 'multideck/2'), 'multideck/2');
+  assert.equal(openAfter([aisle, wall], 'aisle/1/A/2'), 'aisle/1/A/2');
+  assert.equal(openAfter([aisle, wall], 'aisle/10'), ''); // not aisle 1
+  assert.equal(openAfter([aisle, wall]), '');
+  assert.equal(openAfter([aisle]), 'aisle/1/B');
+  assert.equal(openAfter([wall], 'aisle/3'), 'multideck/2');
 });

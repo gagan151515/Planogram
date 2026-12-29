@@ -39,7 +39,7 @@ function parse() {
     if (parts[2] === 'island') return { name: 'island', store: parts[1], id: parts[3] || '', side: 'BCD'.includes(parts[4] || '-') ? parts[4] : 'A', part: parts[5] || '' };
     if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1], no: +parts[3] || 0 };
     if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1], no: +parts[3] || 0 };
-    if (parts[2] === 'sales') return { name: 'sales', store: parts[1], scope: parts[3] || 'cooler' };
+    if (parts[2] === 'sales') return { name: 'sales', store: parts[1], scope: parts[3] || 'cooler', from: parts.slice(4).join('/') }; // from: the shelves it was opened from
     if (parts[2] === 'layout') {
       // #/store/s3/layout/open/<layout>: a layout sent as a link. Shorten the address, so a reload does not open it again.
       // .../layout/photos/<set>.<key> adds a set of store photos and leaves the layout alone.
