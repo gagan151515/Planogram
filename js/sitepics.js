@@ -3,6 +3,7 @@
 // saved record (st.photos = "<set>.<key>"), so they can't be seen from this public site or its repository.
 import { esc, $, $$, dialog, toast } from './util.js';
 import { icon } from './icons.js';
+import { state } from './data.js';
 import { unlockBytes, turnedAt } from './plan.js';
 
 const CODE = /^([a-z0-9-]+)\.([\w-]+)$/i;
@@ -16,6 +17,16 @@ async function fetchLocked(set, file, key) {
 export function photoBytes(code, file) {
   const m = CODE.exec(code || '');
   return m ? fetchLocked(m[1], file, m[2]) : Promise.reject(new Error('not a photo link'));
+}
+
+// The code of a set that holds sales figures, without a link: it is in the set too, locked with the key of a store's photos,
+// which only signed-in staff have. '' when no store has photos.
+export async function ownCode(name) {
+  for (const { photos } of state().stores) {
+    const [set, key] = (photos || '').split('.');
+    try { if (key) return new TextDecoder().decode(await photoBytes(`${name}.${key}`, `key-${set}`)); } catch (e) { /* try the next store */ }
+  }
+  return '';
 }
 
 // Read what is in a set: [{ note, title, ask, pics: [{ file, label }] }]. `note` is the text of the layout note it belongs to,
