@@ -90,3 +90,12 @@ export function oneMore(tiles, cats, key) {
 }
 // One shelf less: the last one of the category becomes empty.
 export const oneLess = (tiles, key) => tiles.map((k, i) => (i === tiles.lastIndexOf(key) ? '' : k));
+
+// The page to open after a fill: the shelves it was started from (from: 'aisle/3/B') if they were filled, or the only
+// ones that were. '' when it could be any of several. A unit's id is its address; sections named A1 or B2 add the side.
+export function openAfter(units, from = '') {
+  if (units.some(u => from === u.id || from.startsWith(u.id + '/'))) return from;
+  if (units.length !== 1) return '';
+  const side = units[0].secs[0].name[0];
+  return units[0].id + (/[A-D]/.test(side) ? '/' + side : '');
+}

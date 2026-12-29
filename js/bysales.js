@@ -1,7 +1,7 @@
 // Shelves by sales, one page per store with Cooler, Dry and Frozen apart: how many shelves each category gets from the
 // store's sales, and a tile for every shelf that can be dragged, swapped, changed or taken off. The rules are in js/share.js.
 import { findStore, state, persist, widthOf, goodsReady, goodsState, salesRows } from './data.js';
-import { SCOPES, salesOf, planOf, countOf, oneMore, oneLess, shareOut } from './share.js';
+import { SCOPES, salesOf, planOf, countOf, oneMore, oneLess, shareOut, openAfter } from './share.js';
 import { fillByPlan } from './autofill.js';
 import { placedIn } from './fixtures.js';
 import { saveArchive } from './storage.js';
@@ -23,7 +23,7 @@ export function salesScreen(node, route) {
   const no = state().stores.indexOf(st), what = SCOPES[scope].toLowerCase(), memo = st.id + scope;
   let cats = [], plan = null, look = {};
   const base = editorBase(node, st, 'the shelves by sales', () => st.salesPlan || {}, v => { if (Object.keys(v).length) st.salesPlan = v; else delete st.salesPlan; });
-  node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Shelves by sales']], `<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
+  node.innerHTML = topbar([['Home page', '#/'], [st.name, `#/store/${st.id}`], ['Shelves by sales']], `<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card sbs"><div class="sbs-hd"><div><h2>Shelves by sales</h2><div class="mut">${esc(st.name)}, ${what} items only. Share of the last 8 weeks of sales = share of the shelves.</div></div>
     <div class="sbs-ctl"><div class="seg-tg" role="group" aria-label="Part of the store">${Object.entries(SCOPES).map(([k, l]) => `<button data-scope="${k}" class="${k === scope ? 'on' : ''}" aria-pressed="${k === scope}">${l}</button>`).join('')}</div><span>Shelves to share out <b class="sbs-n" data-n></b></span></div></div>
     <div class="sbs-body mut">Loading the sales…</div></div>`;
@@ -119,8 +119,18 @@ export function salesScreen(node, route) {
         const can = () => { const now = live(); return was.every(([sh]) => now.has(sh)) && JSON.stringify(was.map(([sh]) => sh.blocks)) === put; }; // changed since: too late to undo
         filled[memo] = { can, undo: () => can() && (was.forEach(([sh, b]) => { sh.blocks = b; }), true) };
         base.save(true); close(); draw();
-        toast(`Placed ${r.placed.toLocaleString()} products on ${slots.length - r.bare} shelves. Open one on the store map to see it.`);
+        const done = `Placed ${r.placed.toLocaleString()} products on ${slots.length - r.bare} shelves.`, to = openAfter(picked, route.from);
+        const go = path => { nav(`#/store/${st.id}/${path}`); toast(`${done} Undo fill is on Shelves by sales.`); };
+        if (to) go(to); else which(done, picked, go);
       });
+    });
+  }
+  // Several were filled and this page was opened from none of them: ask which one to open.
+  function which(done, units, go) {
+    dialog(`<h2>Which one do you want to open?</h2><div class="mut" style="margin-top:6px">${done}</div><div class="af-cats" style="margin-top:14px">${units.map((u, i) => `<button class="pill flat" data-go="${i}">${esc(u.title)}</button>`).join('')}</div>
+      <div class="foot"><span></span><button class="pill flat" data-x>Stay here</button></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $$('[data-go]', d).forEach(b => b.addEventListener('click', () => { close(); go(openAfter([units[b.dataset.go]])); }));
     });
   }
   $$('[data-scope]', node).forEach(b => b.addEventListener('click', () => nav(`#/store/${st.id}/sales/${b.dataset.scope}`, { kind: 'stay' })));

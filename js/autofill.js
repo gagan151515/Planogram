@@ -287,7 +287,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       <label><input type="radio" name="afs" value="retail" checked> <b>Retail rules</b> <span class="mut">· brand blocks down the shelves, tall items low, at least 2 facings, fills empty sections</span></label>
       <label><input type="radio" name="afs" value="simple"> Simple fill <span class="mut">· shelf by shelf, left to right</span></label>
       ${shared ? `<label><input type="radio" name="afs" value="sales"> Shelves by sales <span class="mut">· each category gets shelves by its share of this store's sales, only ${SCOPES[scope].toLowerCase()} items</span></label>
-      <a class="af-plan" href="#/store/${esc(st.id)}/sales/${scope}" data-plan>See or change the shelves</a>` : ''}
+      <a class="af-plan" href="#/store/${esc(st.id)}/sales/${scope}/${esc(location.hash.split('/').slice(3).join('/'))}" data-plan>See or change the shelves</a>` : ''}
     </div>
     <b style="font-size:14px">Shelves</b>
     <div class="af-mode">
