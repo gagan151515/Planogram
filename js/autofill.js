@@ -155,6 +155,26 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
+// No shelf stays empty when the products run out: the best sellers of `ids` get a second spot there, first those of the kind that
+// is already in the section. Shelves that are not full yet get more facings, by sales. shelves: the ones to look at. Returns the facings added.
+export function fillBare(secs, ids, store, shelves) {
+  const sold = id => (P[id].units ? P[id].units[store] || 0 : 0), have = {};
+  secs.forEach(s => s.shelves.forEach(sh => sh.blocks.forEach(b => { have[b.id] = (have[b.id] || 0) + b.f; })));
+  const need = (a, b) => sold(b) / (have[b] || 1) - sold(a) / (have[a] || 1);
+  let kinds = new Set(), n = 0;
+  secs.forEach(s => {
+    const on = s.shelves.flatMap(sh => sh.blocks.map(b => P[b.id]).filter(Boolean).map(kindOf)); if (on.length) kinds = new Set(on);
+    s.shelves.filter(sh => shelves.has(sh)).forEach(sh => {
+      const cap = wideOf(s, sh) * TARGET, add = b => { b.f++; have[b.id] = (have[b.id] || 0) + 1; n++; };
+      if (!sh.blocks.length) {
+        const fit = ids.filter(id => P[id].w <= cap && stackFits(P[id], sh, 1)), near = fit.filter(id => kinds.has(kindOf(P[id])));
+        for (const id of (near.length ? near : fit).sort(need).slice(0, 3)) if (shelfUsed(sh) + P[id].w <= cap) { const b = { id, f: 0 }; sh.blocks.push(b); add(b); }
+      }
+      for (let b; (b = sh.blocks.filter(q => P[q.id] && shelfUsed(sh) + P[q.id].w <= cap).sort((p, q) => need(p.id, q.id))[0]);) add(b);
+    });
+  });
+  return n;
+}
 // Facings by sales: every item gets one, the rest go to the item that sells the most units per facing it has. So an item that
 // sells twice as much gets about twice the facings, and a slow one stays at 1 or 2. room: cm of shelf. Returns { id: facings }.
 export function facingsBySales(ids, room, soldOf, most = () => 24) {
@@ -172,10 +192,11 @@ export function fillByPlan(slots, scope, store, taken) {
   const by = new Map(), out = { placed: 0, facings: 0, left: [], bare: 0 };
   slots.forEach(x => { if (!x.sh.blocks.length && x.key) by.set(x.key, [...(by.get(x.key) || []), x]); });
   by.forEach((mine, key) => {
-    const sold = id => P[id].units[store], ids = PIDS.filter(id => carried(P[id], store) && !taken.has(id) && keyOf(P[id].cat, P[id].sub, scope) === key).sort((a, b) => sold(b) - sold(a));
+    const sold = id => P[id].units[store], every = PIDS.filter(id => carried(P[id], store) && keyOf(P[id].cat, P[id].sub, scope) === key).sort((a, b) => sold(b) - sold(a)), ids = every.filter(id => !taken.has(id));
     // in a freezer items lie flat, so their height doesn't count
     const shelves = mine.map(x => ({ src: x.s, w: wideOf(x.s, x.sh), h: x.lies ? 999 : x.sh.h || 34 })), room = shelves.reduce((t, s) => t + s.w, 0), widest = Math.max(...shelves.map(s => s.w));
-    const ok = ids.filter(id => shelves.some(s => P[id].w <= s.w && stackFits(P[id], s, 1)));
+    const fit = l => l.filter(id => shelves.some(s => P[id].w <= s.w && stackFits(P[id], s, 1))), fresh = fit(ids);
+    const ok = fresh.length < mine.length ? fit(every) : fresh; // too few without a place: the best sellers get a second spot
     const pack = share => {
       let used = 0;
       const list = ok.filter(id => (used += P[id].w) <= room * VARIETY * share), brands = [...new Set((list.length ? list : ok.slice(0, 1)).map(id => P[id].brand || P[id].name))];
@@ -285,6 +306,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       const fill = $('[name=afs]:checked', d).value === 'retail' && !begun ? fillRetail : fillSecs, order = pickForShelves(all, clear ? list.map(s => ({ w: s.w, shelves: s.shelves.map(sh => ({ ...sh, blocks: [] })) })) : list, store, fill, fill === fillRetail ? 2 : 1);
       let skipped = all.length - order.length;
       hist.push();
+      const bare = new Set(secs.flatMap(sec => sec.shelves.filter(sh => clear || !sh.blocks.length)));
       const old = new Set(clear ? [] : secs.flatMap(sec => sec.shelves.flatMap(sh => sh.blocks)));
       const r = fill(list, order, { clear });
       if (listed && fill === fillRetail) { // brand blocks leave shelves empty here and there: the next best sellers go there
@@ -294,6 +316,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
         r.left = [];
         skipped = rest.length - gaps.placed;
       }
+      r.facings += fillBare(list, ks.flatMap(k => offered.filter(p => C[k].has(p) && may(p)).map(p => p.id)), store, bare);
       if (flow) { // products already there may reach into the next section
         r.facings -= trimRows(secs, wide, b => !old.has(b));
         const cut = cutRows(secs, wide); r.facings -= cut.facings; r.placed -= cut.gone.length; r.left.push(...cut.gone);
