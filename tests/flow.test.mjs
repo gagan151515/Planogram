@@ -35,8 +35,14 @@ test('when a section changes, the sections next to it stay where they are until 
   assert.deepEqual(change(() => { first(0)[0].f = 4; }), [0, 90, 200]);
   assert.deepEqual(change(() => { first(0)[0].f = 12; }), [0, 120, 200]);
   assert.deepEqual(change(() => { first(0)[0].f = 11; }), [0, 120, 200]);
-  assert.deepEqual(change(() => { first(1).shift(); }), [0, 120, 200]);
-  assert.deepEqual(change(() => { first(0).length = 0; }).slice(1), [120, 200]);
+  const inner = q => placeRow(s, [0, 1, 2], 0, width)[q].xs;
+  assert.deepEqual(inner(1), [120, 140]);
+  change(() => { first(1).shift(); }); assert.deepEqual(inner(1), [140]); // the first one is moved away: the next one stays
+  change(() => { first(1).push({ id: 'b', f: 1 }, { id: 'a', f: 1 }); }); assert.deepEqual(inner(1), [140, 160, 180]);
+  change(() => { first(1).splice(1, 1); }); assert.deepEqual(inner(1), [140, 180]); // one from the middle: the gap stays open
+  change(() => { first(1)[0].f = 5; }); assert.deepEqual(inner(1), [140, 190]);
+  assert.deepEqual(change(() => { first(0).length = 0; }).slice(1), [140, 200]);
+  assert.deepEqual(coverOf(s, width), [0, 60, 30]);
 });
 
 test('products move toward the start when the end of the aisle is reached, so everything that fits is shown', () => {

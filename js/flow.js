@@ -17,41 +17,42 @@ export const wideOf = (sec, sh) => sh.w || sec.w;
 export const rowCap = (secs, run, i) => run.reduce((t, si) => t + (i == null ? secs[si].w : wideOf(secs[si], secs[si].shelves[i])), 0);
 export const rowUsed = (secs, run, i, widthOf) => run.reduce((t, si) => t + lenOf(secs[si].shelves[i], widthOf), 0);
 
-// Where each section's products start on shelf i, in cm from the start of the run: { si: { sec, x, len } }.
+// Where the products of each section stand on shelf i, in cm from the start of the run: { si: { sec, x, len, xs, ws } }.
+// xs and ws: the start and width of every product. x: where the first one starts, len: the widths together.
 // They start at their own section, later if the products before them need the space, and earlier if the ones after do.
-// A section's first product with `at` (cm from the section's left edge, see holdRow) stays there until the products before it need the space.
+// A product with `at` (cm from its section's left edge, see holdRow) stays there until the products before it need the space.
 // k < 1 draws everything smaller (Squeeze to fit).
 export function placeRow(secs, run, i, widthOf, k = 1) {
-  const out = {}, cap = rowCap(secs, run);
-  const off = si => { const v = (secs[si].shelves[i].blocks[0] || {}).at; return v === 1 ? 0 : v; }; // 1: saved on 2026-12-29, meant the left edge
-  const pinned = si => off(si) != null;
-  let at = 0, end = 0;
+  const out = {}, all = [], cap = rowCap(secs, run);
+  let sec = 0, end = 0;
   run.forEach(si => {
-    const len = lenOf(secs[si].shelves[i], widthOf) * k, gap = at - end;
-    const x = gap > 0 && end > 0 && !pinned(si) && gap < secs[si].w * CLOSE ? end : Math.max(at + (off(si) || 0), end);
-    out[si] = { sec: at, x, len };
-    if (len) end = x + len;
-    at += secs[si].w;
+    const w = secs[si].w, gap = sec - end, start = gap > 0 && end > 0 && gap < w * CLOSE ? end : Math.max(sec, end);
+    out[si] = { sec, x: start, len: 0, xs: [], ws: [] };
+    secs[si].shelves[i].blocks.forEach((b, n) => {
+      const at = k < 1 || b.at == null ? null : b.at === 1 ? 0 : b.at; // 1: saved on 2026-12-29, meant the left edge
+      const p = { si, sec, held: at != null, next: n > 0, close: w * CLOSE, w: widthOf(b.id) * b.f * k };
+      p.x = p.held ? Math.max(sec + at, end) : n ? end : start;
+      end = p.x + p.w; all.push(p);
+    });
+    sec += w;
   });
   let limit = cap;
-  if (rowUsed(secs, run, i, widthOf) * k <= cap + .01) run.slice().reverse().forEach(si => {
-    const p = out[si]; if (!p.len) return;
-    p.x = Math.max(0, Math.min(p.x, limit - p.len)); limit = p.x;
-  });
+  if (rowUsed(secs, run, i, widthOf) * k <= cap + .01) all.slice().reverse().forEach(p => { p.x = Math.max(0, Math.min(p.x, limit - p.w)); limit = p.x; });
   // Moving toward the start can leave a gap open somewhere inside a section: close it, the free space goes to the end.
   end = 0;
-  run.forEach(si => { const p = out[si]; if (!p.len) return; if (end && !pinned(si) && (p.x < p.sec || p.x - end < secs[si].w * CLOSE)) p.x = end; end = p.x + p.len; });
+  all.forEach(p => {
+    if (end && !p.held && (p.next || p.x < p.sec || p.x - end < p.close)) p.x = end;
+    end = p.x + p.w;
+    const o = out[p.si]; if (!o.xs.length) o.x = p.x;
+    o.xs.push(p.x); o.ws.push(p.w); o.len += p.w;
+  });
   return out;
 }
 
-// Call before a change on shelf i, and what it returns after: every section's products start where they did before the change.
+// Call before a change on shelf i, and what it returns after: every product that is still there stands where it did before the change.
 export function holdRow(secs, run, i, widthOf, k = 1) {
-  const was = placeRow(secs, run, i, widthOf, k), had = run.filter(si => secs[si].shelves[i].blocks.length);
-  return () => run.forEach(si => {
-    const l = secs[si].shelves[i].blocks;
-    l.forEach(b => { delete b.at; });
-    if (l.length) l[0].at = had.includes(si) ? Math.round((was[si].x - was[si].sec) * 100) / 100 : 0;
-  });
+  const was = placeRow(secs, run, i, widthOf, k), at = new Map(run.flatMap(si => secs[si].shelves[i].blocks.map((b, n) => [b, was[si].xs[n] - was[si].sec])));
+  return () => run.forEach(si => secs[si].shelves[i].blocks.forEach(b => { if (at.has(b)) b.at = Math.round(at.get(b) * 100) / 100; }));
 }
 
 // How full one side is, in %, and how full each section looks: products count where they stand.
@@ -64,7 +65,7 @@ export function coverOf(secs, widthOf) {
   const used = secs.map(() => 0);
   runsOf(secs).forEach(run => secs[run[0]].shelves.forEach((sh, i) => {
     const row = Object.values(placeRow(secs, run, i, widthOf));
-    row.forEach(p => run.forEach((si, n) => { const a = row[n].sec; used[si] += Math.max(0, Math.min(a + secs[si].w, p.x + p.len) - Math.max(a, p.x)); }));
+    row.forEach(p => p.xs.forEach((x, m) => run.forEach((si, n) => { const a = row[n].sec; used[si] += Math.max(0, Math.min(a + secs[si].w, x + p.ws[m]) - Math.max(a, x)); })));
   }));
   return used.map((u, si) => Math.round(100 * u / (secs[si].w * secs[si].shelves.length)));
 }

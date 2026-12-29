@@ -12,6 +12,9 @@ import { SCOPE_NAME } from './goods.js';
 const wOf = id => (P[id] ? P[id].w : 10);
 const full = () => toast('No room: this would go past the end of the shelf', 'ac');
 
+// The empty space before product n of a section, in cm: from the section's left edge, or from the product before it.
+const gapBefore = (at, n) => { const g = at.xs[n] - (n ? at.xs[n - 1] + at.ws[n - 1] : at.sec); return Math.abs(g) < .01 ? 0 : g; };
+
 // o.flow for bayHTML: all sections of one aisle side, so products can run on from one section into the next.
 // One section ("bay"). Sizes are percentages so the bay scales with its box.
 export function bayHTML(sec, si, o = {}) {
@@ -25,11 +28,9 @@ export function bayHTML(sec, si, o = {}) {
     // squeeze to fit: draw a too-full shelf a little smaller so it fits (screen only, sizes don't change)
     const k = o.squeeze && used > cap ? cap / used : 1;
     const at = run && placeRow(o.flow, run, i, wOf, k)[si];
-    let x = at ? at.x : 0;
     const blocks = sh.blocks.map((b, bi) => {
-      const w = wOf(b.id) * b.f * k, over = run ? x + w - cap : 0; // the part past the end of the aisle is not drawn
-      x += w;
-      return over > w - .01 ? '' : blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k, cut: over > .05 ? 1 - over / w : 0, off: at && !bi ? (at.x - at.sec) / sec.w * 100 : 0 });
+      const w = wOf(b.id) * b.f * k, over = run ? at.xs[bi] + w - cap : 0; // the part past the end of the aisle is not drawn
+      return over > w - .01 ? '' : blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k, cut: over > .05 ? 1 - over / w : 0, off: at ? gapBefore(at, bi) / sec.w * 100 : 0 });
     }).join('');
     return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : 'flex:1;min-height:0'}${sh.w ? `;margin:0 ${50 - 50 * sh.w / sec.w}%` : ''}"><div class="row">${blocks}</div>${o.gauge !== false && last ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
   }).join('') + '</div>';
@@ -65,7 +66,7 @@ export function shelfEditor(cfg) {
   const runOf = si => cfg.flow ? runAt(cfg.getSecs(), si) : [si];
   const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run, i) - rowUsed(secs, run, i, wOf) + .01; };
   const squeezed = (secs, run, i) => { const used = rowUsed(secs, run, i, wOf), cap = rowCap(secs, run); return cfg.squeeze && cfg.squeeze() && used > cap ? cap / used : 1; };
-  // The sections next to a changed one keep their place: what stood there only moves when it is dragged or pushed.
+  // The other products on a changed shelf keep their place: they only move when they are dragged or pushed.
   const hold = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return cfg.flow ? holdRow(secs, run, i, wOf, squeezed(secs, run, i)) : () => {}; };
   const notHere = p => cfg.store != null && goodsState === 'ready' && !carried(p, cfg.store);
   const ed = {
@@ -206,7 +207,7 @@ export function shelfEditor(cfg) {
   function slide(si, i) {
     if (!cfg.flow) return;
     const secs = cfg.getSecs(), run = runOf(si), at = placeRow(secs, run, i, wOf, squeezed(secs, run, i));
-    run.forEach(q => { const r = $(`.shf[data-loc="${q}:${i}"] .blk`, cfg.root); if (r) r.style.marginLeft = (at[q].x - at[q].sec) / secs[q].w * 100 + '%'; });
+    run.forEach(q => $$(`.shf[data-loc="${q}:${i}"] .blk`, cfg.root).forEach(r => { r.style.marginLeft = gapBefore(at[q], +r.dataset.key.split(':')[2]) / secs[q].w * 100 + '%'; }));
   }
   ed.clearBar = () => $$('.selbar').forEach(x => x.remove());
   function bindBlocks() {
