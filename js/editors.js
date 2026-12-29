@@ -13,7 +13,7 @@ import { nav } from './app.js';
 import { findEnd, setShelves, COLD } from './ends.js';
 import { findFixture, placedIn, aisleItem, setAbove } from './fixtures.js';
 import { findIsland, sideIcon, sideNames, STEPS } from './islands.js';
-import { iceCode, LOOKS, lookOf, dryDepth, isBend, runOf, parseLen, fmtLen } from './plan.js';
+import { nameByType, carryNames, aislesOf, iceCode, LOOKS, lookOf, dryDepth, isBend, runOf, parseLen, fmtLen } from './plan.js';
 import { hOf, totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from './heights.js';
 import { state } from './data.js';
 import { endcapMini } from './ui.js';
@@ -506,9 +506,13 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
     const g = b.dataset.goods, draft = it0 && st.planDraft && st.planDraft.items.find(o => o.id === it0.id && o.kind === it0.kind);
     if (g === scope()) return;
     (it0 || holder).goods = g; if (draft) draft.goods = g;
+    const was = a && a.name;
+    if (a && it0) { if (draft) { nameByType(st.planDraft, draft, g); carryNames(st); } else if (nameByType(st.plan, it0, g)) a.name = aislesOf(st.plan)[a.num - 1].name; }
+    const renamed = a && a.name !== was ? a.name || `Aisle ${a.num}` : '';
     base.save(true); drawGoods(); trayCtl.reset();
     const other = new Set((a ? Object.values(a.sides).flat() : secs()).flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(x => x.id))).filter(id => P[id] && !fits(P[id], g))).size;
-    toast(`Only ${SCOPE_NAME[g]} show now${other ? `. ${other} other product${other > 1 ? 's' : ''} on these shelves stay${other > 1 ? '' : 's'} until you take ${other > 1 ? 'them' : 'it'} off` : ''}`);
+    toast(`Only ${SCOPE_NAME[g]} show now${other ? `. ${other} other product${other > 1 ? 's' : ''} on these shelves stay${other > 1 ? '' : 's'} until you take ${other > 1 ? 'them' : 'it'} off` : ''}${renamed ? `. This aisle is now called ${renamed}` : ''}`);
+    if (renamed) nav(location.hash, { kind: 'stay', force: true });
   }));
   // GUESS: what goes on an island first. A category that is all placed gives way to the next, so every side has something to fill.
   const firstLeft = names => { const on = placedIds(), l = choices(PIDS.map(id => P[id]), scope()); return names.map(n => l.find(c => c.label === n)).filter(c => c && PIDS.some(id => c.has(P[id]) && carried(P[id], storeNo) && !on.has(id))).slice(0, 1).map(c => c.key); };

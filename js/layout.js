@@ -14,7 +14,7 @@ import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeC
 import { emptyShelves } from './placed.js';
 import { guesses, markOf, storeGuesses, confirm, kept, NAMES } from './guess.js';
 import { scopeOf, goodsFor } from './goods.js';
-import { KINDS, LOOKS, lookOf, runOf, isBend, hasDry, dryLen, dryDepth, dryGap, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { nameByType, carryNames, KINDS, LOOKS, lookOf, runOf, isBend, hasDry, dryLen, dryDepth, dryGap, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -34,7 +34,7 @@ export function layoutScreen(node, route) {
 
   const base = editorBase(node, null, `${st.name} layout`, () => plan, v => { plan = v; });
   const saveBase = base.save;
-  base.save = quiet => { st.planDraft = clone(plan); saveBase(true); if (!quiet) toast('Draft saved ✓'); status(); };
+  base.save = quiet => { st.planDraft = clone(plan); carryNames(st); saveBase(true); if (!quiet) toast('Draft saved ✓'); status(); };
   base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; if (!line()) dsel = null; if (shaping && shaping !== 'store' && shaping !== sel) shaping = null; corner = 0; drawNotes(); draw(); panel(); }, () => base.markDirty());
 
   node.innerHTML = topbar([['All stores', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
@@ -556,7 +556,8 @@ export function layoutScreen(node, route) {
     const on = scopeOf({ kind: it.kind, look: it.look, name: it.name, zones: doors.map(d => d.zone), goods: lead ? lead.goods : old && old.goods });
     return pick('goods', 'Items', Object.fromEntries([...(on === 'cold' ? [['', 'Mixed']] : []), ...goodsFor(it.kind)]), on === 'cold' ? '' : on);
   };
-  const setGoods = (it, g) => { if (!g) return; base.hist.push(); runOf(plan, it).forEach(o => { o.goods = g; }); draw(); };
+  const setGoods = (it, g) => { if (!g) return; base.hist.push(); runOf(plan, it).forEach(o => { o.goods = g; }); const n = nameByType(plan, it, g); draw(); if (n) { if ($('[data-f="name"]', side)) values(); called(n); } };
+  const called = n => toast(`Now called ${n}. Type another name if you like, or press Undo.`);
   const check = (f, label) => `<label class="lay-c"><input type="checkbox" data-c="${f}"> ${label}</label>`;
 
   const corner3 = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`, act2 = { size: 0 }, near2 = (a, b) => Math.abs(a - b) < .1; // act2.size = the corner size typed last
@@ -670,7 +671,7 @@ export function layoutScreen(node, route) {
     if (ss) ss.addEventListener('click', () => shapeOn('store'));
     if (sh) sh.addEventListener('click', () => shapeOn(sel));
     const lk = $('[data-look]', side);
-    if (lk) lk.addEventListener('change', () => { base.hist.push(); item().look = lk.value; draw(); showNow(); });
+    if (lk) lk.addEventListener('change', () => { base.hist.push(); const it = item(); it.look = lk.value; const n = nameByType(plan, it, lk.value === 'freezer' ? 'frozen' : it.goods || 'dry'); draw(); showNow(); if (n) { values(); called(n); } });
     $$('[data-ok]', side).forEach(b => b.addEventListener('click', e => { e.preventDefault(); isRight([b.dataset.ok]); }));
     values(); status(); draw();
   }
@@ -743,7 +744,7 @@ export function layoutScreen(node, route) {
   }
   function status() {
     const s = $('.lay-state', side);
-    if (s) s.textContent = st.planDraft ? 'This is a draft. The store map changes when you press Make final.' : st.plan ? 'This layout is final and on the store map.' : 'Starting from the sample layout.';
+    if (s) s.textContent = st.planDraft ? 'This is a draft. Names and types show on the store map once you save. Sizes and places change when you press Make final.' : st.plan ? 'This layout is final and on the store map.' : 'Starting from the sample layout.';
   }
 
   // Limits catch slips such as 48 typed for inches while the box expects feet.
@@ -788,14 +789,14 @@ export function layoutScreen(node, route) {
   function put(it) { plan.items.push(it); sel = it.id; draw(); panel(); revealItem(); }
   function toKind(k) {
     base.hist.push();
-    const it = setKind(plan, item(), k);
+    const it = setKind(plan, item(), k); nameByType(plan, it, k === 'freezer' ? 'frozen' : 'dry');
     kindOpen = false; draw(); panel();
-    toast(`Now ${titleOf(plan, it)}, on the same spot${isShelving(it) ? `, ${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''}` : ''}. Undo brings it back.`);
+    toast(`Now ${titleOf(plan, it)}${it.kind === 'aisle' && it.name ? ` (${it.name})` : ''}, on the same spot${isShelving(it) ? `, ${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''}` : ''}. Undo brings it back.`);
   }
   function duplicate(it = item()) {
     base.hist.push();
     const c = { ...clone(it), id: newId(plan), ...(isShelving(it) ? { from: null } : {}) };
-    delete c.had; delete c.off; delete c.pics; if (isShelving(c)) c.name = '';
+    delete c.had; delete c.off; delete c.pics; delete c.was; if (isShelving(c)) c.name = '';
     placeNext(plan, c, it); put(c);
     toast(isShelving(c) ? `${titleOf(plan, c)} added with empty shelves` : `${titleOf(plan, c)} copied. Drag it where it goes.`);
   }

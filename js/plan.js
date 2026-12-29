@@ -334,6 +334,37 @@ export function titleOf(plan, it) {
   if (it.kind === 'coldcap') return it.name || `${KINDS.coldcap.label} ${endcapNo(plan, it)}`;
   return it.name || KINDS[it.kind].label;
 }
+// An aisle that turns into a freezer or a cooler is named after it, and gets its old name back when it turns dry again.
+// A name that already says so stays. Returns the new name, or '' when nothing changed.
+const TYPE_NAME = { frozen: ['Freezer', /freezer|frozen/i], cooler: ['Cooler', /cooler|fridge|chilled/i] };
+export function nameByType(plan, it, g) {
+  if (it.kind !== 'aisle') return '';
+  it = aislesOf(plan)[aisleNo(plan, it) - 1];
+  const name = it.name || '', auto = /^((Freezer( island)?|Cooler)( \d+)?)?$/.test(name), [word, says] = TYPE_NAME[g] || [];
+  if (word ? says.test(name) : !auto) return '';
+  if (word && !auto) it.was = name;
+  let to = word || it.was || '';
+  for (let n = 2; word && plan.items.some(o => o !== it && o.name === to); n++) to = `${word} ${n}`;
+  if (!word) delete it.was;
+  if (to === name) return '';
+  rename(it, to);
+  return to || titleOf(plan, it);
+}
+// The look can follow from the name (lookOf). Another name must not change what the shelf is.
+const rename = (it, name) => { const look = lookOf(it); it.name = name; if (lookOf(it) !== look) it.look = look; };
+// Names and types changed in the layout show everywhere at once. Sizes and places wait for Make final. Returns true if anything changed.
+export function carryNames(st) {
+  if (!st.plan || !st.planDraft) return false;
+  let did = false;
+  st.plan.items.forEach(it => {
+    const d = st.planDraft.items.find(o => o.id === it.id && o.kind === it.kind), goods = d && (d.goods || (it.kind === 'aisle' && lookOf(d) === 'freezer' && lookOf(it) !== 'freezer' ? 'frozen' : it.goods));
+    if (!d) return;
+    if ((d.name || '') !== (it.name || '')) { rename(it, d.name || ''); did = true; }
+    if (goods !== it.goods) { it.goods = goods; did = true; }
+  });
+  aislesOf(st.plan).forEach((it, i) => { const a = st.aisles[i]; if (a && (a.name || '') !== (it.name || '')) { a.name = it.name || ''; did = true; } });
+  return did;
+}
 // Give an aisle another number; the rest shift along.
 export function renumber(plan, it, no) {
   const run = runOf(plan, it), leads = new Set(aislesOf(plan));

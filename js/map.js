@@ -8,6 +8,7 @@ import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
 import { spotsOf, findPlaced } from './finder.js';
 import { lookOf, aislesOf } from './plan.js';
+import { scopeOf } from './goods.js';
 import { esc, $, $$, toast, clone, dialog, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
@@ -35,7 +36,7 @@ export function mapScreen(node, route) {
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
     <h3>Aisles</h3>
-    <div class="alist">${st.aisles.map((a, i) => { const nm = a.name || 'Aisle ' + a.num; return row(`data-aisle="${a.num}"`, a.num, nm, fills[i]) + (isIce[i] ? row(`data-aisle="${a.num}" data-part="dry"`, a.num, nm + ', dry on top', part([...a.sides.A, ...a.sides.B], true)) : ''); }).join('')}</div>
+    <div class="alist">${st.aisles.map((a, i) => { const nm = a.name || 'Aisle ' + a.num; const it = st.plan && aislesOf(st.plan)[i]; return row(`data-aisle="${a.num}"`, a.num, nm, fills[i], '', scopeOf({ kind: 'aisle', look: it ? lookOf(it) : '', name: nm, goods: it && it.goods || a.goods }) !== 'dry') + (isIce[i] ? row(`data-aisle="${a.num}" data-part="dry"`, a.num, nm + ', dry on top', part([...a.sides.A, ...a.sides.B], true)) : ''); }).join('')}</div>
     ${fixtures.length ? `<h3>Coolers</h3>
     <div class="alist">${fixtures.map(f => { const n = f.secs().length, u = f.kind === 'cooler' ? 'door' : 'section'; return row(`data-go="${f.kind}" data-no="${f.no}"`, icon('snowflake'), f.title, f.kind === 'cooler' ? secsFill(f.secs()) : sideFill(f.secs()), `${n} ${u}${n > 1 ? 's' : ''}`, true); }).join('')}</div>` : ''}
     ${ices.length || isles.length ? `<h3>Islands</h3>
