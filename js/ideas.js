@@ -29,6 +29,7 @@ const START = [
   ['Google Drive connection', 'The Google Drive API lets the website use your Google Drive for you: find and read files, save new ones, make folders and share them, so you don\'t do it by hand. It can only do what you allow, and you can take that away any time. It could save a backup of every layout and planogram each night, keep the PDF of each sent endcap, show finished-endcap photos that stores drop in a folder, keep a print folder for each store, take in store and product photos, and fill a Google Sheet with what is on each shelf. Start with the nightly backup. It can run from the Google script that already sends the endcap emails.', 30],
   ['Sign in with Google (OAuth)', 'OAuth lets staff press "Sign in with Google" instead of typing a password here. Google checks who they are and the website never sees their Google password. Only people on the staff list would get in. With extra permission it could also send email from the person who is signed in, or let them pick a file from their Google Drive, but emails and imports already work without it, so start with sign-in only. Needs a Google Cloud project first.', 30],
   ['More plant-based options in the coolers', 'Give plant-based items more space in the cooler planograms, and list more of them.', 30],
+  ['Monthly sales of every item', 'A new page in Products with every item and its sales bars for each month. Search egg and all eggs are added up in one chart, so you see how eggs are doing together, with each egg item below. The demo is built and can go live any time.', 30],
 ];
 const seed = () => START.map(([title, note, d], i) => ({ id: 'i' + (i + 1), title, note, remind: inDays(d), done: false, added: localDay() }));
 
@@ -37,7 +38,7 @@ export function ideas() {
   let changed = !S.ideas;
   if (changed) S.ideas = seed();
   // Lists saved before these ideas existed get each one once. The mark keeps it away after someone deletes it.
-  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16']]) {
+  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17']]) {
     if (S.settings[mark]) continue;
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
@@ -105,6 +106,6 @@ export function ideasScreen(node, route = {}) {
     $(`[data-id="${idea}"]`, node).scrollIntoView({ block: 'center' });
     toast('The pictures are in');
   }).catch(() => toast('That link does not hold pictures', 'ac'));
-  else ownCode('ideas1').then(code => { const x = ideas().find(i => i.id === 'i13'); if (code && x && !x.pics) { x.pics = code; save(); draw(); } });
+  else for (const [set, id] of [['ideas1', 'i13'], ['ideas2', 'i17']]) ownCode(set).then(code => { const x = ideas().find(i => i.id === id); if (code && x && !x.pics) { x.pics = code; save(); draw(); } });
   return {};
 }
