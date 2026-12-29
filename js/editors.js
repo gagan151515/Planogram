@@ -548,12 +548,19 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
     if (joined && !whole) { z = to.z || (big ? tall : 2); drawZ(); sizeSecs(); }
     secsEl.scrollLeft = to.along * (secsEl.scrollWidth - secsEl.clientWidth); secsEl.scrollTop = to.top || 0;
   };
-  let small = null, slide = null; // small: the zoom and spot to go back to
-  arrow.addEventListener('click', () => {
+  let small = null, slide = null, blending = false; // small: the zoom and spot to go back to
+  // Posts and shelf edges keep their thickness at every zoom, so the shelves drawn with transforms never look quite like
+  // the real ones. The browser fades from one to the other, instead of the lines jumping.
+  const blend = change => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) { change(); return drawn(); }
+    blending = true;
+    const v = document.startViewTransition(() => { blending = false; change(); });
+    return v.ready.catch(() => {}); // skipped, as in a hidden window: the change is made all the same
+  };
+  const slideProds = () => {
     hideProds = !hideProds; ed.clearBar();
     if (ed.selected) { ed.clearSel(); ed.render(); }
     showProds();
-    if (slide) { slide.forEach(m => m.reverse()); return; } // turned around halfway
     const now = spot();
     let from, to;
     if (hideProds) { small = now; from = places(); put(true, { along: now.along }); to = places(); }
@@ -564,16 +571,22 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
     slide = [move($('.tray', node), 'none', `translateY(${DROP}px)`), move($('.tray-cover', node), 'none', `translateY(${DROP}px)`), move(arrow, 'none', `translateY(${ARROW}px)`)];
     const zoom = $('.aisle-zoom', node); if (zoom) slide.push(move(zoom, `translateY(${-DROP}px)`, 'none'));
     parts.forEach((x, i) => {
-      const f = from[i], t = to[i];
-      if (seen(f) || seen(t)) slide.push(move(x, `translate(${f.left - t.left}px,${f.top - t.top}px)${x.className === 'h' ? '' : ` scale(${f.width / t.width},${f.height / t.height})`}`, 'none'));
+      const f = from[i], t = to[i], mid = x.className === 'h' && getComputedStyle(x).justifyContent === 'center' ? (f.width - t.width) / 2 : 0; // a name in the middle stays in the middle
+      if (seen(f) || seen(t)) slide.push(move(x, `translate(${f.left - t.left + mid}px,${f.top - t.top}px)${x.className === 'h' ? '' : ` scale(${f.width / t.width},${f.height / t.height})`}`, 'none'));
     });
+    const endH = parts.findLastIndex(x => x.className === 'h'); // the line after the last name stays on the end of the shelves
+    slide.push(parts[endH].animate([{ transform: `translateX(${from[endH].width - to[endH].width}px)` }, { transform: 'none' }], { ...opts, pseudoElement: '::after' }));
     if (!hideProds) slide.forEach(m => m.reverse());
     slide.forEach(m => m.pause());
-    drawn().then(() => slide && slide.forEach(m => m.playState === 'paused' && m.play()));
-    slide[0].onfinish = () => {
+    slide[0].onfinish = () => blend(() => {
       if (!hideProds && node.isConnected) put(false, small);
       slide.forEach(m => m.cancel()); slide = null; node.classList.remove('sliding');
-    };
+    });
+  };
+  arrow.addEventListener('click', () => {
+    if (blending) return;
+    if (slide) { hideProds = !hideProds; showProds(); slide.forEach(m => m.reverse()); return; } // turned around halfway
+    blend(slideProds).then(() => slide && slide.forEach(m => m.playState === 'paused' && m.play()));
   });
   showProds();
   $('[data-autofill]', node).addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(isle || iceEnd || ice ? { holder: { sides: { A: secs() } }, side: 'A', flow: isle ? undefined : true, label: whatAll, also: placedIn(st, widthOf, holder.sides[side]), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : one ? { holder, side, label: 'this endcap', also: placedIn(st, widthOf, secs()), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : fx ? { flow, holder: { sides: { A: secs() } }, also: placedIn(st, widthOf, secs()), side: 'A', label: whatAll, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, also: placedIn(st, widthOf, allAisles()), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));

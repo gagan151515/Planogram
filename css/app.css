@@ -757,7 +757,8 @@ h1{font-size:50px;color:var(--acc)}
 .secs.look-shelves .sec:not(:last-child) .box::after{display:none}
 .secs.flow.own .sec:not(:first-child) .shf::before,.secs.look-shelves .sec:not(:first-child) .shf::before{content:"";position:absolute;left:-1px;width:2px;bottom:0;height:10px;background:#5d646a;z-index:4;pointer-events:none}
 .secs.flow.own .sec .h,.secs.look-shelves .sec .h{justify-content:space-between;padding:0 8px;border-left:2px solid var(--mut);overflow:hidden}
-.secs.flow.own .sec:last-child .h,.secs.look-shelves .sec:last-child .h{border-right:2px solid var(--mut)}
+.secs.flow.own .sec .h,.secs.look-shelves .sec .h{position:relative}
+.secs.flow.own .sec:last-child .h::after,.secs.look-shelves .sec:last-child .h::after{content:"";position:absolute;right:0;top:0;bottom:0;width:2px;background:var(--mut)}
 .secs.look-shelves .sec .h .mut{display:inline}.secs.look-shelves:not(.zoomed) .secr{display:inline-flex}
 /* store photos: a strip under the map in the layout editor */
 .lay-picbtn.on{background:var(--acc);color:#fff}
@@ -974,6 +975,11 @@ h1{font-size:50px;color:var(--acc)}
 .tray-cover::after{right:24px;background:radial-gradient(circle at 0 0,transparent 19.5px,var(--bg) 20px)}
 .sliding :is(.sec .h,.sec .box){transform-origin:0 0;will-change:transform}
 .sliding .sec .h .secr{visibility:hidden} /* the headings don't shrink with the shelves, so these would run over the next name */
+::view-transition{pointer-events:none}
+/* the old picture stays whole under the new one: fading both shows a pale screen when the new one is late */
+::view-transition-old(root){animation:none}
+::view-transition-new(root){animation:vt-in .13s linear both}
+@keyframes vt-in{from{opacity:0}}
 [data-autofill]{transition:background .15s ease,transform .16s var(--out),scale .16s var(--out)}
 .noprods :is(.gauge,.secpct,.secfills,.secclr),.noprods .blk.newp::after{visibility:hidden}
 @media (prefers-reduced-motion:reduce){.tray-arrow .ic{transition:none}}
