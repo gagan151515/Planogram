@@ -33,9 +33,9 @@ test('filling keeps every shelf to its own category and within its width', () =>
   s.shelves[1].blocks = [{ id: 'kept', f: 1 }];
   const r = fillByPlan(s.shelves.map((sh, i) => ({ s, sh, key: keys[i] && 'Chilled Dairy|' + keys[i] })), 'cooler', 0, new Set(['m2']));
   assert.deepEqual(s.shelves[1].blocks, [{ id: 'kept', f: 1 }]);
-  assert.deepEqual(s.shelves.map(sh => [...new Set(sh.blocks.map(b => b.id))].join()), ['m1', 'kept', 'e1', 'e1', '']);
+  assert.deepEqual(s.shelves.map(sh => [...new Set(sh.blocks.map(b => b.id))].join()), ['m1', 'kept', '', 'e1', '']); // one product for two shelves: it does not go in a second spot
   s.shelves.forEach((sh, i) => { if (i !== 1) assert.ok(sh.blocks.reduce((t, b) => t + P[b.id].w * b.f, 0) <= 100); });
-  assert.equal(r.bare, 0);
+  assert.equal(r.bare, 1);
 });
 test('facings follow the sales: twice the units is about twice the facings, slow items stay at 1', () => {
   [['x', 20], ['y', 10], ['z', 1]].forEach(([id]) => { P[id] = { id, name: id, w: 10, h: 20 }; });
@@ -43,12 +43,15 @@ test('facings follow the sales: twice the units is about twice the facings, slow
   assert.deepEqual(facingsBySales(['x', 'y', 'z'], 130, id => sold[id]), { x: 8, y: 4, z: 1 });
   assert.deepEqual(facingsBySales(['x', 'y'], 60, id => sold[id], () => 2), { x: 4, y: 2 }); // over one shelf each, only because there is room
 });
-test('when the products run out, an empty shelf gets the best seller of its section again', () => {
+test('no product stands in two places: an empty shelf gets products without a place, else half of a fuller shelf', () => {
   const item = (id, cat, u) => { P[id] = { id, name: id, cat, w: 10, h: 20, units: [u] }; };
-  item('m1', 'Milk', 50); item('m2', 'Milk', 10); item('j1', 'Juice', 900);
-  const own = { h: 34, blocks: [{ id: 'm2', f: 1 }] }, bare = { h: 34, blocks: [] }, s = { w: 100, shelves: [own, bare] };
-  fillBare([s], ['m1', 'm2', 'j1'], 0, new Set([bare]));
-  assert.deepEqual(own.blocks, [{ id: 'm2', f: 1 }]);
-  assert.equal(bare.blocks[0].id, 'm1'); assert.ok(!bare.blocks.some(b => b.id === 'j1'));
-  assert.equal(bare.blocks.reduce((t, b) => t + b.f, 0), 9);
+  item('m1', 'Milk', 50); item('m2', 'Milk', 10); item('m3', 'Milk', 5); item('j1', 'Juice', 900);
+  const sh = (...ids) => ({ h: 34, blocks: ids.map(id => ({ id, f: 1 })) }), ids = x => x.blocks.map(b => b.id).join();
+  const own = sh('m2'), a = sh(), b = sh(), s = { w: 100, shelves: [own, a, b] };
+  assert.equal(fillBare([s], ['m1', 'm2', 'j1'], 0, new Set([a, b])).placed, 2);
+  assert.deepEqual([own, a, b].map(ids), ['m2', 'm1', 'j1']); // milk with milk first
+  assert.equal(own.blocks[0].f, 1); assert.equal(a.blocks[0].f, 9); // what was there before stays as it was
+  const full = sh('m1', 'm2', 'm3'), bare = sh();
+  fillBare([{ w: 100, shelves: [full, bare] }], [], 0, new Set([full, bare]));
+  assert.deepEqual([full, bare].map(ids), ['m1,m2', 'm3']);
 });
