@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf } from '../js/share.js';
-import { fillByPlan, facingsBySales } from '../js/autofill.js';
+import { fillByPlan, facingsBySales, fillBare } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
 const row = (cat, sub, sales) => ['1', 'x', cat, sub, [1, 0], sales, 1];
@@ -42,4 +42,13 @@ test('facings follow the sales: twice the units is about twice the facings, slow
   const sold = { x: 200, y: 100, z: 5 };
   assert.deepEqual(facingsBySales(['x', 'y', 'z'], 130, id => sold[id]), { x: 8, y: 4, z: 1 });
   assert.deepEqual(facingsBySales(['x', 'y'], 60, id => sold[id], () => 2), { x: 4, y: 2 }); // over one shelf each, only because there is room
+});
+test('when the products run out, an empty shelf gets the best seller of its section again', () => {
+  const item = (id, cat, u) => { P[id] = { id, name: id, cat, w: 10, h: 20, units: [u] }; };
+  item('m1', 'Milk', 50); item('m2', 'Milk', 10); item('j1', 'Juice', 900);
+  const own = { h: 34, blocks: [{ id: 'm2', f: 1 }] }, bare = { h: 34, blocks: [] }, s = { w: 100, shelves: [own, bare] };
+  fillBare([s], ['m1', 'm2', 'j1'], 0, new Set([bare]));
+  assert.deepEqual(own.blocks, [{ id: 'm2', f: 1 }]);
+  assert.equal(bare.blocks[0].id, 'm1'); assert.ok(!bare.blocks.some(b => b.id === 'j1'));
+  assert.equal(bare.blocks.reduce((t, b) => t + b.f, 0), 9);
 });
