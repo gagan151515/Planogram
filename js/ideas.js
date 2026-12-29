@@ -30,7 +30,10 @@ const START = [
   ['Sign in with Google (OAuth)', 'OAuth lets staff press "Sign in with Google" instead of typing a password here. Google checks who they are and the website never sees their Google password. Only people on the staff list would get in. With extra permission it could also send email from the person who is signed in, or let them pick a file from their Google Drive, but emails and imports already work without it, so start with sign-in only. Needs a Google Cloud project first.', 30],
   ['More plant-based options in the coolers', 'Give plant-based items more space in the cooler planograms, and list more of them.', 30],
   ['Monthly sales of every item', 'A new page in Products with every item and its sales bars for each month. Search egg and all eggs are added up in one chart, so you see how eggs are doing together, with each egg item below. The demo is built and can go live any time.', 30],
+  ['Measuring page for real product sizes', 'Print the page, stand an item on it and read its width, height and depth in centimetres, or take a photo and send it. The real sizes then replace the estimates, so shelves hold what really fits.', 14],
 ];
+// The measuring page to print, under its idea.
+const MEASURE = '<div class="id-pics"><a href="print/measuring-page.pdf" target="_blank" rel="noopener"><img src="img/measuring-page.webp" alt="A bag of coffee standing on the measuring page">Open the page to print</a></div>';
 const seed = () => START.map(([title, note, d], i) => ({ id: 'i' + (i + 1), title, note, remind: inDays(d), done: false, added: localDay() }));
 
 export function ideas() {
@@ -38,7 +41,7 @@ export function ideas() {
   let changed = !S.ideas;
   if (changed) S.ideas = seed();
   // Lists saved before these ideas existed get each one once. The mark keeps it away after someone deletes it.
-  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17']]) {
+  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18']]) {
     if (S.settings[mark]) continue;
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
@@ -75,7 +78,7 @@ export function ideasScreen(node, route = {}) {
     const done = L.filter(x => x.done);
     const row = x => `<div class="id-row${x.done ? ' done' : ''}" data-id="${esc(x.id)}">
       <label class="id-ck" title="${x.done ? 'Not done yet' : 'Mark as brought in'}"><input type="checkbox" data-done ${x.done ? 'checked' : ''}></label>
-      <div class="id-tx"><b contenteditable="true" spellcheck="false" data-ed="title">${esc(x.title)}</b><div class="mut" contenteditable="true" spellcheck="false" data-ed="note" data-ph="Add a note">${esc(x.note || '')}</div>${x.pics ? '<div class="id-pics"></div>' : ''}</div>
+      <div class="id-tx"><b contenteditable="true" spellcheck="false" data-ed="title">${esc(x.title)}</b><div class="mut" contenteditable="true" spellcheck="false" data-ed="note" data-ph="Add a note">${esc(x.note || '')}</div>${x.pics ? '<div class="id-pics"></div>' : x.id === 'i18' ? MEASURE : ''}</div>
       ${x.done ? '' : `<label class="id-rm" title="Remind me on">${icon('history')}<input type="date" data-rem aria-label="Remind me on" value="${esc(x.remind || '')}"></label>`}
       <button class="hx" data-del title="Delete" aria-label="Delete ${esc(x.title)}">${icon('x')}</button></div>`;
     const group = (h, xs, cls = '') => xs.length ? `<div class="id-g ${cls}"><div class="id-gh">${h}<span class="tag">${xs.length}</span></div>${xs.map(row).join('')}</div>` : '';
