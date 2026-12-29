@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf } from '../js/share.js';
-import { fillByPlan, facingsBySales, fillBare } from '../js/autofill.js';
+import { fillByPlan, facingsBySales, fillBare, stackOf } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
 const row = (cat, sub, sales) => ['1', 'x', cat, sub, [1, 0], sales, 1];
@@ -54,4 +54,13 @@ test('no product stands in two places: an empty shelf gets products without a pl
   const full = sh('m1', 'm2', 'm3'), bare = sh();
   fillBare([{ w: 100, shelves: [full, bare] }], [], 0, new Set([full, bare]));
   assert.deepEqual([full, bare].map(ids), ['m1,m2', 'm3']);
+});
+test('flat things are stacked, up to 4 high and with room for a hand, and then need fewer facings', () => {
+  const butter = { id: 'bu', name: 'Butter (454 g)', w: 12, h: 6.5, kind: 'block', cat: 'Milk', units: [100] }, milk = { id: 'mi', name: 'Milk (1 L)', w: 12, h: 23, kind: 'carton', cat: 'Milk', units: [100] };
+  P.bu = butter; P.mi = milk;
+  assert.deepEqual([stackOf(butter, { h: 34 }), stackOf(butter, { h: 18 }), stackOf(butter, { h: 8 }), stackOf({ ...butter, sub: 'Eggs' }, { h: 34 }), stackOf(milk, { h: 60 }), stackOf(butter, { h: 999 })], [4, 2, 1, 3, 1, 1]);
+  const sh = { h: 34, blocks: [{ id: 'bu', f: 1 }, { id: 'mi', f: 1 }] };
+  fillBare([{ w: 120, shelves: [sh] }], [], 0, new Set([sh]));
+  assert.equal(sh.blocks[0].s, 4); assert.equal(sh.blocks[1].s, undefined);
+  assert.ok(sh.blocks[0].f < sh.blocks[1].f);
 });
