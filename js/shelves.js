@@ -134,7 +134,7 @@ export function shelfEditor(cfg) {
           const insX = prev && prev.q === si ? prev.r.right : next && next.q === si ? next.r.left : Math.max(prev ? prev.r.right : 0, sr.left + 2);
           row.forEach(x => x.classList.add('drop'));
           shf.appendChild(el(`<i class="ins" style="left:${insX - sr.left}px"></i>`));
-          target = { si, i, idx };
+          target = { si, i, idx, at: e.clientX >= sr.left };
           g.tip(cfg.shelfLabel(si, i));
         },
         end() {
@@ -163,6 +163,7 @@ export function shelfEditor(cfg) {
           if (!fromKey && prev && prev.id === id) { prev.f += 1; dropKey = `${si}:${i}:${idx - 1}`; }
           else if (!fromKey && next && next.id === id) { next.f += 1; dropKey = `${si}:${i}:${idx}`; }
           else { const nb = { id, f }; if (st > 1 && stackFits(P[id], secs[si].shelves[i], st)) nb.s = st; row.splice(idx, 0, nb); dropKey = `${si}:${i}:${idx}`; }
+          if (cfg.flow && !idx && target.at) row[0].at = 1; // dropped first in this section: it starts at the section's left edge
           selected = fromKey ? dropKey : null;
           ed.render();
           return true;

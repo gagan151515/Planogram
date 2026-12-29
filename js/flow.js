@@ -19,13 +19,15 @@ export const rowUsed = (secs, run, i, widthOf) => run.reduce((t, si) => t + lenO
 
 // Where each section's products start on shelf i, in cm from the start of the run: { si: { sec, x, len } }.
 // They start at their own section, later if the products before them need the space, and earlier if the ones after do.
+// A first product with `at` was dropped in its section by hand: it stays at the section's left edge, even with a small gap before it.
 // k < 1 draws everything smaller (Squeeze to fit).
 export function placeRow(secs, run, i, widthOf, k = 1) {
   const out = {}, cap = rowCap(secs, run);
+  const pinned = si => (secs[si].shelves[i].blocks[0] || {}).at;
   let at = 0, end = 0;
   run.forEach(si => {
     const len = lenOf(secs[si].shelves[i], widthOf) * k, gap = at - end;
-    const x = gap > 0 && end > 0 && gap < secs[si].w * CLOSE ? end : Math.max(at, end);
+    const x = gap > 0 && end > 0 && !pinned(si) && gap < secs[si].w * CLOSE ? end : Math.max(at, end);
     out[si] = { sec: at, x, len };
     if (len) end = x + len;
     at += secs[si].w;
@@ -37,7 +39,7 @@ export function placeRow(secs, run, i, widthOf, k = 1) {
   });
   // Moving toward the start can leave a gap open somewhere inside a section: close it, the free space goes to the end.
   end = 0;
-  run.forEach(si => { const p = out[si]; if (!p.len) return; if (end && (p.x < p.sec || p.x - end < secs[si].w * CLOSE)) p.x = end; end = p.x + p.len; });
+  run.forEach(si => { const p = out[si]; if (!p.len) return; if (end && (p.x < p.sec || !pinned(si) && p.x - end < secs[si].w * CLOSE)) p.x = end; end = p.x + p.len; });
   return out;
 }
 
