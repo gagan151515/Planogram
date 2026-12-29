@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, aisleNo, sectionNo, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
+import { isFrozen, iceCode, codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, aisleNo, sectionNo, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
 import { fixturesOf, findFixture, placedIn, spotsIn, clearStore, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
@@ -181,7 +181,7 @@ const pitt = () => { // two coolers, a fridge, a deli counter and a frozen islan
 test('each cooler and fridge opens with exactly the sections it has on the map', () => {
   const st = pitt(), f = fixturesOf(st);
   assert.deepEqual(f.map(x => [x.path, x.title, x.look, x.secs().length]), [['cooler/1', 'Frozen Foods', 'glass', 3], ['cooler/2', 'Cooler 2', 'glass', 5], ['multideck/1', 'Dairy', 'case', 9], ['multideck/2', 'Deli counter', 'counter', 3]]);
-  assert.deepEqual(st.plan.items.filter(it => it.kind === 'cooler' || it.kind === 'multideck').map(it => codeNo(st.plan, it)), [1, 4, 9, 18]); // no code twice
+  assert.deepEqual(st.plan.items.filter(it => it.kind === 'cooler' || it.kind === 'multideck').map(it => codeNo(st.plan, it)), [5, 4, 9, 18]); // Frozen Foods is F-05, after the 4 units of the island. The others are C and no code comes twice
   assert.equal(f[1].secs()[0], st.cooler.doors[3]);
   assert.equal(f[3].secs()[2], st.multideck.sides.A[11]);
   assert.equal(findFixture(st, 'cooler', 9), undefined);
@@ -548,4 +548,11 @@ test('the names of the entrance and the exit are always on the plan, however sma
     const at = t => +planSvg(plan, w, h, 'Test', { edit }).match(new RegExp(`translate\\(([\\d.]+),[^>]*>${t}<`))[1];
     assert.ok(at('ENTRANCE') - at('EXIT') > 45); // side by side, not over each other
   });
+});
+
+test('frozen glass doors get F numbers after the frozen island, and the cooler numbers stay', () => {
+  const plan = { items: [{ id: 'a', kind: 'cooler', n: 3, name: 'Frozen Foods' }, { id: 'b', kind: 'cooler', n: 5, goods: 'frozen' }, { id: 'c', kind: 'cooler', n: 2, name: 'Freezer', goods: 'cooler' },
+    { id: 'd', kind: 'multideck', n: 9, name: 'Dairy & drinks' }, { id: 'e', kind: 'aisle', look: 'freezer', n: 3, sides: 2, capD: true, capA: true, capB: true }] };
+  assert.deepEqual(plan.items.slice(0, 4).map(it => [isFrozen(it), codeNo(plan, it)]), [[true, 9], [true, 12], [false, 9], [false, 11]]);
+  assert.equal(iceCode(plan, plan.items[4], 'B', 3), 'F-06');
 });

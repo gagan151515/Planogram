@@ -318,19 +318,23 @@ export const endcapKey = (plan, it) => (it.kind === 'coldcap' ? 'CE' : 'E') + en
 export const aisleNo = (plan, it) => { const run = runOf(plan, it); return aislesOf(plan).indexOf(run.length > 1 ? leadOf(run) : it) + 1; };
 // First door/bay number of a cooler or multideck (several coolers share one run of doors).
 export const firstNo = (plan, it) => { let n = 1; for (const o of plan.items) { if (o === it) break; if (o.kind === it.kind) n += o.n; } return n; };
+// Glass doors or open coolers that hold frozen items: their codes are F, counting on after the units of the frozen islands.
+export const isFrozen = it => (it.kind === 'cooler' || it.kind === 'multideck') && (it.goods ? it.goods === 'frozen' : /freezer|frozen/i.test(it.name || ''));
+const iceUnits = o => (o.kind === 'aisle' && lookOf(o) === 'freezer' ? o.n * (o.sides === 1 ? 1 : 2) + (o.capD ? !!o.capA + !!o.capB : 0) : 0);
+const sum = (l, f) => l.reduce((t, o) => t + f(o), 0);
 // The number in its code on the drawing (C-14): multideck sections count on after the last cooler door, so no code is used twice.
-export const codeNo = (plan, it) => firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
+// The other numbers stay as they are when a cooler turns into a freezer.
+export const codeNo = (plan, it) => isFrozen(it) ? sum(plan.items, iceUnits) + sum(plan.items.slice(0, plan.items.indexOf(it)).filter(isFrozen), o => o.n) + 1 : firstNo(plan, it) + (it.kind === 'multideck' ? plan.items.reduce((n, o) => n + (o.kind === 'cooler' ? o.n : 0), 0) : 0);
 // The code of a unit of a frozen island, F-01 and on: side A, side B, then the freezers across its ends. at = 'A' or 'B' with the
 // section number, or 'end' with the end's letter. A second island counts on.
 export function iceCode(plan, it, at, no) {
-  const size = o => o.n * (o.sides === 1 ? 1 : 2), ice = plan.items.filter(o => o.kind === 'aisle' && lookOf(o) === 'freezer');
-  const before = ice.slice(0, ice.indexOf(it)).reduce((t, o) => t + size(o) + (o.capD ? !!o.capA + !!o.capB : 0), 0);
-  const n = at === 'end' ? size(it) + caps(it).findIndex(c => c.end === no) + 1 : (at === 'B' ? it.n : 0) + no;
+  const before = sum(plan.items.slice(0, plan.items.indexOf(it)), iceUnits);
+  const n = at === 'end' ? it.n * (it.sides === 1 ? 1 : 2) + caps(it).findIndex(c => c.end === no) + 1 : (at === 'B' ? it.n : 0) + no;
   return 'F-' + String(before + n).padStart(2, '0');
 }
 export function titleOf(plan, it) {
   if (it.kind === 'aisle') return `Aisle ${aisleNo(plan, it)}`;
-  if (isShelving(it)) { const a = codeNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
+  if (isShelving(it)) { const a = codeNo(plan, it), u = KINDS[it.kind].unit.toLowerCase(); return `${isFrozen(it) ? 'Freezer' : KINDS[it.kind].label} · ${u}${it.n > 1 ? `s ${a}–${a + it.n - 1}` : ` ${a}`}`; }
   if (it.kind === 'coldcap') return it.name || `${KINDS.coldcap.label} ${endcapNo(plan, it)}`;
   return it.name || KINDS[it.kind].label;
 }
