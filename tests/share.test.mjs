@@ -59,6 +59,8 @@ test('flat things are stacked, up to 4 high and with room for a hand, and then n
   const butter = { id: 'bu', name: 'Butter (454 g)', w: 12, h: 6.5, kind: 'block', cat: 'Milk', units: [100] }, milk = { id: 'mi', name: 'Milk (1 L)', w: 12, h: 23, kind: 'carton', cat: 'Milk', units: [100] };
   P.bu = butter; P.mi = milk;
   assert.deepEqual([stackOf(butter, { h: 34 }), stackOf(butter, { h: 18 }), stackOf(butter, { h: 8 }), stackOf({ ...butter, sub: 'Eggs' }, { h: 34 }), stackOf(milk, { h: 60 }), stackOf(butter, { h: 999 })], [4, 2, 1, 3, 1, 1]);
+  const yog = { name: 'Plain Greek Yogurt (650 g)', w: 9.2, h: 11.1, kind: 'tub' };
+  assert.deepEqual([stackOf(yog, { h: 45 }), stackOf(yog, { h: 24 }), stackOf({ ...yog, name: 'Yogurt Drink' }, { h: 45 }), stackOf({ ...yog, name: 'Sauce' }, { h: 45 })], [2, 1, 1, 1]);
   const sh = { h: 34, blocks: [{ id: 'bu', f: 1 }, { id: 'mi', f: 1 }] };
   fillBare([{ w: 120, shelves: [sh] }], [], 0, new Set([sh]));
   assert.equal(sh.blocks[0].s, 4); assert.equal(sh.blocks[1].s, undefined);

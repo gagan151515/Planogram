@@ -158,9 +158,12 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
 // How many high Auto-fill stacks a product on this shelf: flat things like butter, eggs and small tubs, so they are seen with fewer
 // facings. GUESS, all of it: what counts as flat, at most 4 high (eggs 3), and 4 cm left above for a hand. Lying in a freezer: not stacked.
 const SOFT = /^(pouch|bottle|jug|carton)$/, BAGGED = /\b(shred|grated|bag|pouch|sticks?|strings?|slices?|sliced)/i;
+// Yogurt tubs are stacked too, though they are taller than wide: 2 high. GUESS
+const yogurt = p => /yogh?urt|skyr/i.test(p.name) && !/drink|kefir|choc|dressing/i.test(p.name) && /^(tub|cups|block)$/.test(p.kind || '') && p.h <= p.w * 1.45;
 export function stackOf(p, sh) {
-  if (!p || p.h > p.w * .9 || SOFT.test(p.kind || '') || BAGGED.test(p.name) || (sh.h || 34) >= 999) return 1;
-  return Math.max(1, Math.min(p.sub === 'Eggs' ? 3 : 4, Math.floor(((sh.h || 34) - 4) / p.h)));
+  const tall = p && p.h > p.w * .9;
+  if (!p || (tall && !yogurt(p)) || SOFT.test(p.kind || '') || BAGGED.test(p.name) || (sh.h || 34) >= 999) return 1;
+  return Math.max(1, Math.min(tall ? 2 : p.sub === 'Eggs' ? 3 : 4, Math.floor(((sh.h || 34) - 4) / p.h)));
 }
 // No product stands in two places, and no shelf stays empty while there are products for it. An empty shelf gets, in this order: products
 // without a place of the kind that is already in the section, half of the products of a fuller shelf in the section, other products without a
