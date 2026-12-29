@@ -40,11 +40,11 @@ export async function loadPics(code) {
   return list;
 }
 
-// A picture of a set as an address for an <img>. Kept while the page is open, so drawing again doesn't load it again.
+// A picture (or video) of a set as an address for the page. Kept while the page is open, so drawing again doesn't load it again.
 const shown = new Map();
-export function picUrl(code, file) {
+export function picUrl(code, file, type = 'image/webp') {
   const k = `${code}/${file}`;
-  if (!shown.has(k)) shown.set(k, photoBytes(code, file).then(b => URL.createObjectURL(new Blob([b], { type: 'image/webp' }))).catch(e => { shown.delete(k); throw e; }));
+  if (!shown.has(k)) shown.set(k, photoBytes(code, file).then(b => URL.createObjectURL(new Blob([b], { type }))).catch(e => { shown.delete(k); throw e; }));
   return shown.get(k);
 }
 

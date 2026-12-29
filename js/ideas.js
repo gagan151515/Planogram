@@ -31,6 +31,8 @@ const START = [
   ['More plant-based options in the coolers', 'Give plant-based items more space in the cooler planograms, and list more of them.', 30],
   ['Monthly sales of every item', 'A new page in Products with every item and its sales bars for each month. Search egg and all eggs are added up in one chart, so you see how eggs are doing together, with each egg item below. The demo is built and can go live any time.', 30],
   ['Measuring page for real product sizes', 'Print the page, stand an item on it and read its width, height and depth in centimetres, or take a photo and send it. The real sizes then replace the estimates, so shelves hold what really fits.', 14],
+  ['Move to our own LFM server', 'The website and its database run on the company\'s own server, at our own address. The pages stay the same. Someone in IT then looks after updates, security and backups, and when the server is off the website is off for all stores.', 14],
+  ['Sales straight from Odoo', 'Odoo sends the sales of each store every night, so the sales card, Shelves by sales and Auto-fill always use new numbers and nobody uploads a file. Needs all six stores\' sales in Odoo first.', 14],
 ];
 // The measuring page to print, under its idea.
 const MEASURE = '<div class="id-pics"><a href="print/measuring-page.pdf" target="_blank" rel="noopener"><img src="img/measuring-page.webp" alt="A bag of coffee standing on the measuring page">Open the page to print</a></div>';
@@ -41,7 +43,7 @@ export function ideas() {
   let changed = !S.ideas;
   if (changed) S.ideas = seed();
   // Lists saved before these ideas existed get each one once. The mark keeps it away after someone deletes it.
-  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18']]) {
+  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20']]) {
     if (S.settings[mark]) continue;
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
@@ -52,12 +54,18 @@ export function ideas() {
 export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= localDay()).length;
 
 // Pictures under an idea. They may show sales figures, so they sit locked in layouts/photos/<set>/ like the store photos;
-// the key comes with a link and is saved on the idea (x.pics = "<set>.<key>").
+// the key comes with a link and is saved on the idea (x.pics = "<set>.<key>"). A picture with `video` opens that video.
 async function showPics(box, code) {
   try {
     const { pics } = (await loadPics(code))[0], urls = await Promise.all(pics.map(p => picUrl(code, p.file)));
     box.innerHTML = pics.map((p, i) => `<button data-pic="${i}" title="Open it bigger"><img src="${urls[i]}" alt=""><span>${esc(p.label)}</span></button>`).join('');
-    $$('[data-pic]', box).forEach((b, i) => b.addEventListener('click', () => dialog(`<div class="lay-h"><h2>${esc(pics[i].label)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div><img class="lay-pic-big" src="${urls[i]}" alt="${esc(pics[i].label)}">`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); })));
+    $$('[data-pic]', box).forEach((b, i) => b.addEventListener('click', async () => {
+      const { label, video } = pics[i];
+      let url = urls[i];
+      if (video) try { b.disabled = true; url = await picUrl(code, video, 'video/mp4'); } catch (e) { toast('The video could not be loaded. Try again.', 'ac'); return; } finally { b.disabled = false; }
+      if (!b.isConnected) return;
+      dialog(`<div class="lay-h"><h2>${esc(label)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div>${video ? `<video class="lay-pic-big" src="${url}" controls autoplay muted playsinline></video>` : `<img class="lay-pic-big" src="${url}" alt="${esc(label)}">`}`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); });
+    }));
   } catch (e) { box.innerHTML = '<span class="mut">The pictures could not be loaded. Reload the page to try again.</span>'; }
 }
 
@@ -109,6 +117,9 @@ export function ideasScreen(node, route = {}) {
     $(`[data-id="${idea}"]`, node).scrollIntoView({ block: 'center' });
     toast('The pictures are in');
   }).catch(() => toast('That link does not hold pictures', 'ac'));
-  else for (const [set, id] of [['ideas1', 'i13'], ['ideas2', 'i17']]) ownCode(set).then(code => { const x = ideas().find(i => i.id === id); if (code && x && !x.pics) { x.pics = code; save(); draw(); } });
+  else for (const [set, id] of [['ideas1', 'i13'], ['ideas2', 'i17'], ['ideas3', 'i14'], ['ideas4', 'i15'], ['ideas5', 'i19'], ['ideas6', 'i20']]) {
+    const x = ideas().find(i => i.id === id);
+    if (x && !x.pics) ownCode(set).then(code => { if (code) { x.pics = code; save(); draw(); } });
+  }
   return {};
 }
