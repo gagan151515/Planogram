@@ -1,6 +1,6 @@
 // The store layout drawn like a store planner's floor plan: thin lines, every shelf section with its own code,
 // and the names and sizes on the floor beside the fixtures. js/planmap.js draws the small home cards.
-// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. F-01 = first unit of the frozen island. CE1 = cooler endcap 1, with a thick line on its open side. C-04 = cooler door 4, and the sections of open coolers count on after the last door. Frozen ones are F-09 and on, after the frozen islands.
+// Codes: 3A-02 = aisle 3, side A, section 2. 3-E1 = first endcap of aisle 3. F-01 = first unit of the frozen island, 10A-01 = the dry shelves over it. CE1 = cooler endcap 1, with a thick line on its open side. C-04 = cooler door 4, and the sections of open coolers count on after the last door. Frozen ones are F-09 and on, after the frozen islands.
 // Section 1 is at end A of the aisle on both sides, so 3A-01 and 3B-01 stand back to back.
 import { fillHex } from './data.js';
 import { esc } from './util.js';
@@ -20,7 +20,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
     const turn = r.h > r.w * 1.15, size = Math.min(max, (turn ? r.w : r.h) * .72, ((turn ? r.h : r.w) - 3) / (t.length * wide));
     return size < min ? '' : `<text transform="translate(${r.x + r.w / 2},${r.y + r.h / 2})${turn ? ' rotate(-90)' : ''}" y="${size * .35}" text-anchor="middle" font-size="${size}" fill="${INK}" pointer-events="none" ${attr}>${esc(t)}</text>`;
   };
-  const dryStrip = (r, hits) => rect(r, `fill="#fff" stroke="${RED}" stroke-width=".9" stroke-dasharray="4 2.5" pointer-events="none"`) + label(r, 'DRY ON TOP', 8, 'font-weight="700"', 0, .7) + hits();
+  const dryStrip = (r, hits, no) => rect(r, `fill="#fff" stroke="${RED}" stroke-width=".9" stroke-dasharray="4 2.5" pointer-events="none"`) + label(r, no ? `AISLE ${no} DRY ON TOP` : 'DRY ON TOP', 8, 'font-weight="700"', 0, .7) + hits();
   // the part of an outline where its name fits, as large as possible
   const shapeLabel = (it, t) => {
     const b = body(it), poly = outlinePoly(cornersOf(it.shape, b)), long = t.length * 7.2 + 4;
@@ -102,7 +102,7 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         if (v) { const len = (it.v ? b.h : b.w) * Math.min(100, v) / 100; s += rect(it.v ? { x: j ? b.x + b.w - 2.5 : b.x, y: b.y + b.h - len, w: 2.5, h: len } : { x: b.x, y: j ? b.y + b.h - 2.5 : b.y, w: len, h: 2.5 }, `fill="${fillHex(v)}" pointer-events="none"`); }
         if (live && no) s += rect(it.v ? { x: b.x + deep * j, y: b.y, w: deep, h: b.h } : { x: b.x, y: b.y + deep * j, w: b.w, h: deep }, `class="hit" data-side="${q}"`);
       }
-      if (top) s += dryStrip(top, () => live ? ['A', 'B'].map((_, j) => rect(it.v ? { x: top.x + top.w / 2 * j, y: top.y, w: top.w / 2, h: top.h } : { x: top.x, y: top.y + top.h / 2 * j, w: top.w, h: top.h / 2 }, `class="hit" data-side="${sideAt(it, j)}" data-part="dry"`)).join('') : '');
+      if (top) s += dryStrip(top, () => live ? ['A', 'B'].map((_, j) => rect(it.v ? { x: top.x + top.w / 2 * j, y: top.y, w: top.w / 2, h: top.h } : { x: top.x, y: top.y + top.h / 2 * j, w: top.w, h: top.h / 2 }, `class="hit" data-side="${sideAt(it, j)}" data-part="dry"`)).join('') : '', no);
     }
     if (isShelving(it) || isle) {
       // name on the floor beside it: the first clear place, else no name
