@@ -60,6 +60,17 @@ export function glassFreezers(st) {
   return st.glassIce = true;
 }
 
+// Once: the open cooler on the right wall of LFM Maple Ridge (207 St) is for produce only. It starts switched off.
+export function produceCooler(st) {
+  if (st.id !== 's4' || !st.plan || st.produceCold) return false;
+  const l = st.plan.items.filter(it => it.kind === 'multideck'), right = l.filter(it => it.x > st.plan.w * .6).sort((a, b) => b.x - a.x);
+  const it = l.find(o => /produce/i.test(o.name || '')) || right[0];
+  if (it) [st.planDraft, st.plan].forEach(plan => plan && plan.items.filter(o => o.id === it.id && o.kind === it.kind).forEach(o => {
+    o.goods = 'produce'; o.idle = true; if (!/produce/i.test(o.name || '')) o.name = 'Produce cooler';
+  }));
+  return st.produceCold = true;
+}
+
 // Once per frozen island: it was drawn as one long freezer. In the store it is separate units on both long sides, one
 // more turned sideways across each end, and 2 dry shelves over the units in the middle. capD on the layout item says it is done.
 // Its products move along: what no longer fits on the freezers of a side goes in the unit at that end.
