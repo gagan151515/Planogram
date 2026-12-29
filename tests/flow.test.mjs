@@ -21,6 +21,14 @@ test('a sliver at the end of a section closes up; real empty space stays', () =>
   assert.equal(xs([sec([]), sec([['b', 1]])])[1], 100); // a product put in section 2 of an empty aisle stays there
 });
 
+test('a product dropped first in a section stays at its left edge, unless the space is needed', () => {
+  const drop = s => { s.shelves[0].blocks[0].at = 1; return s; };
+  assert.equal(xs([sec([['a', 9]]), drop(sec([['b', 1]]))])[1], 100);
+  assert.equal(xs([sec([['a', 12]]), drop(sec([['b', 1]]))])[1], 120);
+  assert.deepEqual(xs([sec([['a', 9]]), drop(sec([['b', 1]])), sec([['a', 10]])]), [0, 100, 200]);
+  assert.equal(xs([sec([['a', 9]]), drop(sec([['a', 11]]))])[1], 90);
+});
+
 test('products move toward the start when the end of the aisle is reached, so everything that fits is shown', () => {
   const s = [sec([]), sec([['a', 15]])];
   assert.equal(xs(s)[1], 50);
