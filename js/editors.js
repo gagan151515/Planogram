@@ -12,6 +12,7 @@ import { autoFillDialog } from './autofill.js';
 import { nav } from './app.js';
 import { findEnd, setShelves, COLD } from './ends.js';
 import { findFixture, placedIn, aisleItem, setAbove } from './fixtures.js';
+import { spotsOf } from './finder.js';
 import { findIsland, sideIcon, sideNames, STEPS } from './islands.js';
 import { iceCode, LOOKS, lookOf, dryDepth, isBend, runOf, parseLen, fmtLen } from './plan.js';
 import { hOf, totalH, moveShelf, setHeight, addShelf, dropShelf, copyHeights, eyeOf } from './heights.js';
@@ -513,14 +514,23 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   // GUESS: what goes on an island first. A category that is all placed gives way to the next, so every side has something to fill.
   const firstLeft = names => { const on = placedIds(), l = choices(PIDS.map(id => P[id]), scope()); return names.map(n => l.find(c => c.label === n)).filter(c => c && PIDS.some(id => c.has(P[id]) && carried(P[id], storeNo) && !on.has(id))).slice(0, 1).map(c => c.key); };
   const fillCats = () => ((isle || dry || cold) && trayCtl.cat !== 'all' ? [trayCtl.cat] : isle ? firstLeft(dry ? ['Snacks Plain & Salty', 'Snacks Sweet'] : isle.look === 'cheese' ? ['Cheese', 'Dip, Spread & Sauce', 'Deli', 'Butter', 'Prepared Meal'] : ['Baked Goods', 'Snacks Sweet', 'Breakfast']) : dry ? ['Condiment', 'Pasta, Noodles & Grains'] : cold ? firstLeft(['Chilled drinks', 'Juice', 'Yogurt & Yogurt Drinks', 'Milk & Cream']) : scope() !== 'dry' ? (trayCtl.cat !== 'all' ? [trayCtl.cat] : choices(PIDS.map(id => P[id]), scope()).map(c => c.key)) : one ? [] : undefined);
-  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, reasons: sc => { showNotCarried(storeNo, PIDS.map(id => P[id]).filter(p => fits(p, sc)).map(p => p.cat)); nav('#/items'); }, placed: placedIds });
+  // Point out the marked product: it flashes, and the shelves move to it when they are close up.
+  let flashT = 0;
+  const flash = () => { clearTimeout(flashT); node.classList.add('flashing'); flashT = setTimeout(() => node.classList.remove('flashing'), 4200); }; // it stays marked, but doesn't flash again at every change
+  const show = () => { const b = $('.blk.found', secsEl); if (!b) return false; const r = b.getBoundingClientRect(), v = secsEl.getBoundingClientRect(); secsEl.scrollLeft += r.left + r.width / 2 - v.left - v.width / 2; return true; };
+  function point(id) {
+    ed.find(id); node.classList.remove('flashing');
+    if (!id) return;
+    if (show()) { requestAnimationFrame(flash); return; }
+    const at = spotsOf(st, widthOf).find(x => x.id === id);
+    toast(at ? `Not on these shelves. It is in ${at.where}` : 'Not on these shelves');
+  }
+  trayCtl = tray($('.tray', node), id => ed.dragProduct(id, null), { scope, store: storeNo, reasons: sc => { showNotCarried(storeNo, PIDS.map(id => P[id]).filter(p => fits(p, sc)).map(p => p.cat)); nav('#/items'); }, placed: placedIds, find: point });
   if (goodsState === 'loading') goodsReady.then(() => { if (node.isConnected) ed.mark(); });
   keys(base, ed);
   if (ctx.find) {
-    node.classList.add('flashing');
-    const show = () => { const b = $('.blk.found', secsEl); if (!b) return; const r = b.getBoundingClientRect(), v = secsEl.getBoundingClientRect(); secsEl.scrollLeft += r.left + r.width / 2 - v.left - v.width / 2; };
+    flash();
     requestAnimationFrame(() => requestAnimationFrame(show)); setTimeout(show, 620); // again after the last sizeSecs
-    setTimeout(() => node.classList.remove('flashing'), 4200); // it stays marked, but doesn't flash again at every change
   }
   // The arrow: the products slide off the screen and the shelves grow along with them. Up again the same way.
   // To keep it smooth nothing is laid out while it moves: the shelves are put in their big place once, and drawn

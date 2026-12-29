@@ -114,6 +114,8 @@ export function shelfEditor(cfg) {
       const secs = cfg.getSecs();
       $$('.blk', cfg.root).forEach(node => { const [si, i, bi] = node.dataset.key.split(':').map(Number); node.classList.toggle('newp', notHere(P[secs[si].shelves[i].blocks[bi].id])); });
     },
+    // Mark another product wherever it stands on these shelves, or none ('').
+    find(id) { cfg.find = id; ed.render(); },
     get selected() { return selected; },
     // drag handlers for a product coming from the tray (fromKey = null) or an existing block
     dragProduct(id, fromKey) {
@@ -300,9 +302,10 @@ function sizeDialog(p, done) {
 // opts.reasons: (scope) => opens the full list of what the store doesn't carry, with the reasons.
 // opts.placed: () => Set of product ids that have a place in the store. Those are hidden from the tray
 // (they come back once removed), unless "Show placed" is ticked.
+// opts.find: (id) => points out a placed product that is clicked, '' when it is clicked again or the search changes.
 const PAGE = 60;
 export function tray(node, onDrag, opts = {}) {
-  let q = '', cat = 'all', showPlaced = false, wide = false, not = false, ids = [], drawn = 0, list = [], sets = [];
+  let q = '', cat = 'all', showPlaced = false, wide = false, not = false, one = '', ids = [], drawn = 0, list = [], sets = [];
   const scope = () => (wide || !opts.scope ? undefined : opts.scope());
   const sold = p => (p.units && opts.store != null ? p.units[opts.store] : 0);
   // Without the products list nobody knows what a store carries: then everything is offered.
@@ -356,9 +359,11 @@ export function tray(node, onDrag, opts = {}) {
       let d;
       if (placed) t.classList.toggle('placed', placed.has(t.dataset.id));
       if (opts.store != null) t.addEventListener('contextmenu', e => { e.preventDefault(); showSales(P[t.dataset.id], opts.store, e); });
-      drag(t, { onStart() { d = onDrag(t.dataset.id); }, onMove(e) { d.move(e); }, onEnd() { d.end(); } });
+      drag(t, { onStart() { d = onDrag(t.dataset.id); }, onMove(e) { d.move(e); }, onEnd() { d.end(); }, onClick() { if (opts.find && t.classList.contains('placed')) pick(one === t.dataset.id ? '' : t.dataset.id); } });
+      t.classList.toggle('picked', t.dataset.id === one);
     });
   };
+  const pick = id => { one = id; $$('.ti', items).forEach(t => t.classList.toggle('picked', t.dataset.id === one)); opts.find(one); };
   // keep: stay where the row was scrolled to
   const draw = keep => {
     const words = wordsOf(q), hit = t => words.every(w => t.includes(w)), at = keep ? items.scrollLeft : 0, was = drawn;
@@ -390,8 +395,8 @@ export function tray(node, onDrag, opts = {}) {
   const rs = $('[data-reasons]', node); if (rs) rs.addEventListener('click', () => opts.reasons(scope()));
   items.addEventListener('click', e => { if (e.target.closest('[data-flip]')) { cat = 'all'; swap(!not); } });
   items.addEventListener('click', e => { if (e.target.closest('[data-wide]')) { wide = true; cat = 'all'; setup(); draw(); } });
-  $('.search', node).addEventListener('input', e => { q = e.target.value; if (wide && !q.trim()) { wide = false; cat = 'all'; setup(); } draw(); });
-  const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); draw(); });
+  $('.search', node).addEventListener('input', e => { q = e.target.value; if (one) pick(''); if (wide && !q.trim()) { wide = false; cat = 'all'; setup(); } draw(); });
+  const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); if (one) pick(''); draw(); });
   chips.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) { pickCat(c.dataset.cat === cat ? 'all' : c.dataset.cat); draw(); } });
   setup();
   // fill the tray just after the screen change starts, so the click responds at once
