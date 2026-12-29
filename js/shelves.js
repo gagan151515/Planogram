@@ -39,6 +39,7 @@ export function bayHTML(sec, si, o = {}) {
 
 // Products are drawn at true proportions against the section width (cqw = % of the bay's width),
 // so neighbours touch like on a real shelf. Stacked items (b.s high) repeat upwards.
+// decoding="sync": a picture is never left out of a frame while the shelves change size.
 export const stackFits = (p, sh, s) => p && s >= 1 && p.h * s <= (sh.h || 34) + .01;
 function blockHTML(b, sec, sh, key, o) {
   const p = P[b.id];
@@ -47,7 +48,7 @@ function blockHTML(b, sec, sh, key, o) {
   const sk = o.k || 1;
   const wPct = (p.w * b.f) / wideOf(sec, sh) * 100 * sk;
   const one = 100 / b.f / (o.cut || 1); // cut: only this part of it is still on the shelf
-  const unit = p.src ? `<img src="${p.src}" alt="" decoding="async">` : `<span class="ph" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}"></span>`;
+  const unit = p.src ? `<img src="${p.src}" alt="" decoding="sync">` : `<span class="ph" style="aspect-ratio:${p.w}/${p.h};background:${esc(p.color)}"></span>`;
   const col = `<span class="col" style="width:${one}%${o.cut ? ';flex:none' : ''}">${unit.repeat(st)}</span>`;
   const sel = o.selected === key ? ' sel' : '';
   const anim = o.dropKey === key ? ' drop-in' : '';
@@ -349,7 +350,7 @@ export function tray(node, onDrag, opts = {}) {
   const tile = id => {
     const p = P[id], br = p.brand || '', nm = br && p.name.toLowerCase().startsWith(br.toLowerCase()) ? p.name.slice(br.length).trim() : p.name;
     const t = not && adviceFor(p, opts.store), tag = !not ? '' : t ? `<i class="notc say${SAY.indexOf(t.say)}">${t.say}</i>` : '<i class="notc">No sales</i>';
-    return `<div class="ti" data-id="${id}" title="${esc(p.name)}${not ? esc(` · ${t ? t.why : 'not in the products list'}`) : ''}">${tag}${p.src ? `<img src="${p.src}" alt="" loading="lazy" decoding="async">` : `<div style="width:92px;height:62px;border-radius:8px;background:${esc(p.color)}"></div>`}<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div></div>`;
+    return `<div class="ti" data-id="${id}" title="${esc(p.name)}${not ? esc(` · ${t ? t.why : 'not in the products list'}`) : ''}">${tag}${p.src ? `<img src="${p.src}" alt="" loading="lazy" decoding="sync">` : `<div style="width:92px;height:62px;border-radius:8px;background:${esc(p.color)}"></div>`}<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div></div>`;
   };
   const more = (n = PAGE) => {
     const placed = opts.placed && showPlaced ? opts.placed() : null, from = drawn;

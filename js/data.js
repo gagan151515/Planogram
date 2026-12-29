@@ -104,6 +104,7 @@ function loadGoods() {
     .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
 }
 
+const JUGS = ['5772600109', '5772600119', '5772600129', '5772600139', '5772600159', '5772600209', '6232580083', '6232580084', '6592900203', '6592900250']; // every 4 L milk
 let S = null;             // saved state
 export const state = () => S;
 
@@ -225,6 +226,12 @@ function migrate(s) {
     useSizes(s.settings.sizes);
     keepTypedSizes(s.endcap.items);
     changed = true;
+  }
+  // One time: a hand-typed size made one 4 L jug narrower than the others. They are all the same jug, so all use the one size
+  // in data/goods.json. A size typed after this counts again.
+  if (!s.settings.jugs) {
+    JUGS.forEach(plu => { delete s.settings.sizes[plu]; });
+    s.settings.jugs = changed = true;
   }
   return changed;
 }
