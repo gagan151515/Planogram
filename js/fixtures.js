@@ -49,9 +49,10 @@ export function setAbove(aisle, n) {
   return true;
 }
 
-// Once: the glass coolers of LFM Pitt Meadows are glass freezers. Its open coolers, counter and islands stay as they are.
+// Once: the glass coolers of LFM Pitt Meadows and both LFM Maple Ridge stores are glass freezers. Their open coolers, counter and islands
+// stay as they are.
 export function glassFreezers(st) {
-  if (st.id !== 's3' || !st.plan || st.glassIce) return false;
+  if (!['s3', 's4', 's5'].includes(st.id) || !st.plan || st.glassIce) return false;
   [st.planDraft, st.plan].forEach(plan => plan && plan.items.filter(it => it.kind === 'cooler').forEach(it => {
     it.goods = 'frozen'; it.name = (it.name || 'Glass freezer').replace(/cooler/i, m => (m[0] === 'C' ? 'Freezer' : 'freezer'));
   }));
