@@ -4,7 +4,7 @@ import { findStore, persist, shelfFill, secsFill, fillColor, widthOf, P, PIDS, g
 import { choices, scopeOf, goodsFor, fits, carried, SCOPE_NAME } from './goods.js';
 import { showNotCarried } from './items.js';
 import { coverOf, overRows, cutRows, wideOf } from './flow.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, drawn, flowZoom, wheelZoom, setUndo } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, flowZoom, wheelZoom, setUndo } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
 import { RUN, LIP } from './placed.js';
@@ -97,7 +97,7 @@ export function endScreen(node, route, ctx) {
 }
 
 let hideProds = false; // the arrow on the products: stays as it was while going from shelf to shelf
-const DROP = 230, ARROW = 211; // px the products and their arrow move down (css: .ed-card, .tray-arrow)
+const DROP = 230; // px the products move down (css: .ed-card)
 export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to point out, picked in the search on the store map
   const st = findStore(route.store);
   if (!st) return { redirect: true };
@@ -171,7 +171,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
     <div class="secs${joined ? ` run look-${look}${ice && dry ? ' look-open' : ''}` : isCool ? ' cool' : ''}${flow ? ' flow' : ''}${one ? ' one' : ''}${own ? ' own' : ''}${cold ? ' look-cold' : ''}${isle ? ` look-steps look-${isle.look}${step.well && !dry ? ' well' : ''}` : ''}">${secs().map((s, i) => `<div class="sec"><div class="h">${isCool ? `<b>${nameBox(i)} <span class="secpct" data-pct="${i}"></span></b><span class="secr">${fx.no ? '' : `<select class="zonesel" data-zone="${i}" title="Temperature zone">${ZONES.map(zn => `<option${zn === s.zone ? ' selected' : ''}>${zn}</option>`).join('')}</select>`}<button class="secclr" data-clrsec="${i}" title="Take every product off Door ${i + 1}" aria-label="Clear Door ${i + 1}">${icon('eraser')}</button></span>` : one ? '' : `<b>${nameBox(i)}${flow ? ` <span class="secpct" data-pct="${i}"></span>` : ''}</b><span class="secr">${own ? `<span class="ht-acts"><button class="secclr" data-htadd="${i}" title="Add a shelf to Section ${i + 1}">${icon('plus')} Shelf</button><button class="secclr" data-htcopy="${i}" title="Give every section on this side the shelf heights of Section ${i + 1}">${icon('copy')} Copy to all</button></span>` : ''}<button class="secclr" data-clrsec="${i}" title="Take every product off ${unit(i)}">${icon('eraser')} Clear</button><span class="mut">${Math.round(s.w)} cm</span></span>`}</div><div class="box"><div class="bay-slot" data-sec="${i}" style="height:100%"></div></div></div>`).join('')}</div>
     <div class="zoom-ctl aisle-zoom"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit the shelves to the screen height">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>
   </div>
-  <i class="tray-cover"></i><div class="card tray"></div><button class="tray-arrow" data-prods>${icon('chevron-down')}</button>`;
+  <div class="card tray"></div><button class="tray-arrow" data-prods>${icon('chevron-down')}</button>`;
   bindNav(node, nav);
   let trayCtl = null;
   base.hist = history(getAll, v => { setAll(v); drawNames(); ed.render(); sizeSecs(); if (trayCtl) trayCtl.refresh(); }, () => { base.markDirty(); if (trayCtl) trayCtl.refresh(); });
@@ -533,61 +533,56 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
     requestAnimationFrame(() => requestAnimationFrame(show)); setTimeout(show, 620); // again after the last sizeSecs
   }
   // The arrow: the products slide off the screen and the shelves grow along with them. Up again the same way.
-  // To keep it smooth nothing is laid out while it moves: the shelves are put in their big place once, and drawn
-  // from their small place with transforms only, which the graphics card does by itself.
+  // The browser takes a picture of the shelves before and after, and the smaller shelves move as that one picture
+  // (view transitions). Moving the sections one by one showed thin lines between them.
   const arrow = $('[data-prods]', node);
   const showProds = () => {
     node.classList.toggle('noprods', hideProds);
     arrow.setAttribute('aria-expanded', !hideProds); arrow.title = hideProds ? 'Bring the products back' : 'Take the products down'; arrow.setAttribute('aria-label', arrow.title);
     $('.tray', node).inert = hideProds;
   };
-  const parts = $$('.sec .h, .sec .box', node), places = () => parts.map(x => x.getBoundingClientRect());
   const spot = () => ({ z, top: secsEl.scrollTop, along: secsEl.scrollLeft / (secsEl.scrollWidth - secsEl.clientWidth || 1) }); // along: 0 = the start of the aisle, 1 = its end
   const put = (big, to) => { // the shelves in their big or small place, at the same spot along the aisle
     node.style.setProperty('--down', +big); sizeSecs();
     if (joined && !whole) { z = to.z || (big ? tall : 2); drawZ(); sizeSecs(); }
     secsEl.scrollLeft = to.along * (secsEl.scrollWidth - secsEl.clientWidth); secsEl.scrollTop = to.top || 0;
   };
-  let small = null, slide = null, blending = false; // small: the zoom and spot to go back to
-  // Posts and shelf edges keep their thickness at every zoom, so the shelves drawn with transforms never look quite like
-  // the real ones. The browser fades from one to the other, instead of the lines jumping.
-  const blend = change => {
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) { change(); return drawn(); }
-    blending = true;
-    const v = document.startViewTransition(() => { blending = false; change(); });
-    return v.ready.catch(() => {}); // skipped, as in a hidden window: the change is made all the same
+  let small = null, sliding = false, again = false; // small: the zoom and spot to go back to
+  const boxes = () => { const v = secsEl.getBoundingClientRect(); return $$('.sec .box', node).map(x => { const r = x.getBoundingClientRect(); return { x: r.left - v.left, y: r.top - v.top, w: r.width, h: r.height }; }); };
+  const flip = () => {
+    hideProds = !hideProds; showProds();
+    const now = spot();
+    if (hideProds) { small = now; put(true, { along: now.along }); }
+    else { small = { z: small && small.z !== 1 ? small.z : 0, top: small && small.top, along: now.along }; put(false, small); }
   };
   const slideProds = () => {
-    hideProds = !hideProds; ed.clearBar();
+    if (sliding) { again = !again; return; } // clicked while it moves: it turns around once it is there
+    ed.clearBar();
     if (ed.selected) { ed.clearSel(); ed.render(); }
-    showProds();
-    const now = spot();
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) return flip();
+    sliding = true; node.classList.add('sliding');
     let from, to;
-    if (hideProds) { small = now; from = places(); put(true, { along: now.along }); to = places(); }
-    else { small = { z: small && small.z !== 1 ? small.z : 0, top: small && small.top, along: now.along }; to = places(); put(false, small); from = places(); put(true, now); }
-    node.classList.add('sliding');
-    const opts = { duration: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 440, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'both' };
-    const move = (x, a, b) => x.animate([{ transform: a }, { transform: b }], opts), seen = r => r.width && r.right > 0 && r.left < innerWidth;
-    slide = [move($('.tray', node), 'none', `translateY(${DROP}px)`), move($('.tray-cover', node), 'none', `translateY(${DROP}px)`), move(arrow, 'none', `translateY(${ARROW}px)`)];
-    const zoom = $('.aisle-zoom', node); if (zoom) slide.push(move(zoom, `translateY(${-DROP}px)`, 'none'));
-    parts.forEach((x, i) => {
-      const f = from[i], t = to[i], mid = x.className === 'h' && getComputedStyle(x).justifyContent === 'center' ? (f.width - t.width) / 2 : 0; // a name in the middle stays in the middle
-      if (seen(f) || seen(t)) slide.push(move(x, `translate(${f.left - t.left + mid}px,${f.top - t.top}px)${x.className === 'h' ? '' : ` scale(${f.width / t.width},${f.height / t.height})`}`, 'none'));
-    });
-    const endH = parts.findLastIndex(x => x.className === 'h'); // the line after the last name stays on the end of the shelves
-    slide.push(parts[endH].animate([{ transform: `translateX(${from[endH].width - to[endH].width}px)` }, { transform: 'none' }], { ...opts, pseudoElement: '::after' }));
-    if (!hideProds) slide.forEach(m => m.reverse());
-    slide.forEach(m => m.pause());
-    slide[0].onfinish = () => blend(() => {
-      if (!hideProds && node.isConnected) put(false, small);
-      slide.forEach(m => m.cancel()); slide = null; node.classList.remove('sliding');
-    });
+    const runs = [];
+    const tray = $('.tray', node), v = document.startViewTransition(() => { from = boxes(); flip(); to = boxes(); tray.style.visibility = 'visible'; }); // seen while it goes down
+    v.ready.then(() => {
+      const down = hideProds, [s, b] = down ? [from, to] : [to, from], mid = secsEl.clientWidth / 2, off = r => Math.abs(r.x + r.w / 2 - mid);
+      const i = b.reduce((m, r, j) => off(r) < off(b[m]) ? j : m, 0), sx = b[i].w / s[i].w, sy = b[i].h / s[i].h;
+      const big = sx < 1 ? 'none' : `translate(${b[i].x - sx * s[i].x}px,${b[i].y - sy * s[i].y}px) scale(${sx},${sy})`; // zoomed in further than the big shelves: only fades
+      const MOVE = 440, FADE = 120, wait = down ? 0 : FADE;
+      const run = (part, frames, duration, delay) => runs.push(document.documentElement.animate(frames, { duration, delay, easing: duration === MOVE ? 'cubic-bezier(.6,0,.4,1)' : 'linear', fill: 'both', pseudoElement: `::view-transition-${part}` }));
+      const move = (part, a, z) => run(part, down ? [{ transform: a }, { transform: z }] : [{ transform: z }, { transform: a }], MOVE, wait);
+      const fade = (part, delay) => run(part, [{ opacity: 0 }, { opacity: 1 }], FADE, delay);
+      move(down ? 'old(shelves)' : 'new(shelves)', 'none', big);
+      fade('new(shelves)', down ? MOVE : 0);
+      if (!down) run('old(shelves)', [{ opacity: 1 }, { opacity: 0 }], 1, FADE); // covered by now, but not for long: the small shelves get smaller
+      run('group(shelves)', Array(2).fill({ clipPath: `inset(0 0 ${down ? 0 : -DROP}px)` }), MOVE, wait); // no wider than the shelves
+      move('image-pair(tray)', 'none', `translateY(${DROP + 30}px)`);
+      fade('new(root)', down ? 0 : MOVE);
+      document.getAnimations().forEach(m => { if (/group\((arrow|zoom)/.test(m.effect.pseudoElement)) m.effect.updateTiming({ delay: wait }); });
+    }).catch(() => {}); // skipped, as in a hidden window: the change is made all the same
+    v.finished.then(() => { runs.forEach(m => m.cancel()); tray.style.visibility = ''; sliding = false; node.classList.remove('sliding'); if (again) { again = false; slideProds(); } });
   };
-  arrow.addEventListener('click', () => {
-    if (blending) return;
-    if (slide) { hideProds = !hideProds; showProds(); slide.forEach(m => m.reverse()); return; } // turned around halfway
-    blend(slideProds).then(() => slide && slide.forEach(m => m.playState === 'paused' && m.play()));
-  });
+  arrow.addEventListener('click', slideProds);
   showProds();
   $('[data-autofill]', node).addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(isle || iceEnd || ice ? { holder: { sides: { A: secs() } }, side: 'A', flow: isle ? undefined : true, label: whatAll, also: placedIn(st, widthOf, holder.sides[side]), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : one ? { holder, side, label: 'this endcap', also: placedIn(st, widthOf, secs()), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : fx ? { flow, holder: { sides: { A: secs() } }, also: placedIn(st, widthOf, secs()), side: 'A', label: whatAll, hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, also: placedIn(st, widthOf, allAisles()), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
