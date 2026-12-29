@@ -975,7 +975,7 @@ h1{font-size:50px;color:var(--acc)}
 ::view-transition-group(arrow),::view-transition-group(zoom){animation-duration:.44s;animation-timing-function:cubic-bezier(.6,0,.4,1)}
 ::view-transition-old(tray),::view-transition-old(arrow),::view-transition-old(zoom){display:none}
 [data-autofill]{transition:background .15s ease,transform .16s var(--out),scale .16s var(--out)}
-.noprods :is(.gauge,.secpct,.secfills,.secclr),.noprods .blk.newp::after{visibility:hidden}
+.noprods :is(.gauge,.secclr),.noprods .blk.newp::after{visibility:hidden}
 @media (prefers-reduced-motion:reduce){.tray-arrow .ic{transition:none}}
 ::placeholder{color:#6b615a;opacity:1}
 
