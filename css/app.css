@@ -932,6 +932,8 @@ h1{font-size:50px;color:var(--acc)}
 .secs.both .bay .shf:nth-last-child(2)::before{bottom:calc(-1*var(--air))}
 .secs.both .sec:first-child .bay .shf::before{left:34px}
 .secs.both .sec:last-child .bay .shf::before{background:var(--post) 0 0/16px 100% no-repeat,var(--post) 100% 0/16px 100% no-repeat}
+.secs.both .secpct{display:inline-flex;gap:12px;margin-left:8px;font-weight:400}.secs.both .secpct b{font-weight:600}
+.part-tg [data-kindpct]{display:inline-block;min-width:4ch;text-align:right;opacity:.75;font-variant-numeric:tabular-nums}
 .kinds{position:absolute;right:calc(100% + 18px + var(--over));top:0;bottom:0;width:84px;display:flex;flex-direction:column;gap:8px}
 .kinds button{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--mut);font:inherit;font-size:13px;cursor:pointer;overflow:hidden}
 .kinds button:last-child{flex:0 0 calc(var(--row) + 46px)}
