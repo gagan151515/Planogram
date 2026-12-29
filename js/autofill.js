@@ -3,7 +3,7 @@
 // The result is a starting point: everything stays editable, and Undo goes back in one step.
 import { icon } from './icons.js';
 import { P, PIDS, shelfUsed, salesRows, state } from './data.js';
-import { SCOPES, keyOf, salesOf, tilesFor, planOf } from './share.js';
+import { SCOPES, keyOf, salesOf, tilesFor, planOf, unitsOf } from './share.js';
 import { choices, fits, carried } from './goods.js';
 import { esc, $, $$, dialog, toast } from './util.js';
 import { stackFits } from './shelves.js';
@@ -155,11 +155,22 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
+// How many high Auto-fill stacks a product on this shelf: flat things like butter, eggs and small tubs, so they are seen with fewer
+// facings. GUESS, all of it: what counts as flat, at most 4 high (eggs 3), and 4 cm left above for a hand. Lying in a freezer: not stacked.
+const SOFT = /^(pouch|bottle|jug|carton)$/, BAGGED = /\b(shred|grated|bag|pouch|sticks?|strings?|slices?|sliced)/i;
+// Yogurt tubs are stacked too, though they are taller than wide: 2 high. GUESS
+const yogurt = p => /yogh?urt|skyr/i.test(p.name) && !/drink|kefir|choc|dressing/i.test(p.name) && /^(tub|cups|block)$/.test(p.kind || '') && p.h <= p.w * 1.45;
+export function stackOf(p, sh) {
+  const tall = p && p.h > p.w * .9;
+  if (!p || (tall && !yogurt(p)) || SOFT.test(p.kind || '') || BAGGED.test(p.name) || (sh.h || 34) >= 999) return 1;
+  return Math.max(1, Math.min(tall ? 2 : p.sub === 'Eggs' ? 3 : 4, Math.floor(((sh.h || 34) - 4) / p.h)));
+}
 // No product stands in two places, and no shelf stays empty while there are products for it. An empty shelf gets, in this order: products
 // without a place of the kind that is already in the section, half of the products of a fuller shelf in the section, other products without a
 // place, half of any fuller shelf. Shelves that are not full yet get more facings, by sales.
+// Then what can be stacked is stacked. flat: shelves where things lie, not stacked.
 // ids: products without a place. shelves: the ones to look at. Returns the facings added and the products placed.
-export function fillBare(secs, ids, store, shelves) {
+export function fillBare(secs, ids, store, shelves, flat = new Set()) {
   const sold = id => (P[id].units ? P[id].units[store] || 0 : 0), count = () => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.reduce((v, b) => v + b.f, 0), 0), 0), was = count();
   const used = new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), free = ids.filter(id => !used.has(id)).sort((a, b) => sold(b) - sold(a));
   let kinds = new Set(), placed = 0;
@@ -176,8 +187,10 @@ export function fillBare(secs, ids, store, shelves) {
       take(free.filter(id => kinds.has(kindOf(P[id])))) || share(s.shelves) || take(free) || share(secs.flatMap(x => x.shelves));
     });
   });
+  const high = (b, sh) => (flat.has(sh) ? 1 : stackOf(P[b.id], sh));
   secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => {
-    for (let b; (b = sh.blocks.filter(q => P[q.id] && shelfUsed(sh) + P[q.id].w <= wideOf(s, sh) * TARGET).sort((p, q) => sold(q.id) / q.f - sold(p.id) / p.f)[0]);) b.f++;
+    for (let b; (b = sh.blocks.filter(q => P[q.id] && shelfUsed(sh) + P[q.id].w <= wideOf(s, sh) * TARGET).sort((p, q) => sold(q.id) / q.f / high(q, sh) - sold(p.id) / p.f / high(p, sh))[0]);) b.f++;
+    sh.blocks.forEach(b => { const n = high(b, sh); if (n > 1) b.s = n; else delete b.s; });
   }));
   return { facings: count() - was, placed };
 }
@@ -203,12 +216,12 @@ export function fillByPlan(slots, scope, store, taken, spread) {
   const sold = id => P[id].units[store], free = PIDS.filter(id => carried(P[id], store) && !taken.has(id) && fits(P[id], scope)).sort((a, b) => sold(b) - sold(a)), secs = [];
   by.forEach((mine, key) => {
     // in a freezer items lie flat, so their height doesn't count
-    const shelves = mine.map(x => ({ src: x.s, w: wideOf(x.s, x.sh), h: x.lies ? 999 : x.sh.h || 34, blocks: [] })), room = shelves.reduce((t, s) => t + s.w, 0), widest = Math.max(...shelves.map(s => s.w));
+    const shelves = mine.map(x => ({ src: x.s, w: wideOf(x.s, x.sh), h: x.lies ? 999 : x.sh.h || 34, blocks: [] })), room = shelves.reduce((t, s) => t + s.w, 0), widest = Math.max(...shelves.map(s => s.w)), low = { h: Math.min(...shelves.map(s => s.h)) };
     const ok = free.filter(id => keyOf(P[id].cat, P[id].sub, scope) === key && shelves.some(s => P[id].w <= s.w && stackFits(P[id], s, 1)));
     const most = Math.ceil(ok.length * Math.min(1, mine.length / (spread ? spread(key) || 1 : mine.length)));
     let used = 0;
     const list = ok.slice(0, most).filter((id, n) => (used += P[id].w) <= room * VARIETY || n < mine.length);
-    const f = facingsBySales(list, room, sold, id => Math.max(1, Math.floor(widest / P[id].w))), brand = id => P[id].brand || P[id].name, sales = {};
+    const f = facingsBySales(list, room, id => sold(id) / stackOf(P[id], low), id => Math.max(1, Math.floor(widest / P[id].w))), brand = id => P[id].brand || P[id].name, sales = {};
     list.forEach(id => { sales[brand(id)] = (sales[brand(id)] || 0) + sold(id); });
     // brand by brand, and what is alike side by side. Each shelf takes the next ones until their facings fill it.
     let queue = list.slice().sort((a, b) => sales[brand(b)] - sales[brand(a)] || brand(a).localeCompare(brand(b)) || alike(P[a]).localeCompare(alike(P[b])) || sold(b) - sold(a));
@@ -221,13 +234,13 @@ export function fillByPlan(slots, scope, store, taken, spread) {
         if (stackFits(p, s, 1) && min + p.w <= s.w) { on.push(id); w += x; min += p.w; }
       }
       queue = queue.filter(id => !on.includes(id)); want -= w; space -= s.w;
-      const g = facingsBySales(on, s.w, sold); s.blocks = on.map(id => ({ id, f: g[id] }));
+      const g = facingsBySales(on, s.w, id => sold(id) / stackOf(P[id], s)); s.blocks = on.map(id => ({ id, f: g[id] }));
     });
     // in one section the tallest items go lowest
     shelves.forEach((s, i) => {
       if (i && shelves[i - 1].src === s.src) return;
-      const at = shelves.flatMap((o, k) => (o.src === s.src ? [k] : [])), tall = r => Math.max(0, ...r.map(b => P[b.id].h)), low = at.map(k => shelves[k].blocks).sort((a, b) => tall(a) - tall(b));
-      if (at.every((k, n) => shelves[k].w === s.w && tall(low[n]) <= shelves[k].h)) at.forEach((k, n) => { shelves[k].blocks = low[n]; });
+      const at = shelves.flatMap((o, k) => (o.src === s.src ? [k] : [])), tall = r => Math.max(0, ...r.map(b => P[b.id].h)), rows = at.map(k => shelves[k].blocks).sort((a, b) => tall(a) - tall(b));
+      if (at.every((k, n) => shelves[k].w === s.w && tall(rows[n]) <= shelves[k].h)) at.forEach((k, n) => { shelves[k].blocks = rows[n]; });
     });
     secs.push({ w: widest, shelves, mine });
   });
@@ -260,6 +273,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
   let over = empty;
   const st = state().stores[store], shared = listed && !!st && !!SCOPES[scope];
+  const flat = new Set(st && SCOPES[scope] ? unitsOf(st, scope).flatMap(u => (u.lies ? u.secs.flatMap(s => s.shelves) : [])) : []); // where things lie
   dialog(`<h2>${icon('wand-sparkles')} Auto-fill ${esc(label || 'Side ' + side)}</h2>
     <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on a shelf in this store yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
     <div data-which><b style="font-size:14px">Which products?</b>
@@ -298,7 +312,6 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       if (bySales()) {
         const rows = salesOf(salesRows(), store, scope), plan = planOf(st, scope, rows);
         const here = secs.flatMap(s => s.shelves.map(sh => ({ s, sh }))), at = new Map(plan.slots.map((x, i) => [x.sh, plan.tiles[i]]));
-        const flat = new Set(plan.units.flatMap(u => (u.lies ? u.secs.flatMap(s => s.shelves) : [])));
         // shelves that don't take part in the store's plan are shared out on their own
         const own = here.every(x => at.has(x.sh)) ? null : tilesFor(rows, here.length);
         const slots = here.map((x, i) => ({ ...x, key: own ? own[i] : at.get(x.sh), lies: flat.has(x.sh) }));
@@ -331,7 +344,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
         r.left = [];
         skipped = rest.filter(id => !on.has(id)).length;
       }
-      const more = fillBare(list, all, store, bare); r.facings += more.facings; r.placed += more.placed; skipped = Math.max(0, skipped - more.placed);
+      const more = fillBare(list, all, store, bare, flat); r.facings += more.facings; r.placed += more.placed; skipped = Math.max(0, skipped - more.placed);
       if (flow) { // products already there may reach into the next section
         r.facings -= trimRows(secs, wide, b => !old.has(b));
         const cut = cutRows(secs, wide); r.facings -= cut.facings; r.placed -= cut.gone.length; r.left.push(...cut.gone);
