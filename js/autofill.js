@@ -184,7 +184,7 @@ export function fillBare(secs, ids, store, shelves, flat = new Set()) {
       const share = of => {
         const from = of.filter(x => x !== sh && shelves.has(x) && x.blocks.length > 1 && x.blocks.some(b => ok(b.id) && !single(b.id))).sort((a, b) => b.blocks.length - a.blocks.length)[0]; if (!from) return 0;
         const max = room(); let w = 0; const move = from.blocks.filter(b => ok(b.id) && !single(b.id)).slice(-Math.floor(from.blocks.length / 2)).filter(b => (w += P[b.id].w) <= max);
-        from.blocks = from.blocks.filter(b => !move.includes(b)); sh.blocks.push(...move.map(b => ({ ...b, f: 1 }))); return move.length;
+        from.blocks = from.blocks.filter(b => !move.includes(b)); sh.blocks.push(...move.map(b => ({ id: b.id, f: 1 }))); return move.length;
       };
       take(free.filter(id => kinds.has(kindOf(P[id])) && !(eggs && single(id)))) || (eggs ? take(free) || share(s.shelves) : share(s.shelves) || take(free)) || share(secs.flatMap(x => x.shelves));
     });
