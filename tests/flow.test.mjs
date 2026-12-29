@@ -37,12 +37,20 @@ test('when a section changes, the sections next to it stay where they are until 
   assert.deepEqual(change(() => { first(0)[0].f = 11; }), [0, 120, 200]);
   const inner = q => placeRow(s, [0, 1, 2], 0, width)[q].xs;
   assert.deepEqual(inner(1), [120, 140]);
-  change(() => { first(1).shift(); }); assert.deepEqual(inner(1), [140]); // the first one is moved away: the next one stays
-  change(() => { first(1).push({ id: 'b', f: 1 }, { id: 'a', f: 1 }); }); assert.deepEqual(inner(1), [140, 160, 180]);
-  change(() => { first(1).splice(1, 1); }); assert.deepEqual(inner(1), [140, 180]); // one from the middle: the gap stays open
-  change(() => { first(1)[0].f = 5; }); assert.deepEqual(inner(1), [140, 190]);
-  assert.deepEqual(change(() => { first(0).length = 0; }).slice(1), [140, 200]);
-  assert.deepEqual(coverOf(s, width), [0, 60, 30]);
+  change(() => { first(1).shift(); }); assert.deepEqual(inner(1), [110]); // the first one is moved away: the next one closes up to the section before it
+  change(() => { first(1).push({ id: 'b', f: 1 }, { id: 'a', f: 1 }); }); assert.deepEqual(inner(1), [110, 130, 150]);
+  change(() => { first(1).splice(1, 1); }); assert.deepEqual(inner(1), [110, 130]); // one from the middle: the gap closes
+  assert.deepEqual(change(() => { first(0).length = 0; }).slice(1), [110, 200]);
+  change(() => { first(1).pop(); }); assert.deepEqual(inner(1), [100]); // nothing before it any more: the section's own left edge
+  assert.deepEqual(coverOf(s, width), [0, 20, 30]);
+});
+
+test('a section that starts before its line goes back to the line when its first product leaves, not further left', () => {
+  const s = [sec([['a', 9]]), sec([['a', 1], ['b', 1], ['a', 2]])], l = s[1].shelves[0].blocks, xs1 = () => placeRow(s, [0, 1], 0, width)[1].xs;
+  const change = f => { const keep = holdRow(s, [0, 1], 0, width); f(); keep(); return xs1(); };
+  assert.deepEqual(xs1(), [90, 100, 120]);
+  assert.deepEqual(change(() => { l.splice(1, 1); }), [90, 100]);
+  assert.deepEqual(change(() => { l.shift(); }), [100]);
 });
 
 test('products move toward the start when the end of the aisle is reached, so everything that fits is shown', () => {
