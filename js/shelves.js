@@ -66,7 +66,7 @@ export function shelfEditor(cfg) {
   const runOf = si => cfg.flow ? runAt(cfg.getSecs(), si) : [si];
   const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run, i) - rowUsed(secs, run, i, wOf) + .01; };
   const squeezed = (secs, run, i) => { const used = rowUsed(secs, run, i, wOf), cap = rowCap(secs, run); return cfg.squeeze && cfg.squeeze() && used > cap ? cap / used : 1; };
-  // The other products on a changed shelf keep their place: they only move when they are dragged or pushed.
+  // The sections next to a changed one keep their place. The changed one closes up to its own left edge.
   const hold = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return cfg.flow ? holdRow(secs, run, i, wOf, squeezed(secs, run, i)) : () => {}; };
   const notHere = p => cfg.store != null && goodsState === 'ready' && !carried(p, cfg.store);
   const ed = {

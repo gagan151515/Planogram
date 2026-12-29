@@ -20,7 +20,7 @@ export const rowUsed = (secs, run, i, widthOf) => run.reduce((t, si) => t + lenO
 // Where the products of each section stand on shelf i, in cm from the start of the run: { si: { sec, x, len, xs, ws } }.
 // xs and ws: the start and width of every product. x: where the first one starts, len: the widths together.
 // They start at their own section, later if the products before them need the space, and earlier if the ones after do.
-// A product with `at` (cm from its section's left edge, see holdRow) stays there until the products before it need the space.
+// A section's first product with `at` (cm from the section's left edge, see holdRow) stays there until the products before it need the space. The others stand against it.
 // k < 1 draws everything smaller (Squeeze to fit).
 export function placeRow(secs, run, i, widthOf, k = 1) {
   const out = {}, all = [], cap = rowCap(secs, run);
@@ -29,7 +29,7 @@ export function placeRow(secs, run, i, widthOf, k = 1) {
     const w = secs[si].w, gap = sec - end, start = gap > 0 && end > 0 && gap < w * CLOSE ? end : Math.max(sec, end);
     out[si] = { sec, x: start, len: 0, xs: [], ws: [] };
     secs[si].shelves[i].blocks.forEach((b, n) => {
-      const at = k < 1 || b.at == null ? null : b.at === 1 ? 0 : b.at; // 1: saved on 2026-12-29, meant the left edge
+      const at = n || k < 1 || b.at == null ? null : b.at === 1 ? 0 : b.at; // 1: saved on 2026-12-29, meant the left edge
       const p = { si, sec, held: at != null, next: n > 0, close: w * CLOSE, w: widthOf(b.id) * b.f * k };
       p.x = p.held ? Math.max(sec + at, end) : n ? end : start;
       end = p.x + p.w; all.push(p);
@@ -49,10 +49,15 @@ export function placeRow(secs, run, i, widthOf, k = 1) {
   return out;
 }
 
-// Call before a change on shelf i, and what it returns after: every product that is still there stands where it did before the change.
+// Call before a change on shelf i, and what it returns after: every section keeps its place, whatever happens to the sections next to it.
+// A section that loses a product closes up to its own left edge. It never moves into the section before it.
 export function holdRow(secs, run, i, widthOf, k = 1) {
-  const was = placeRow(secs, run, i, widthOf, k), at = new Map(run.flatMap(si => secs[si].shelves[i].blocks.map((b, n) => [b, was[si].xs[n] - was[si].sec])));
-  return () => run.forEach(si => secs[si].shelves[i].blocks.forEach(b => { if (at.has(b)) b.at = Math.round(at.get(b) * 100) / 100; }));
+  const was = placeRow(secs, run, i, widthOf, k), had = new Map(run.map(si => [si, secs[si].shelves[i].blocks.slice()]));
+  return () => run.forEach(si => {
+    const l = secs[si].shelves[i].blocks, old = had.get(si), off = was[si].x - was[si].sec;
+    l.forEach(b => { delete b.at; });
+    if (l.length) l[0].at = l[0] === old[0] && (off < 0 || old.every(b => l.includes(b))) ? Math.round(off * 100) / 100 : 0;
+  });
 }
 
 // How full one side is, in %, and how full each section looks: products count where they stand.
