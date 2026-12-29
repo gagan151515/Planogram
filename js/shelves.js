@@ -7,6 +7,7 @@ import { saveSize } from './products.js';
 import { runAt, placeRow, holdRow, rowCap, rowUsed, wideOf } from './flow.js';
 import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog, showBar } from './util.js';
 import { SCOPE_NAME } from './goods.js';
+import { showSales } from './itemsales.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
@@ -249,6 +250,11 @@ export function shelfEditor(cfg) {
           onEnd() { tip.remove(); ed.render(); },
         });
       });
+      if (cfg.store != null) node.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const [si, i, bi] = key.split(':').map(Number), sec = cfg.getSecs()[si], sh = sec.shelves[i], block = sh.blocks[bi], p = P[block.id], deep = unitsDeep(p, cfg.depth);
+        showSales(p, cfg.store, e, { block, blocks: sh.blocks, width: wideOf(sec, sh), holds: deep ? block.f * (block.s || 1) * deep : 0 });
+      });
       drag(node, {
         filter: e => !e.target.classList.contains('hd') && !e.target.closest('.blkx'),
         onClick() { selected = selected === key ? null : key; ed.render(); },
@@ -349,6 +355,7 @@ export function tray(node, onDrag, opts = {}) {
     $$('.ti', items).slice(from).forEach(t => {
       let d;
       if (placed) t.classList.toggle('placed', placed.has(t.dataset.id));
+      if (opts.store != null) t.addEventListener('contextmenu', e => { e.preventDefault(); showSales(P[t.dataset.id], opts.store, e); });
       drag(t, { onStart() { d = onDrag(t.dataset.id); }, onMove(e) { d.move(e); }, onEnd() { d.end(); } });
     });
   };

@@ -98,6 +98,7 @@ export function adviceFor(p, store) {
   return r && !(r[4][store] > 0) ? advise(r, store) : null;
 }
 export const salesRows = () => (feed ? feed.items : []);
+export const salesWeeks = () => (feed ? feed.weeks : 0);
 function loadGoods() {
   loadItems().then(d => { if (d) { feed = d; addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
     .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
