@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { islandsOf, findIsland, measureNotes, sideNames } from '../js/islands.js';
+import { islandsOf, findIsland, measureNotes, sideNames, islandsOff } from '../js/islands.js';
 import { frozenUnits, placedIn } from '../js/fixtures.js';
 import { endsOf } from '../js/ends.js';
 import { applyPlan, changes, newItem, lookOf, runLen, bounds, readPlan, dryTop, planText } from '../js/plan.js';
@@ -125,4 +125,20 @@ test('the depth of the dry shelves on a frozen island is a guess until typed, an
   a.forEach(s => s.shelves.forEach((sh, i) => { assert.equal(sh.h, i < last ? 40 : 60); assert.equal(sh.w, i < last ? 300 / a.length : undefined); }));
   assert.equal(readPlan(JSON.stringify(st.plan), st).items[0].dryL, 300);
   it.dep = 60; assert.equal(Math.min(dryTop(it).w, dryTop(it).h), 60); // never wider than the island
+});
+test('a fixture that is switched off takes no part, keeps its products, and starts off only once', () => {
+  const st = store(), [cheese] = islandsOf(st), rec = cheese.make();
+  rec.sides.A[0].shelves[1].blocks.push(block('brie'));
+  st.planDraft = structuredClone(st.plan);
+  assert.equal(islandsOff(st), true);
+  assert.deepEqual([islandsOf(st).length, findIsland(st, cheese.id), placedIn(st, width).has('brie')], [0, undefined, false]);
+  assert.equal(st.planDraft.items[1].idle, true);
+  assert.ok(!st.plan.items[3].idle); // a plain box has no switch
+  const svg = planSvg(st.plan, 1200, 725, 'x', {});
+  assert.ok(!svg.includes('data-island') && svg.includes('CHEESE ISLAND · OFF'));
+  assert.equal(readPlan(JSON.stringify(st.plan), st).items[1].idle, true);
+  applyPlan(st, structuredClone(st.plan)); // Make final with the island off
+  st.plan.items[1].idle = false;
+  assert.equal(islandsOff(st), false);
+  assert.ok(placedIn(st, width).has('brie'));
 });

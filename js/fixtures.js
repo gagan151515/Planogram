@@ -1,7 +1,7 @@
 // The coolers and fridges of a store, one entry for each one on the map, so what opens has the same
 // sections as the map shows. All cooler doors are saved in one list, and so are all fridge sections:
 // a fixture is its own part of that list, in the order of the layout. No DOM here.
-import { firstNo, lookOf, aislesOf, isBend, runLen, sizeDry } from './plan.js';
+import { firstNo, lookOf, isOff, aislesOf, isBend, runLen, sizeDry } from './plan.js';
 import { endsOf, newIce } from './ends.js';
 import { islandSecs } from './islands.js';
 import { idsOn } from './flow.js';
@@ -18,7 +18,7 @@ export function fixturesOf(st) {
       out.push({ kind, no: i + 1, path: `${kind}/${i + 1}`, title: it.name || (kind === 'cooler' ? 'Cooler' : 'Multideck') + (items.length > 1 ? ` ${i + 1}` : ''), look: lookOf(it), it, secs: () => list().slice(a, a + it.n) });
     });
   });
-  return out.filter(f => f.secs().length);
+  return out.filter(f => f.secs().length && !(f.it && isOff(f.it)));
 }
 export const findFixture = (st, kind, no) => { const l = fixturesOf(st).filter(f => f.kind === kind); return l.find(f => f.no === no) || (no && l.some(f => f.no) ? undefined : l[0]); };
 // Every product that has a place in the store: aisles, coolers, freezers, endcaps and islands share one list, so a
