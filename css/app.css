@@ -917,11 +917,17 @@ h1{font-size:50px;color:var(--acc)}
 .secs.well .sec .box::after{background:linear-gradient(#fbfbfb,#d9dddd) 0 calc(100% - var(--k)*22.4px)/100% calc(var(--k)*4.5px) no-repeat,repeating-linear-gradient(90deg,#0c0d0e 0 2px,transparent 2px 6px) 0 calc(100% - var(--k)*8.7px)/100% calc(var(--k)*5px) no-repeat,linear-gradient(#34383a,#232628 52%,#17191a 53%,#101112)}
 .secs.well .sec .box .bay .shf:last-child .gauge{right:-46px}
 .secs.look-steps .shf .gauge{right:-34px;top:auto;bottom:12px;background:none}
-/* the dry shelves over a frozen island: open on both sides, on posts */
-.secs.look-open .sec .box{background:linear-gradient(90deg,transparent calc(50% - 7px),#7d8286 calc(50% - 7px),#a3a8ac 50%,#7d8286 calc(50% + 7px),transparent calc(50% + 7px));padding:6px 0 26px}
-.secs.look-open .sec .box,.secs.look-open .sec:first-child .box,.secs.look-open .sec:last-child .box{box-shadow:none}
-.secs.look-open .sec .box .bay .shf:not(.drop){background:none}
-.secs.look-open .sec:not(:first-child) .bay::before{display:none}
+/* a frozen island with dry shelves over it: the part being filled is picked on the left */
+.secs.run.both{padding-left:calc(112px + var(--over));padding-right:calc(16px + var(--over))}
+/* dry shelves with a length of their own: nothing of the freezer behind or beside them */
+.secs.both.free .sec .box{background:linear-gradient(transparent calc(100% - 46px),#a8a294 calc(100% - 46px) calc(100% - 40px),#1d1b1b calc(100% - 40px) calc(100% - 8px),#a8abad calc(100% - 8px));box-shadow:none}
+.secs.both.free .sec .box::after{top:auto!important;height:calc(90px + var(--row))}
+.kinds{position:absolute;right:calc(100% + 18px + var(--over));top:0;bottom:0;width:84px;display:flex;flex-direction:column;gap:8px}
+.kinds button{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--mut);font:inherit;font-size:13px;cursor:pointer;overflow:hidden}
+.kinds button:last-child{flex:0 0 calc(var(--row) + 46px)}
+.kinds button b{font-weight:600}.kinds button:hover{border-color:var(--acc);color:var(--acc)}
+.kinds button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.secs.both:not(.dry) .bay .shf:last-child,.secs.both.dry .bay .shf:not(:last-child){background-image:linear-gradient(rgba(138,42,42,.1),rgba(138,42,42,.1))!important}
 .side-tg button{display:flex;align-items:center;gap:7px}.side-tg svg{fill:none;stroke:currentColor;flex:none}.side-tg b{font-weight:500;opacity:.7}
 .part-tg button .ic{width:15px;height:15px}
 .dryspot{fill:transparent;cursor:pointer}.dryspot:hover{fill:rgba(138,42,42,.1)}

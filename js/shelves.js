@@ -17,6 +17,7 @@ const full = () => toast('No room: this would go past the end of the shelf', 'ac
 const gapBefore = (at, n) => { const g = at.xs[n] - (n ? at.xs[n - 1] + at.ws[n - 1] : at.sec); return Math.abs(g) < .01 ? 0 : g; };
 
 // o.flow for bayHTML: all sections of one aisle side, so products can run on from one section into the next.
+const sumW = secs => secs.reduce((t, s) => t + s.w, 0), ownW = (secs, i) => secs.reduce((t, s) => t + wideOf(s, s.shelves[i]), 0);
 // One section ("bay"). Sizes are percentages so the bay scales with its box.
 export function bayHTML(sec, si, o = {}) {
   const n = sec.shelves.length;
@@ -31,9 +32,11 @@ export function bayHTML(sec, si, o = {}) {
     const at = run && placeRow(o.flow, run, i, wOf, k)[si];
     const blocks = sh.blocks.map((b, bi) => {
       const w = wOf(b.id) * b.f * k, over = run ? at.xs[bi] + w - cap : 0; // the part past the end of the aisle is not drawn
-      return over > w - .01 ? '' : blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k, cut: over > .05 ? 1 - over / w : 0, off: at ? gapBefore(at, bi) / sec.w * 100 : 0 });
+      return over > w - .01 ? '' : blockHTML(b, sec, sh, `${si}:${i}:${bi}`, { ...o, k, cut: over > .05 ? 1 - over / w : 0, off: at ? gapBefore(at, bi) / wideOf(sec, sh) * 100 : 0 });
     }).join('');
-    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : 'flex:1;min-height:0'}${sh.w ? `;margin:0 ${50 - 50 * sh.w / sec.w}%` : ''}"><div class="row">${blocks}</div>${o.gauge !== false && last ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
+    // A shelf with its own width stands in the middle of its section. The dry shelves over a freezer stay one shelf, in the middle of the whole side.
+    const left = !sh.w ? 0 : o.flow ? (sumW(o.flow) - ownW(o.flow, i)) / 2 + ownW(o.flow.slice(0, si), i) - sumW(o.flow.slice(0, si)) : (sec.w - sh.w) / 2;
+    return `<div class="shf${eye ? ' eye' : ''}${fill > 100 ? ' over' : ''}${k < 1 ? ' squeezed' : ''}" data-loc="${si}:${i}" style="${o.own ? `flex:none;height:calc(var(--k) * ${sh.h || 34} * 1px + 10px)` : `flex:${o.flow ? `${sh.h || 34} 1 10px` : 1};min-height:0`}${sh.w ? `;margin:0 ${100 * (sec.w - sh.w - left) / sec.w}% 0 ${100 * left / sec.w}%` : ''}"><div class="row">${blocks}</div>${o.gauge !== false && last ? `<span class="gauge" style="color:${fill > 100 ? 'var(--red)' : ''}">${fill}%${k < 1 ? ' squeezed' : ''}</span>` : ''}</div>`;
   }).join('') + '</div>';
 }
 
@@ -58,7 +61,8 @@ function blockHTML(b, sec, sh, key, o) {
 // Interactive editor over a list of sections.
 // cfg.flow: the sections are one aisle side, products run on from one into the next
 // cfg.own: draw every shelf at its own height (--k = px per cm, set by the screen)
-// cfg.depth: how deep a shelf is (cm), to say how many units it holds. cfg.lies: products lie in it (a freezer), so height is no limit
+// cfg.depth(i): how deep shelf i is (cm), to say how many units it holds. cfg.lies: products lie in it (a freezer), so height is no limit
+// cfg.wrong(i, p): why product p can't go on shelf i, or ''
 // cfg.find: a product to mark wherever it stands
 // cfg.store: the store's place in the products list, to mark the products it doesn't carry
 // cfg: { root, getSecs(), eye, hist, onChange(), shelfLabel(si, i) }
@@ -67,7 +71,7 @@ export function shelfEditor(cfg) {
   // The sections that share a shelf with section si, and the free space on that shelf.
   const runOf = si => cfg.flow ? runAt(cfg.getSecs(), si) : [si];
   const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run, i) - rowUsed(secs, run, i, wOf) + .01; };
-  const squeezed = (secs, run, i) => { const used = rowUsed(secs, run, i, wOf), cap = rowCap(secs, run); return cfg.squeeze && cfg.squeeze() && used > cap ? cap / used : 1; };
+  const squeezed = (secs, run, i) => { const used = rowUsed(secs, run, i, wOf), cap = rowCap(secs, run, i); return cfg.squeeze && cfg.squeeze() && used > cap ? cap / used : 1; };
   // The sections next to a changed one keep their place. The changed one closes up to its own left edge.
   const hold = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return cfg.flow ? holdRow(secs, run, i, wOf, squeezed(secs, run, i)) : () => {}; };
   const notHere = p => cfg.store != null && goodsState === 'ready' && !carried(p, cfg.store);
@@ -156,6 +160,8 @@ export function shelfEditor(cfg) {
             let need = wOf(id);
             if (fromKey) { const [fsi, fi, fbi] = fromKey.split(':').map(Number); const mb = secs[fsi].shelves[fi].blocks[fbi]; need = (runOf(si).includes(fsi) && fi === i) ? 0 : wOf(mb.id) * mb.f; }
             if (need > roomLeft(si, i)) { full(); return false; }
+            const no = cfg.wrong && cfg.wrong(i, p);
+            if (no) { toast(no, 'ac'); return false; }
             const sh = secs[si].shelves[i], from = fromKey && fromKey.split(':').map(Number);
             if (!stackFits(p, sh, 1) && !(cfg.lies && cfg.lies(i)) && !(from && from[1] === i && from[0] === si)) { toast(`Too tall: it is ${cmOf(p.h)} cm and this shelf has ${cmOf(sh.h || 34)} cm`, 'ac'); return false; }
           }
@@ -191,12 +197,12 @@ export function shelfEditor(cfg) {
     if (!node) return;
     const [si, i, bi] = selected.split(':').map(Number);
     const sh = cfg.getSecs()[si].shelves[i], b = sh.blocks[bi], p = P[b.id], st = b.s || 1;
-    const up = stackFits(p, sh, st + 1), deep = unitsDeep(p, cfg.depth);
+    const up = stackFits(p, sh, st + 1), deep = unitsDeep(p, cfg.depth(i));
     const bar = el(`<div class="selbar card"><span class="nm">${esc(p.name)}</span>
       <span class="grp"><button data-a="f-1" aria-label="One less facing" ${b.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${b.f} facing${b.f > 1 ? 's' : ''}</b><button data-a="f1" aria-label="One more facing">${icon('plus')}</button></span>
       <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b title="Stacked ${st} high">${st > 1 ? st : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
       <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)}${p.d ? ` × ${cmOf(p.d)}` : ''} cm</button>
-      ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth)} cm deep">Holds ${p.est ? 'about ' : ''}<b>${b.f * st * deep}</b></span>` : ''}
+      ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth(i))} cm deep">Holds ${p.est ? 'about ' : ''}<b>${b.f * st * deep}</b></span>` : ''}
       <button data-a="del" aria-label="Delete">${icon('trash-2')}</button>${notHere(p) ? `<div class="why"><b>Not carried here.</b> ${sayHTML(adviceFor(p, cfg.store))}</div>` : ''}</div>`);
     showBar(bar, node, 8);
     $$('[data-a]', bar).forEach(x => x.addEventListener('click', () => {
@@ -211,7 +217,7 @@ export function shelfEditor(cfg) {
   function slide(si, i) {
     if (!cfg.flow) return;
     const secs = cfg.getSecs(), run = runOf(si), at = placeRow(secs, run, i, wOf, squeezed(secs, run, i));
-    run.forEach(q => $$(`.shf[data-loc="${q}:${i}"] .blk`, cfg.root).forEach(r => { r.style.marginLeft = gapBefore(at[q], +r.dataset.key.split(':')[2]) / secs[q].w * 100 + '%'; }));
+    run.forEach(q => $$(`.shf[data-loc="${q}:${i}"] .blk`, cfg.root).forEach(r => { r.style.marginLeft = gapBefore(at[q], +r.dataset.key.split(':')[2]) / wideOf(secs[q], secs[q].shelves[i]) * 100 + '%'; }));
   }
   ed.clearBar = () => $$('.selbar').forEach(x => x.remove());
   function bindBlocks() {
@@ -255,7 +261,7 @@ export function shelfEditor(cfg) {
       });
       if (cfg.store != null) node.addEventListener('contextmenu', e => {
         e.preventDefault();
-        const [si, i, bi] = key.split(':').map(Number), sec = cfg.getSecs()[si], sh = sec.shelves[i], block = sh.blocks[bi], p = P[block.id], deep = unitsDeep(p, cfg.depth);
+        const [si, i, bi] = key.split(':').map(Number), sec = cfg.getSecs()[si], sh = sec.shelves[i], block = sh.blocks[bi], p = P[block.id], deep = unitsDeep(p, cfg.depth(i));
         showSales(p, cfg.store, e, { block, blocks: sh.blocks, width: wideOf(sec, sh), holds: deep ? block.f * (block.s || 1) * deep : 0 });
       });
       drag(node, {
@@ -407,7 +413,7 @@ export function tray(node, onDrag, opts = {}) {
   let t = 0;
   return {
     refresh() { clearTimeout(t); t = setTimeout(() => { if (!document.querySelector('body > .ghost')) draw(true); else this.refresh(); }, 120); },
-    reset() { wide = false; cat = 'all'; setup(); draw(); },
+    reset() { q = $('.search', node).value = ''; wide = false; cat = 'all'; setup(); draw(); },
     get cat() { return cat; },
   };
 }
