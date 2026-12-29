@@ -155,25 +155,31 @@ export function fillRetail(secs, ids, { clear = false } = {}) {
   return { placed, facings, left: left.map(p => p.id) };
 }
 
-// No shelf stays empty when the products run out: the best sellers of `ids` get a second spot there, first those of the kind that
-// is already in the section. Shelves that are not full yet get more facings, by sales. shelves: the ones to look at. Returns the facings added.
+// No product stands in two places, and no shelf stays empty while there are products for it. An empty shelf gets, in this order: products
+// without a place of the kind that is already in the section, half of the products of a fuller shelf in the section, other products without a
+// place, half of any fuller shelf. Shelves that are not full yet get more facings, by sales.
+// ids: products without a place. shelves: the ones to look at. Returns the facings added and the products placed.
 export function fillBare(secs, ids, store, shelves) {
-  const sold = id => (P[id].units ? P[id].units[store] || 0 : 0), have = {};
-  secs.forEach(s => s.shelves.forEach(sh => sh.blocks.forEach(b => { have[b.id] = (have[b.id] || 0) + b.f; })));
-  const need = (a, b) => sold(b) / (have[b] || 1) - sold(a) / (have[a] || 1);
-  let kinds = new Set(), n = 0;
+  const sold = id => (P[id].units ? P[id].units[store] || 0 : 0), count = () => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.reduce((v, b) => v + b.f, 0), 0), 0), was = count();
+  const used = new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), free = ids.filter(id => !used.has(id)).sort((a, b) => sold(b) - sold(a));
+  let kinds = new Set(), placed = 0;
   secs.forEach(s => {
     const on = s.shelves.flatMap(sh => sh.blocks.map(b => P[b.id]).filter(Boolean).map(kindOf)); if (on.length) kinds = new Set(on);
-    s.shelves.filter(sh => shelves.has(sh)).forEach(sh => {
-      const cap = wideOf(s, sh) * TARGET, add = b => { b.f++; have[b.id] = (have[b.id] || 0) + 1; n++; };
-      if (!sh.blocks.length) {
-        const fit = ids.filter(id => P[id].w <= cap && stackFits(P[id], sh, 1)), near = fit.filter(id => kinds.has(kindOf(P[id])));
-        for (const id of (near.length ? near : fit).sort(need).slice(0, 3)) if (shelfUsed(sh) + P[id].w <= cap) { const b = { id, f: 0 }; sh.blocks.push(b); add(b); }
-      }
-      for (let b; (b = sh.blocks.filter(q => P[q.id] && shelfUsed(sh) + P[q.id].w <= cap).sort((p, q) => need(p.id, q.id))[0]);) add(b);
+    s.shelves.filter(sh => shelves.has(sh) && !sh.blocks.length).forEach(sh => {
+      const cap = wideOf(s, sh) * TARGET, ok = id => P[id] && P[id].w <= cap && stackFits(P[id], sh, 1);
+      const take = l => { let w = 0; const got = l.filter(ok).slice(0, 3).filter(id => (w += P[id].w) <= cap); got.forEach(id => { sh.blocks.push({ id, f: 1 }); free.splice(free.indexOf(id), 1); placed++; }); return got.length; };
+      const share = of => {
+        const from = of.filter(x => shelves.has(x) && x.blocks.length > 1 && x.blocks.some(b => ok(b.id))).sort((a, b) => b.blocks.length - a.blocks.length)[0]; if (!from) return 0;
+        let w = 0; const move = from.blocks.filter(b => ok(b.id)).slice(-Math.floor(from.blocks.length / 2)).filter(b => (w += P[b.id].w) <= cap);
+        from.blocks = from.blocks.filter(b => !move.includes(b)); sh.blocks = move.map(b => ({ ...b, f: 1 })); return move.length;
+      };
+      take(free.filter(id => kinds.has(kindOf(P[id])))) || share(s.shelves) || take(free) || share(secs.flatMap(x => x.shelves));
     });
   });
-  return n;
+  secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => {
+    for (let b; (b = sh.blocks.filter(q => P[q.id] && shelfUsed(sh) + P[q.id].w <= wideOf(s, sh) * TARGET).sort((p, q) => sold(q.id) / q.f - sold(p.id) / p.f)[0]);) b.f++;
+  }));
+  return { facings: count() - was, placed };
 }
 // Facings by sales: every item gets one, the rest go to the item that sells the most units per facing it has. So an item that
 // sells twice as much gets about twice the facings, and a slow one stays at 1 or 2. room: cm of shelf. Returns { id: facings }.
@@ -186,48 +192,51 @@ export function facingsBySales(ids, room, soldOf, most = () => 24) {
   }
 }
 // Fill shelves that each have a category (js/share.js). slots: [{ s: section, sh: shelf, key, lies }], in order. taken: products that
-// already have a place. Only empty shelves are filled, each with its own category: the best sellers that fit, brand by brand.
+// already have a place. Only empty shelves are filled, each with its own category: the best sellers that fit, every product in one spot.
+// spread(key): on how many shelves the category goes in all, when these are only some of them. The others need products too.
 const VARIETY = .6; // GUESS: at one facing each, the items take up to this much of the shelves. The rest is for more facings
-export function fillByPlan(slots, scope, store, taken) {
+// GUESS at what is alike: the name from the back, without the pack size. All sizes of one milk, then the other milks, then the creams.
+const alike = p => p.name.replace(/\s*\([^()]*\)\s*$/, '').toLowerCase().split(/\s+/).filter(w => w !== 'jug').reverse().join(' ');
+export function fillByPlan(slots, scope, store, taken, spread) {
   const by = new Map(), out = { placed: 0, facings: 0, left: [], bare: 0 };
   slots.forEach(x => { if (!x.sh.blocks.length && x.key) by.set(x.key, [...(by.get(x.key) || []), x]); });
+  const sold = id => P[id].units[store], free = PIDS.filter(id => carried(P[id], store) && !taken.has(id) && fits(P[id], scope)).sort((a, b) => sold(b) - sold(a)), secs = [];
   by.forEach((mine, key) => {
-    const sold = id => P[id].units[store], every = PIDS.filter(id => carried(P[id], store) && keyOf(P[id].cat, P[id].sub, scope) === key).sort((a, b) => sold(b) - sold(a)), ids = every.filter(id => !taken.has(id));
     // in a freezer items lie flat, so their height doesn't count
-    const shelves = mine.map(x => ({ src: x.s, w: wideOf(x.s, x.sh), h: x.lies ? 999 : x.sh.h || 34 })), room = shelves.reduce((t, s) => t + s.w, 0), widest = Math.max(...shelves.map(s => s.w));
-    const fit = l => l.filter(id => shelves.some(s => P[id].w <= s.w && stackFits(P[id], s, 1))), fresh = fit(ids);
-    const ok = fresh.length < mine.length ? fit(every) : fresh; // too few without a place: the best sellers get a second spot
-    const pack = share => {
-      let used = 0;
-      const list = ok.filter(id => (used += P[id].w) <= room * VARIETY * share), brands = [...new Set((list.length ? list : ok.slice(0, 1)).map(id => P[id].brand || P[id].name))];
-      const f = facingsBySales(list.length ? list : ok.slice(0, 1), room * share, sold, id => Math.max(1, Math.floor(widest / P[id].w)));
-      let queue = brands.flatMap(b => Object.keys(f).filter(id => (P[id].brand || P[id].name) === b).sort((a, b) => sold(b) - sold(a)));
-      const rows = shelves.map(s => {
-        const blocks = []; let left = s.w;
-        for (const id of queue) { const n = stackFits(P[id], s, 1) ? Math.min(f[id], Math.floor((left + .01) / P[id].w)) : 0; if (n) { blocks.push({ id, f: n }); f[id] -= n; left -= n * P[id].w; } }
-        queue = queue.filter(id => f[id]);
-        return blocks;
-      });
-      return { rows, on: new Set(rows.flatMap(r => r.map(b => b.id))), all: Object.keys(f).length };
-    };
-    // whole items don't fill a shelf to the end: plan a little less until every item has a place
-    const { rows } = ok.length ? [1, .95, .9, .85, .8].map(pack).reduce((a, b) => (a.on.size === a.all ? a : b)) : { rows: shelves.map(() => []) };
+    const shelves = mine.map(x => ({ src: x.s, w: wideOf(x.s, x.sh), h: x.lies ? 999 : x.sh.h || 34, blocks: [] })), room = shelves.reduce((t, s) => t + s.w, 0), widest = Math.max(...shelves.map(s => s.w));
+    const ok = free.filter(id => keyOf(P[id].cat, P[id].sub, scope) === key && shelves.some(s => P[id].w <= s.w && stackFits(P[id], s, 1)));
+    const most = Math.ceil(ok.length * Math.min(1, mine.length / (spread ? spread(key) || 1 : mine.length)));
+    let used = 0;
+    const list = ok.slice(0, most).filter((id, n) => (used += P[id].w) <= room * VARIETY || n < mine.length);
+    const f = facingsBySales(list, room, sold, id => Math.max(1, Math.floor(widest / P[id].w))), brand = id => P[id].brand || P[id].name, sales = {};
+    list.forEach(id => { sales[brand(id)] = (sales[brand(id)] || 0) + sold(id); });
+    // brand by brand, and what is alike side by side. Each shelf takes the next ones until their facings fill it.
+    let queue = list.slice().sort((a, b) => sales[brand(b)] - sales[brand(a)] || brand(a).localeCompare(brand(b)) || alike(P[a]).localeCompare(alike(P[b])) || sold(b) - sold(a));
+    let want = queue.reduce((t, id) => t + P[id].w * f[id], 0), space = room;
+    shelves.forEach((s, i) => {
+      const goal = want * s.w / space, on = []; let w = 0, min = 0;
+      for (const id of queue) {
+        const p = P[id], x = p.w * f[id];
+        if (on.length && (w + x / 2 > goal || queue.length - on.length <= shelves.length - 1 - i)) break;
+        if (stackFits(p, s, 1) && min + p.w <= s.w) { on.push(id); w += x; min += p.w; }
+      }
+      queue = queue.filter(id => !on.includes(id)); want -= w; space -= s.w;
+      const g = facingsBySales(on, s.w, sold); s.blocks = on.map(id => ({ id, f: g[id] }));
+    });
     // in one section the tallest items go lowest
     shelves.forEach((s, i) => {
       if (i && shelves[i - 1].src === s.src) return;
-      const at = shelves.flatMap((o, k) => (o.src === s.src ? [k] : [])), tall = r => Math.max(0, ...r.map(b => P[b.id].h)), low = at.map(k => rows[k]).sort((a, b) => tall(a) - tall(b));
-      if (at.every((k, n) => shelves[k].w === s.w && tall(low[n]) <= shelves[k].h)) at.forEach((k, n) => { rows[k] = low[n]; });
+      const at = shelves.flatMap((o, k) => (o.src === s.src ? [k] : [])), tall = r => Math.max(0, ...r.map(b => P[b.id].h)), low = at.map(k => shelves[k].blocks).sort((a, b) => tall(a) - tall(b));
+      if (at.every((k, n) => shelves[k].w === s.w && tall(low[n]) <= shelves[k].h)) at.forEach((k, n) => { shelves[k].blocks = low[n]; });
     });
-    const have = id => rows.reduce((t, r) => t + r.reduce((u, b) => u + (b.id === id ? b.f : 0), 0), 0);
-    mine.forEach((x, i) => {
-      const s = shelves[i], sh = x.sh; sh.blocks = rows[i];
-      if (!sh.blocks.length) { const id = ok.filter(q => P[q].w <= s.w && stackFits(P[q], s, 1)).sort((a, b) => sold(b) / (have(b) || 1) - sold(a) / (have(a) || 1))[0]; if (id) sh.blocks.push({ id, f: 1 }); }
-      for (let b; (b = sh.blocks.filter(q => shelfUsed(sh) + P[q.id].w <= s.w).sort((p, q) => sold(q.id) / have(q.id) - sold(p.id) / have(p.id))[0]);) b.f++;
-    });
-    const all = mine.flatMap(x => x.sh.blocks), used = new Set(all.map(b => b.id));
-    out.placed += used.size; out.facings += all.reduce((t, b) => t + b.f, 0); out.bare += mine.filter(x => !x.sh.blocks.length).length;
-    out.left.push(...ids.filter(id => !used.has(id)));
+    secs.push({ w: widest, shelves, mine });
   });
+  // a category with fewer products than shelves: other products of this part of the store go there
+  fillBare(secs, free, store, new Set(secs.flatMap(s => s.shelves)));
+  secs.forEach(s => s.mine.forEach((x, i) => { x.sh.blocks = s.shelves[i].blocks; }));
+  const all = secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks)), on = new Set(all.map(b => b.id)), keys = new Set(by.keys());
+  out.placed = on.size; out.facings = all.reduce((t, b) => t + b.f, 0); out.bare = secs.reduce((t, s) => t + s.shelves.filter(sh => !sh.blocks.length).length, 0);
+  out.left = free.filter(id => !on.has(id) && keys.has(keyOf(P[id].cat, P[id].sub, scope)));
   return out;
 }
 
@@ -239,20 +248,22 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
   // products that already have a place in this store. also: ids on its other fixtures
   const others = aisles.filter(a => a !== holder);
   const unionOf = hs => { const set = new Set(also); hs.forEach(h => placedOn(h, flow).forEach(id => set.add(id))); return set; };
-  const placed = unionOf([holder, ...others]);
+  const placed = unionOf([holder, ...others]), elsewhere = unionOf([{ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) }, ...others]); // when these shelves start over, what is on them can go on again
   const offered = PIDS.map(id => P[id]).filter(p => fits(p, scope)), listed = offered.some(p => p.units);
   const cats = choices(offered, scope).filter(c => c.key !== 'all');
   const C = Object.fromEntries(cats.map(c => [c.key, c]));
   let mine = listed && store != null; // only what this store carries
   const may = p => !mine || carried(p, store);
-  const free = k => offered.filter(p => C[k].has(p) && may(p) && !placed.has(p.id));
+  const free = k => offered.filter(p => C[k].has(p) && may(p) && !(over ? elsewhere : placed).has(p.id));
   const onAisle = new Set([holder, ...others].flatMap(h => [...placedOn(h, flow)]).map(id => P[id] && P[id].cat).filter(Boolean));
+  const first = k => (defCats ? defCats.includes(k) : onAisle.has(k)); // ticked to begin with
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
+  let over = empty;
   const st = state().stores[store], shared = listed && !!st && !!SCOPES[scope];
   dialog(`<h2>${icon('wand-sparkles')} Auto-fill ${esc(label || 'Side ' + side)}</h2>
     <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on a shelf in this store yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
     <div data-which><b style="font-size:14px">Which products?</b>
-    <div class="af-cats">${cats.map(({ key: k, icon: ic, label: l }) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${esc(k)}" ${n && (defCats ? defCats.includes(k) : onAisle.has(k)) ? 'checked' : ''} ${n ? '' : 'disabled'}>${ic ? icon(ic) : ''} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
+    <div class="af-cats">${cats.map(({ key: k, icon: ic, label: l }) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${esc(k)}" ${n && first(k) ? 'checked' : ''} ${n ? '' : 'disabled'}>${ic ? icon(ic) : ''} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
     ${mine ? `<label class="af-mine"><input type="checkbox" data-mine checked> Only products this store carries <span class="mut">· sold here in the last 8 weeks</span></label>` : ''}</div>
     <b style="font-size:14px">Layout</b>
     <div class="af-mode">
@@ -277,29 +288,32 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       $('[data-ok]', d).disabled = !n;
     };
     $$('[data-cat]', d).forEach(x => x.addEventListener('change', sum)); sum();
-    const mn = $('[data-mine]', d); if (mn) mn.addEventListener('change', () => { mine = mn.checked; $$('[data-cat]', d).forEach(x => { const n = free(x.dataset.cat).length; x.disabled = !n; if (!n) x.checked = false; x.parentNode.classList.toggle('off', !n); $('.tag', x.parentNode).textContent = n; }); sum(); });
-    $$('[name=afs],[name=afm]', d).forEach(x => x.addEventListener('change', sum));
+    const recount = () => { $$('[data-cat]', d).forEach(x => { const n = free(x.dataset.cat).length; if (!n) x.checked = false; else if (x.disabled && first(x.dataset.cat)) x.checked = true; x.disabled = !n; x.parentNode.classList.toggle('off', !n); $('.tag', x.parentNode).textContent = n; }); sum(); };
+    const mn = $('[data-mine]', d); if (mn) mn.addEventListener('change', () => { mine = mn.checked; recount(); });
+    $$('[name=afs]', d).forEach(x => x.addEventListener('change', sum));
+    $$('[name=afm]', d).forEach(x => x.addEventListener('change', () => { over = x.value === 'clear'; recount(); }));
     const pl = $('[data-plan]', d); if (pl) pl.addEventListener('click', close);
     $('[data-x]', d).addEventListener('click', close);
     $('[data-ok]', d).addEventListener('click', () => {
       if (bySales()) {
-        const over = $('[name=afm]:checked', d).value === 'clear', rows = salesOf(salesRows(), store, scope), plan = planOf(st, scope, rows);
+        const rows = salesOf(salesRows(), store, scope), plan = planOf(st, scope, rows);
         const here = secs.flatMap(s => s.shelves.map(sh => ({ s, sh }))), at = new Map(plan.slots.map((x, i) => [x.sh, plan.tiles[i]]));
         const flat = new Set(plan.units.flatMap(u => (u.lies ? u.secs.flatMap(s => s.shelves) : [])));
         // shelves that don't take part in the store's plan are shared out on their own
         const own = here.every(x => at.has(x.sh)) ? null : tilesFor(rows, here.length);
         const slots = here.map((x, i) => ({ ...x, key: own ? own[i] : at.get(x.sh), lies: flat.has(x.sh) }));
         hist.push();
-        const pool = over ? unionOf([{ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) }, ...others]) : placed;
+        const pool = over ? elsewhere : placed;
         if (over) secs.forEach(s => s.shelves.forEach(sh => { sh.blocks = []; }));
-        const r = fillByPlan(slots, scope, store, pool);
+        const open = k => plan.slots.filter((x, i) => plan.tiles[i] === k && (!x.sh.blocks.length || here.some(h => h.sh === x.sh))).length;
+        const r = fillByPlan(slots, scope, store, pool, own ? undefined : open);
         close(); onDone(r);
-        toast(`Placed ${r.placed} products, ${r.facings} facings by sales. Undo to go back.`);
+        toast(`Placed ${r.placed} products, ${r.facings} facings by sales${r.bare ? `. ${r.bare} shelves are empty: no products are left for them` : ''}. Undo to go back.`);
         return;
       }
       const ks = $$('[data-cat]:checked', d).map(x => x.dataset.cat);
       const clear = $('[name=afm]:checked', d).value === 'clear';
-      const pool = clear ? unionOf([{ sides: Object.fromEntries(Object.entries(holder.sides).filter(([s]) => s !== side)) }, ...others]) : placed;
+      const pool = clear ? elsewhere : placed;
       const all = ks.flatMap(k => offered.filter(p => C[k].has(p) && may(p) && !pool.has(p.id)).map(p => p.id)
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
       const list = stepsOf(secs), begun = !clear && list.length > secs.length && list.some(s => s.shelves[0].blocks.length); // brand blocks only go on empty steps: once one is begun, spread the products over all of them
@@ -311,19 +325,21 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       const r = fill(list, order, { clear });
       if (listed && fill === fillRetail) { // brand blocks leave shelves empty here and there: the next best sellers go there
         const on = new Set(secs.flatMap(x => x.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), rest = all.filter(id => !on.has(id));
-        const gaps = fillSecs(list, bestThatFit(rest, list, store, 1, .7));
-        r.placed += gaps.placed; r.facings += gaps.facings;
+        // first what belongs to the section, so what is alike stays together
+        const kinds = s => new Set(s.shelves.flatMap(sh => sh.blocks.map(b => P[b.id] && kindOf(P[b.id]))));
+        list.forEach(s => { const k = kinds(s), near = rest.filter(id => !on.has(id) && k.has(kindOf(P[id]))), gaps = fillSecs([s], bestThatFit(near, [s], store, 1, .7)); s.shelves.forEach(sh => sh.blocks.forEach(b => on.add(b.id))); r.placed += gaps.placed; r.facings += gaps.facings; });
         r.left = [];
-        skipped = rest.length - gaps.placed;
+        skipped = rest.filter(id => !on.has(id)).length;
       }
-      r.facings += fillBare(list, ks.flatMap(k => offered.filter(p => C[k].has(p) && may(p)).map(p => p.id)), store, bare);
+      const more = fillBare(list, all, store, bare); r.facings += more.facings; r.placed += more.placed; skipped = Math.max(0, skipped - more.placed);
       if (flow) { // products already there may reach into the next section
         r.facings -= trimRows(secs, wide, b => !old.has(b));
         const cut = cutRows(secs, wide); r.facings -= cut.facings; r.placed -= cut.gone.length; r.left.push(...cut.gone);
       }
+      const none = secs.reduce((t, x) => t + x.shelves.filter(sh => !sh.blocks.length).length, 0);
       close();
       onDone(r);
-      toast(`Placed ${r.placed} products, ${r.facings} facings${r.left.length + skipped ? `. ${r.left.length + skipped} didn't fit` : ''}. Undo to go back.`);
+      toast(`Placed ${r.placed} products, ${r.facings} facings${r.left.length + skipped ? `. ${r.left.length + skipped} didn't fit` : ''}${none ? `. ${none} shelves are empty: no products are left for them` : ''}. Undo to go back.`);
     });
   });
 }
