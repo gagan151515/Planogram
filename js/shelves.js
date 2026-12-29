@@ -4,7 +4,7 @@ import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts, ad
 import { choices, fits, unitsDeep, carried } from './goods.js';
 import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
-import { runAt, placeRow, rowCap, rowUsed, wideOf } from './flow.js';
+import { runAt, placeRow, holdRow, rowCap, rowUsed, wideOf } from './flow.js';
 import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog, showBar } from './util.js';
 import { SCOPE_NAME } from './goods.js';
 
@@ -64,6 +64,9 @@ export function shelfEditor(cfg) {
   // The sections that share a shelf with section si, and the free space on that shelf.
   const runOf = si => cfg.flow ? runAt(cfg.getSecs(), si) : [si];
   const roomLeft = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return rowCap(secs, run, i) - rowUsed(secs, run, i, wOf) + .01; };
+  const squeezed = (secs, run, i) => { const used = rowUsed(secs, run, i, wOf), cap = rowCap(secs, run); return cfg.squeeze && cfg.squeeze() && used > cap ? cap / used : 1; };
+  // The sections next to a changed one keep their place: what stood there only moves when it is dragged or pushed.
+  const hold = (si, i) => { const secs = cfg.getSecs(), run = runOf(si); return cfg.flow ? holdRow(secs, run, i, wOf, squeezed(secs, run, i)) : () => {}; };
   const notHere = p => cfg.store != null && goodsState === 'ready' && !carried(p, cfg.store);
   const ed = {
     render(stagger) {
@@ -83,7 +86,8 @@ export function shelfEditor(cfg) {
       if (!selected) return false;
       const [si, i, bi] = selected.split(':').map(Number);
       cfg.hist.push();
-      cfg.getSecs()[si].shelves[i].blocks.splice(bi, 1);
+      const keep = hold(si, i);
+      cfg.getSecs()[si].shelves[i].blocks.splice(bi, 1); keep();
       selected = null; ed.render(); return true;
     },
     facings(d) {
@@ -92,7 +96,7 @@ export function shelfEditor(cfg) {
       const b = cfg.getSecs()[si].shelves[i].blocks[bi];
       if (!b || b.f + d < 1) return false;
       if (d > 0 && wOf(b.id) * d > roomLeft(si, i)) { full(); return true; }
-      cfg.hist.push(); b.f += d; ed.render(); return true;
+      cfg.hist.push(); hold(si, i)(); b.f += d; ed.render(); return true;
     },
     stack(d) {
       if (!selected) return false;
@@ -152,8 +156,10 @@ export function shelfEditor(cfg) {
           }
           cfg.hist.push();
           let f = 1, st = 1;
+          const keeps = [hold(si, i)];
           if (fromKey) {
             const [fsi, fi, fbi] = fromKey.split(':').map(Number);
+            keeps.push(hold(fsi, fi));
             const [moved] = secs[fsi].shelves[fi].blocks.splice(fbi, 1);
             f = moved.f; st = moved.s || 1;
             if (fsi === si && fi === i && fbi < idx) idx--;
@@ -163,7 +169,8 @@ export function shelfEditor(cfg) {
           if (!fromKey && prev && prev.id === id) { prev.f += 1; dropKey = `${si}:${i}:${idx - 1}`; }
           else if (!fromKey && next && next.id === id) { next.f += 1; dropKey = `${si}:${i}:${idx}`; }
           else { const nb = { id, f }; if (st > 1 && stackFits(P[id], secs[si].shelves[i], st)) nb.s = st; row.splice(idx, 0, nb); dropKey = `${si}:${i}:${idx}`; }
-          if (cfg.flow && !idx && target.at) row[0].at = 1; // dropped first in this section: it starts at the section's left edge
+          keeps.forEach(keep => keep());
+          if (cfg.flow && !idx && target.at) row[0].at = 0; // dropped first in this section: it starts at the section's left edge
           selected = fromKey ? dropKey : null;
           ed.render();
           return true;
@@ -198,8 +205,7 @@ export function shelfEditor(cfg) {
   // While facings change, the products in the sections next to it move along.
   function slide(si, i) {
     if (!cfg.flow) return;
-    const secs = cfg.getSecs(), run = runOf(si), used = rowUsed(secs, run, i, wOf), cap = rowCap(secs, run);
-    const at = placeRow(secs, run, i, wOf, cfg.squeeze && cfg.squeeze() && used > cap ? cap / used : 1);
+    const secs = cfg.getSecs(), run = runOf(si), at = placeRow(secs, run, i, wOf, squeezed(secs, run, i));
     run.forEach(q => { const r = $(`.shf[data-loc="${q}:${i}"] .blk`, cfg.root); if (r) r.style.marginLeft = (at[q].x - at[q].sec) / secs[q].w * 100 + '%'; });
   }
   ed.clearBar = () => $$('.selbar').forEach(x => x.remove());
@@ -215,7 +221,8 @@ export function shelfEditor(cfg) {
           e.stopPropagation();
           const [si, i, bi] = key.split(':').map(Number);
           cfg.hist.push();
-          cfg.getSecs()[si].shelves[i].blocks.splice(bi, 1);
+          const keep = hold(si, i);
+          cfg.getSecs()[si].shelves[i].blocks.splice(bi, 1); keep();
           selected = null; ed.render();
         });
       }
@@ -228,7 +235,7 @@ export function shelfEditor(cfg) {
             let bi; [si, i, bi] = key.split(':').map(Number);
             sec = cfg.getSecs()[si]; sh = sec.shelves[i]; b = sh.blocks[bi];
             w0 = node.getBoundingClientRect().width; unit = w0 / b.f; maxF = Math.max(b.f, b.f + Math.floor(roomLeft(si, i) / wOf(b.id)));
-            ed.clearBar(); cfg.hist.push();
+            ed.clearBar(); cfg.hist.push(); hold(si, i)();
             tip = el(`<div class="ftip pill ac"></div>`); document.body.appendChild(tip);
           },
           onMove(e, dx) {
