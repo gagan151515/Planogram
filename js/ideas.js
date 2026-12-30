@@ -34,6 +34,7 @@ const START = [
   ['Move to our own LFM server', 'The website and its database run on the company\'s own server, at our own address. The pages stay the same. Someone in IT then looks after updates, security and backups, and when the server is off the website is off for all stores.', 14],
   ['Sales straight from Odoo', 'Odoo sends the sales of each store every night, so the sales card, Shelves by sales and Auto-fill always use new numbers and nobody uploads a file. Needs all six stores\' sales in Odoo first.', 14],
   ['Change categories on the website', 'Change the category or subcategory of an item in the products list, and it is saved in the monthly sales file in Google Drive too. Today it only goes one way: from the file to the website.', 7],
+  ['Sales heat map for each store', 'A Heat map button on the store map colours every shelf section, from light (sells the least) to dark red (sells the most). It uses the sales of the last 2 months for each foot of shelf, so a long shelf doesn\'t look better just for being long. Point at a section to see its sales and best sellers, or click it to open the shelf. Only sections with products placed get a colour. The demo is built and can go live any time.', 30],
 ];
 // The measuring page to print, under its idea.
 const MEASURE = '<div class="id-pics"><a href="print/measuring-page.pdf" target="_blank" rel="noopener"><img src="img/measuring-page.webp" alt="A bag of coffee standing on the measuring page">Open the page to print</a></div>';
@@ -44,7 +45,7 @@ export function ideas() {
   let changed = !S.ideas;
   if (changed) S.ideas = seed();
   // Lists saved before these ideas existed get each one once. The mark keeps it away after someone deletes it.
-  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20'], ['ideaCategories', 'i21']]) {
+  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20'], ['ideaCategories', 'i21'], ['ideaHeat', 'i22']]) {
     if (S.settings[mark]) continue;
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
@@ -118,7 +119,7 @@ export function ideasScreen(node, route = {}) {
     $(`[data-id="${idea}"]`, node).scrollIntoView({ block: 'center' });
     toast('The pictures are in');
   }).catch(() => toast('That link does not hold pictures', 'ac'));
-  else for (const [set, id] of [['ideas1', 'i13'], ['ideas2', 'i17'], ['ideas3', 'i14'], ['ideas4', 'i15'], ['ideas5', 'i19'], ['ideas6', 'i20']]) {
+  else for (const [set, id] of [['ideas1', 'i13'], ['ideas2', 'i17'], ['ideas3', 'i14'], ['ideas4', 'i15'], ['ideas5', 'i19'], ['ideas6', 'i20'], ['ideas7', 'i22']]) {
     const x = ideas().find(i => i.id === id);
     if (x && !x.pics) ownCode(set).then(code => { if (code) { x.pics = code; save(); draw(); } });
   }
