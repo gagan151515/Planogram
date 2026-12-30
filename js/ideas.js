@@ -33,6 +33,7 @@ const START = [
   ['Measuring page for real product sizes', 'Print the page, stand an item on it and read its width, height and depth in centimetres, or take a photo and send it. The real sizes then replace the estimates, so shelves hold what really fits.', 14],
   ['Move to our own LFM server', 'The website and its database run on the company\'s own server, at our own address. The pages stay the same. Someone in IT then looks after updates, security and backups, and when the server is off the website is off for all stores.', 14],
   ['Sales straight from Odoo', 'Odoo sends the sales of each store every night, so the sales card, Shelves by sales and Auto-fill always use new numbers and nobody uploads a file. Needs all six stores\' sales in Odoo first.', 14],
+  ['Change categories on the website', 'Change the category or subcategory of an item in the products list, and it is saved in the monthly sales file in Google Drive too. Today it only goes one way: from the file to the website.', 7],
 ];
 // The measuring page to print, under its idea.
 const MEASURE = '<div class="id-pics"><a href="print/measuring-page.pdf" target="_blank" rel="noopener"><img src="img/measuring-page.webp" alt="A bag of coffee standing on the measuring page">Open the page to print</a></div>';
@@ -43,7 +44,7 @@ export function ideas() {
   let changed = !S.ideas;
   if (changed) S.ideas = seed();
   // Lists saved before these ideas existed get each one once. The mark keeps it away after someone deletes it.
-  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20']]) {
+  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20'], ['ideaCategories', 'i21']]) {
     if (S.settings[mark]) continue;
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
