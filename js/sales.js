@@ -1,7 +1,7 @@
 // The sales: every item, for each store, by month. One file for the whole site (Products, Sales advice, Shelves by sales, the right-click card).
-// It comes from the monthly sales sheet and sits locked in layouts/photos/sales1. Sales figures: never commit them unlocked.
+// It comes from the monthly sales sheet: a Google script sends it (apps-script/SalesPush.gs). Until then the copy locked in layouts/photos/sales1 is used. Sales figures: never commit them unlocked.
 // { months: ['2025-12', …, '2026-11'], rows: [[plu, name, category, subcategory, [units a month] per store, sales $ of all months per store, sales $ of the last 2 months per store]] }
-import { remote, loadItems as dailyItems } from './storage.js';
+import { remote, feed, loadItems as dailyItems } from './storage.js';
 import { ownCode, photoBytes } from './sitepics.js';
 
 export const daysIn = m => new Date(+m.slice(0, 4), +m.slice(5), 0).getDate();
@@ -11,6 +11,8 @@ let file = null, list = null;
 export const loadSales = () => file = file || fetchSales().catch(e => { file = null; throw e; });
 async function fetchSales() {
   if (!remote) { const r = await fetch('data/sales.json'); return r.ok ? r.json() : null; } // only for trying it locally
+  const sent = await feed('sales').catch(e => { console.error(e); });
+  if (sent) return sent;
   const code = await ownCode('sales1');
   return code ? new Response(new Blob([await photoBytes(code, 'monthly')]).stream().pipeThrough(new DecompressionStream('gzip'))).json() : null;
 }
