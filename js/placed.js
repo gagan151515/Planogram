@@ -2,7 +2,7 @@
 import { bayHTML } from './shelves.js';
 import { endShelfH, COLD } from './ends.js';
 import { totalH } from './heights.js';
-import { lookOf } from './plan.js';
+import { lookOf, openTop } from './plan.js';
 
 // Fixtures drawn as one connected run, like the real ones. Heights in px of the parts around the shelves (same as in css/app.css):
 // top edge, base, and the sliding lids above the freezer.
@@ -32,6 +32,6 @@ export function emptyShelves(it) {
   const { secs, look } = r, n = secs[0].shelves.length, tall = totalH(secs[0]), rowH = K * tall / n + LIP;
   const sum = look ? RUN[look].reduce((t, x) => t + x) * (look === 'case' ? K : 1) : 0;
   const h = r.cold ? (tall + 20 + COLD.deck) * K + LIP * n : rowH * n + (r.own ? 26 : look ? sum : 44);
-  const cls = `secs${look ? ` run look-${look}` : ''}${r.flow ? ' flow' : ''}${r.one ? ' one' : ''}${r.own ? ' own' : ''}${r.cold ? ' look-cold' : ''}`;
+  const cls = `secs${look ? ` run look-${look}` : ''}${openTop(it) ? ' open-top' : ''}${r.flow ? ' flow' : ''}${r.one ? ' one' : ''}${r.own ? ' own' : ''}${r.cold ? ' look-cold' : ''}`;
   return `<div class="lay-real"><div><div class="${cls}" style="--k:${K};--row:${rowH}px;--base:0">${secs.map((s, i) => `<div class="sec" style="flex:0 0 ${s.w * K}px;height:${h}px"><div class="box">${bayHTML(s, i, { own: r.own, flow: r.flow ? secs : null, gauge: false })}</div></div>`).join('')}</div></div></div>`;
 }

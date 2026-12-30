@@ -75,6 +75,8 @@ export const isBend = it => it.kind === 'aisle' && !!it.at;
 export const CORNER_AT = { tl: 'Top left', tr: 'Top right', br: 'Bottom right', bl: 'Bottom left' };
 export const FACES = { t: 'top', r: 'right', b: 'bottom', l: 'left' };
 export const CORNER_FRONT = { straight: 'Straight across', curved: 'Curved in' };
+// A freezer without lids (item.open). It stays a freezer everywhere else; only the drawing and the words differ.
+export const OPEN_TOP = 'Open-top freezer', openTop = it => !!it && !!it.open && it.kind === 'aisle' && lookOf(it) === 'freezer';
 export function lookOf(it) {
   if (it.look && Object.hasOwn(LOOKS[it.kind] || {}, it.look)) return it.look;
   if (it.kind === 'aisle') return /freezer|frozen/i.test(it.name || '') ? 'freezer' : 'shelves';
@@ -382,7 +384,7 @@ export function asKind(plan, it, k) {
   if (to.kind === 'coldcap') out.face = v ? 'r' : 'b';
   if (to.kind === 'aisle' && (!same || k !== 'aisle')) out.capA = out.capB = false; // endcaps would make it longer
   if (!same && it.shape && shapeable(to)) out.shape = it.shape;
-  delete out.look; delete out.goods; if (k !== 'freezer') ['capD', 'dryL', 'dryD', 'dryH'].forEach(f => delete out[f]);
+  delete out.look; delete out.goods; if (k !== 'freezer') ['open', 'capD', 'dryL', 'dryD', 'dryH'].forEach(f => delete out[f]);
   const look = { aisle: 'shelves', wall: 'shelves', freezer: 'freezer', multideck: 'fridge', dairy: 'case', counter: 'counter' }[k];
   if (look && (k === 'dairy' || addKind(out) !== k)) out.look = look; // picked by hand: that is what gives it its own screen in every store (js/fixtures.js)
   return out;
@@ -584,6 +586,7 @@ export function readPlan(text, st) {
     const it = newItem(plan, o.kind);
     it.name = str(o.name, 40); it.v = !!o.v;
     if (Object.hasOwn(LOOKS[it.kind] || {}, o.look)) it.look = o.look;
+    if (o.open && it.kind === 'aisle') it.open = true;
     if (o.idle) it.idle = true;
     if (readSure(o.sure)) it.sure = readSure(o.sure);
     if (isShelving(it) && Object.hasOwn(GOODS, o.goods)) it.goods = o.goods;
@@ -664,7 +667,7 @@ export function planText(name, plan, unit, spot = n => spotOf(plan, n), guess = 
   const outline = (shape, b) => shape ? `, outline from its top left corner: ${cornersOf(shape, { x: 0, y: 0, w: b.w, h: b.h }).map(p => `(${L(p.x)}, ${L(p.y)}${p.r ? `, rounded ${L(p.r)}` : ''})`).join(' ')}` : '';
   return [`${name} layout`, `Store: ${L(plan.w)} wide × ${L(plan.d)} deep${outline(plan.shape, { w: plan.w, h: plan.d })}`, ...plan.items.map(it => {
     const size = isBend(it) ? `shelf around the ${CORNER_AT[it.at].toLowerCase()} corner, ${L(body(it).w)} × ${L(body(it).h)}, front ${CORNER_FRONT[it.front].toLowerCase()}, ${L(bendLen(it))} long, ${L(it.a)} deep at the ${it.at[1] === 'r' ? 'left' : 'right'} end and ${L(it.b)} at the ${it.at[0] === 'b' ? 'top' : 'bottom'} end, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : isShelving(it) ? `${it.n} ${KINDS[it.kind].unit.toLowerCase()}${it.n > 1 ? 's' : ''} × ${L(it.secW)} = ${L(runLen(it))} long, ${L(it.dep)} deep, ${it.shelves} shelves ${L(it.shelfH, true)} apart` : `${L(it.len)} × ${L(it.dep)}${it.kind === 'corner' ? `, ${it.shelves} shelves, fills the ${CORNER_AT[it.at].toLowerCase()} corner, front ${CORNER_FRONT[it.front].toLowerCase()}` : ''}${it.kind === 'coldcap' ? `, open to the ${FACES[it.face]}` : ''}`;
-    const run = runOf(plan, it), extra = it.kind === 'aisle' ? `${run.length > 1 ? `, part of one aisle with ${run.filter(o => o !== it).map(o => o.name || 'a shelf without a name').join(' and ')}` : ''}, ${it.sides === 1 ? 'one side' : 'two sides'}, ${it.capD && lookOf(it) === 'freezer' ? 'freezers turned sideways across the ends' : 'endcaps'}: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}${dryTop(it) ? `, ${it.shelves - 1} dry shelves on top ${L(dryLen(it))} long, ${L(dryDepth(it))} deep, ${L(dryGap(it), true)} apart` : ''}` : '';
+    const run = runOf(plan, it), extra = it.kind === 'aisle' ? `${openTop(it) ? ', open-top freezer' : ''}${run.length > 1 ? `, part of one aisle with ${run.filter(o => o !== it).map(o => o.name || 'a shelf without a name').join(' and ')}` : ''}, ${it.sides === 1 ? 'one side' : 'two sides'}, ${it.capD && lookOf(it) === 'freezer' ? 'freezers turned sideways across the ends' : 'endcaps'}: ${[it['cap' + endAt(it, false)] && (it.v ? 'top' : 'left'), it['cap' + endAt(it, true)] && (it.v ? 'bottom' : 'right')].filter(Boolean).join(' + ') || 'none'}${dryTop(it) ? `, ${it.shelves - 1} dry shelves on top ${L(dryLen(it))} long, ${L(dryDepth(it))} deep, ${L(dryGap(it), true)} apart` : ''}` : '';
     return `${titleOf(plan, it)}${isShelving(it) && it.name ? ` (${it.name})` : ''}: ${size}${extra}, runs ${it.v ? 'top to bottom' : 'side to side'}, ${L(bounds(it).x)} from left wall, ${L(bounds(it).y)} from top wall${outline(it.shape, body(it))}${guess(it)}`;
   }), ...(plan.draws || []).map((o, i) => {
     const p = o.type === 'pen' && o.p.length > 12 ? Array.from({ length: 12 }, (_, j) => o.p[Math.round(j * (o.p.length - 1) / 11)]) : o.p;
