@@ -625,6 +625,13 @@ h1{font-size:50px;color:var(--acc)}
 .secs.look-freezer .sec .box .bay .shf:last-child{margin-top:44px;background:linear-gradient(#b9d3df,#e6f1f6 40%,#d3e4ec);box-shadow:inset 0 3px 0 #8d8474,inset 0 0 0 1px #8d8474}
 .secs.look-freezer .sec .box .bay .shf:last-child::after{background:linear-gradient(#a59c8b,#7d7464)}
 .secs.look-freezer .sec .box::before{content:"";position:absolute;left:0;right:0;bottom:calc(46px + var(--row));height:44px;pointer-events:none;z-index:4;background:linear-gradient(#5d564a,#5d564a) 25% 72%/38px 6px no-repeat,linear-gradient(#5d564a,#5d564a) 75% 72%/38px 6px no-repeat,linear-gradient(#8d8474,#8d8474) 50% 0/5px 100% no-repeat,linear-gradient(112deg,transparent 14%,rgba(255,255,255,.6) 15% 24%,transparent 25% 62%,rgba(255,255,255,.6) 63% 72%,transparent 73%),linear-gradient(#8d8474 4px,#9dbccb 4px,#cfe3ec calc(100% - 4px),#8d8474 calc(100% - 4px))}
+/* open-top freezer: no lids. The shelf with price tags along the back, a white tub, a grey rail in front, black base */
+.look-freezer.open-top{--end:#9ea3a6}
+.secs.open-top .sec .box{background:linear-gradient(transparent calc(100% - 46px),#c9cdcf calc(100% - 46px),#9ea3a6 calc(100% - 34px),#7d8285 calc(100% - 32px),#1d1b1b calc(100% - 32px) calc(100% - 8px),#8f9497 calc(100% - 8px)),linear-gradient(#d3d6d8,#e6e8ea)}
+.secs.open-top.both .sec .box{background:linear-gradient(transparent calc(100% - 46px),#c9cdcf calc(100% - 46px),#9ea3a6 calc(100% - 34px),#7d8285 calc(100% - 32px),#1d1b1b calc(100% - 32px) calc(100% - 8px),#8f9497 calc(100% - 8px))!important}
+.secs.open-top .sec .box .bay .shf:last-child{background:radial-gradient(circle at 50% 50%,#8d9295 0 1.6px,transparent 2px) 0 10px/64px 26px repeat-x,linear-gradient(#cdd2d4,#f4f6f6 16px,#e7ebec);box-shadow:none}
+.secs.open-top .sec .box .bay .shf:last-child::after{background:linear-gradient(#d5d8da,#a3a8ab)}
+.secs.open-top .sec .box::before{background:repeating-linear-gradient(90deg,transparent 0 14px,#fdfdfb 14px 40px,transparent 40px 54px) 0 27px/100% 11px no-repeat,linear-gradient(#e9ecee,#d3d7d9 22px,#2e3032 22px 43px,#b8bdbf 43px)}
 
 /* ---- UI polish (review 12-22) ---- */
 /* tray tiles: brand on its own small line, product name below (2 lines) */

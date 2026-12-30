@@ -14,7 +14,7 @@ import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeC
 import { emptyShelves } from './placed.js';
 import { guesses, markOf, storeGuesses, confirm, kept, NAMES } from './guess.js';
 import { scopeOf, goodsFor } from './goods.js';
-import { KINDS, LOOKS, lookOf, runOf, isBend, hasDry, dryLen, dryDepth, dryGap, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
+import { KINDS, LOOKS, OPEN_TOP, openTop, lookOf, runOf, isBend, hasDry, dryLen, dryDepth, dryGap, joinBend, CORNER_AT, CORNER_FRONT, capOf, isShelving, runLen, solveRun, body, bounds, clampItem, problems, gaps, parseLen, fmtLen, aisleNo, titleOf, renumber, newId, placeFree, placeNext, turnItem, defaultPlan, ADD, addItem, addKind, setKind, changes, applyPlan, planText, readPlan, unpackPlan, unlockPlan, endAt, entranceDown, spotOf, shapeable } from './plan.js';
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
@@ -620,7 +620,7 @@ export function layoutScreen(node, route) {
         <div class="ip" hidden></div>
         <div class="lay-now" hidden></div>
         ${bend || it.kind === 'corner' ? '' : `<details class="lay-kind"${kindOpen ? ' open' : ''}><summary>Kind: <b>${ADD.find(a => a[0] === addKind(it))[1]}</b><span>Change</span></summary><div>${ADD.filter(([q]) => q !== 'bend').map(([q, l]) => `<button class="chip${q === addKind(it) ? ' on' : ''}" data-kind="${q}" aria-pressed="${q === addKind(it)}" aria-describedby="lay-prev">${l}</button>`).join('')}</div></details>`}
-        ${!bend && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${Object.entries(LOOKS[it.kind]).map(([v, l]) => `<option value="${v}"${v === lookOf(it) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        ${!bend && Object.keys(LOOKS[it.kind] || {}).length > 1 ? `<label class="lay-f"><span>Looks like</span><select class="field" data-look>${[...Object.entries(LOOKS[it.kind]), ...(it.kind === 'aisle' ? [['open', OPEN_TOP]] : [])].map(([v, l]) => `<option value="${v}"${v === (openTop(it) ? 'open' : lookOf(it)) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         <div class="lay-allok" hidden></div>
         <div class="lay-warn"></div>
         ${it.kind === 'checkout' ? '' : field('name', 'Name', S || it.kind === 'entrance' ? 'optional' : '')}
@@ -670,7 +670,7 @@ export function layoutScreen(node, route) {
     if (ss) ss.addEventListener('click', () => shapeOn('store'));
     if (sh) sh.addEventListener('click', () => shapeOn(sel));
     const lk = $('[data-look]', side);
-    if (lk) lk.addEventListener('change', () => { base.hist.push(); item().look = lk.value; draw(); showNow(); });
+    if (lk) lk.addEventListener('change', () => { base.hist.push(); const it = item(), open = lk.value === 'open'; it.look = open ? 'freezer' : lk.value; if (open) it.open = true; else delete it.open; draw(); showNow(); });
     $$('[data-ok]', side).forEach(b => b.addEventListener('click', e => { e.preventDefault(); isRight([b.dataset.ok]); }));
     values(); status(); draw();
   }

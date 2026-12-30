@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixturesOf, findFixture, placedIn } from '../js/fixtures.js';
-import { applyPlan, ADD, addItem, addKind, asKind, setKind, body, titleOf, buildStore } from '../js/plan.js';
+import { applyPlan, ADD, addItem, addKind, asKind, setKind, body, titleOf, buildStore, readPlan, lookOf } from '../js/plan.js';
+import { endsOf } from '../js/ends.js';
+import { emptyShelves } from '../js/placed.js';
 
 test('another kind keeps the spot, the size and the name, and nothing else on the layout changes', () => {
   const box = { id: 'f1', kind: 'box', name: 'Back wall', x: 100, y: 2000, len: 1080, dep: 105, v: false };
@@ -37,4 +39,16 @@ test('a Dairy & drinks cooler opens on its own in any store', () => {
   assert.equal(findFixture(st, 'multideck', 2).title, 'Dairy & drinks');
   assert.ok(findFixture(st, 'multideck', 2).secs()[0].shelves[0].blocks.length);
   assert.ok(placedIn(st, () => 10).has('milk'));
+});
+test('an open-top freezer is a freezer without lids, and another kind takes it off', () => {
+  const st = { id: 's1', aisles: [], cooler: { doors: [] }, multideck: { sides: { A: [] } } };
+  const read = open => readPlan(JSON.stringify({ w: 3000, d: 3000, items: [{ kind: 'aisle', name: '', look: 'freezer', open, x: 500, y: 500, n: 1, secW: 250, dep: 183, shelves: 1, capA: true, capB: true, capD: 76 }] }), st);
+  const plan = read(true), it = plan.items[0];
+  assert.equal(lookOf(it), 'freezer');
+  assert.match(emptyShelves(it), /look-freezer open-top/);
+  assert.doesNotMatch(emptyShelves(read(false).items[0]), /open-top/);
+  applyPlan(st, plan);
+  assert.ok(endsOf(st).every(e => e.ice && e.open));
+  assert.equal(endsOf(st)[0].make().sides.A[0].shelves[0].h, it.shelfH);
+  assert.equal(setKind(plan, it, 'aisle').open, undefined);
 });
