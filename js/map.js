@@ -1,11 +1,12 @@
 import { icon } from './icons.js';
-import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf, P } from './data.js';
+import { findStore, aisleFill, sideFill, secsFill, fillColor, persist, widthOf, P, state, goodsReady, salesRows, salesWeeks, salesWhen } from './data.js';
 import { floorMap } from './floormap.js';
 import { endsOf } from './ends.js';
 import { guesses, markOf } from './guess.js';
 import { fixturesOf, findFixture, placedIn, spotsIn, clearStore } from './fixtures.js';
 import { saveArchive } from './storage.js';
 import { islandsOf, sideNames } from './islands.js';
+import { heatOf, cutsOf, stepOf, STEPS } from './heat.js';
 import { spotsOf, findPlaced } from './finder.js';
 import { lookOf, aislesOf, canOff, isOff, titleOf } from './plan.js';
 import { esc, $, $$, toast, clone, dialog, keepScroll } from './util.js';
@@ -30,9 +31,10 @@ export function mapScreen(node, route) {
   const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice).sort((a, b) => a.title.localeCompare(b.title)), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   const special = st.plan ? st.plan.items.filter(canOff) : [];
   const back = cleared[st.id] && cleared[st.id].can();
-  node.innerHTML = topbar([['Home page', '#/'], [st.name]], `<div class="map-find"><label class="it-find">${icon('search')}<input type="search" placeholder="Find an item: name, brand or PLU" aria-label="Find an item in this store by name, brand or PLU" autocomplete="off"></label><div class="card mf-list" hidden></div></div>${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/sales/cooler" title="How many shelves each category gets, from this store's sales">${icon('rows-3')} Shelves by sales</button><button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
+  node.innerHTML = topbar([['Home page', '#/'], [st.name]], `<div class="map-find"><label class="it-find">${icon('search')}<input type="search" placeholder="Find an item: name, brand or PLU" aria-label="Find an item in this store by name, brand or PLU" autocomplete="off"></label><div class="card mf-list" hidden></div></div>${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-heat aria-pressed="false" title="Colour the map by what each shelf section sells">${icon('flame')} Heat map</button><button class="pill" data-nav="#/store/${st.id}/sales/cooler" title="How many shelves each category gets, from this store's sales">${icon('rows-3')} Shelves by sales</button><button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
   <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo, mark: it => markOf(st, it) })}</div>
   <div class="card side-panel">
+    <div class="heat-box" hidden></div>
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
 <div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
     <h3>Aisles</h3>
@@ -127,10 +129,74 @@ export function mapScreen(node, route) {
     if (f) nav(`#/store/${st.id}/${f.path}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() });
   };
 
+  // Heat map: every section in the colour of its sales a week for each foot of shelf
+  let heat = null, by = 'money';
+  const heatBox = $('.heat-box', node), heatBtn = $('[data-heat]', node), say = v => (by === 'money' ? '$' : '') + (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en') + (by === 'money' ? '' : ' sold');
+  const codeOf = x => (x && !x.matches('.hit,.dryspot') && x.nextElementSibling && x.nextElementSibling.tagName === 'text' ? x.nextElementSibling : null); // its section code, C-14
+  const paint = (z, i) => $$(z.sel, card).forEach(x => {
+    x.style.fill = i == null ? '' : i < 0 ? '#efebe3' : STEPS[i];
+    if (codeOf(x)) codeOf(x).style.fill = i > 2 ? '#fff' : '';
+  });
+  function drawHeat() {
+    const zones = heat.filter(z => z.items.length).map(z => Object.assign(z, { v: z[by] / z.ft })).sort((a, b) => b.v - a.v), cuts = cutsOf(zones.map(z => z.v));
+    heat.forEach(z => paint(z, z.items.length ? stepOf(z.v, cuts) : -1));
+    const list = (l, t) => `<h3>${t}</h3><div class="alist">${l.map(z => { const i = stepOf(z.v, cuts), code = codeOf($(z.sel, card)); return `<button class="arow" data-zone="${heat.indexOf(z)}"><span class="heat-no" style="background:${STEPS[i]};color:${i > 2 ? '#fff' : 'var(--ink)'}">${code ? code.textContent : ''}</span><span class="lbl">${esc(z.title)}</span><span class="pct">${say(z.v)}</span></button>`; }).join('')}</div>`;
+    const n = Math.min(5, zones.length >> 1);
+    heatBox.innerHTML = `<div class="ttl">Heat map</div><div class="mut">${by === 'money' ? 'Sales' : 'Items sold'} a week for each foot of shelf, ${salesWhen()}.</div>
+      <div class="seg-tg" role="group" aria-label="Colour by">${[['money', 'Sales $'], ['units', 'Items sold']].map(([k, t]) => `<button data-by="${k}" class="${by === k ? 'on' : ''}" aria-pressed="${by === k}">${t}</button>`).join('')}</div>
+      ${zones.length ? `<div class="heat-key">${STEPS.map((c, i) => `<span><i style="background:${c}"></i>${i ? `${say(cuts[i - 1])}+` : `< ${say(cuts[0])}`}</span>`).join('')}</div><div class="mut heat-none"><i class="heat-sw"></i> Nothing placed yet</div>
+      ${n ? list(zones.slice(0, n), 'Sell the most') + list(zones.slice(-n).reverse(), 'Sell the least') : ''}` : '<p>No products are on the shelves of this store yet, so there is nothing to colour.</p>'}`;
+    $$('[data-by]', heatBox).forEach(b => b.addEventListener('click', () => { by = b.dataset.by; drawHeat(); $(`[data-by="${by}"]`, heatBox).focus(); }));
+    $$('[data-zone]', heatBox).forEach(b => {
+      const z = heat[b.dataset.zone], at = $(z.sel, card);
+      if (!at) return;
+      b.addEventListener('mouseenter', () => heatTip(z, at));
+      b.addEventListener('mouseleave', () => heatTip());
+      b.addEventListener('click', () => at.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    });
+  }
+  function heatTip(z, at) {
+    $$('.heat-on', card).forEach(x => x.classList.remove('heat-on'));
+    tip.classList.toggle('on', !!z);
+    if (!z) return;
+    at.classList.add('heat-on');
+    const top = z.items.slice().sort((a, b) => b[by] - a[by]).slice(0, 3);
+    tip.innerHTML = `<b style="font-size:16px">${esc(z.title)}</b>${z.items.length ? `<div class="heat-big">${say(z.v)}<span>a week per foot</span></div><div class="mut" style="font-size:14px">${say(z[by])} a week in all, ${z.items.length} ${z.items.length === 1 ? 'product' : 'products'}</div>${top.map(x => `<div class="tip-spot"><span>${esc(P[x.id] ? P[x.id].name : 'Unknown product')}</span><b>${say(x[by])}</b></div>`).join('')}` : '<div class="mut" style="font-size:14px;margin-top:4px">Nothing placed yet</div>'}`;
+    const r = at.getBoundingClientRect(), nr = node.getBoundingClientRect();
+    let x = r.right + 14 - nr.left;
+    if (x + 260 > nr.width - 370) x = r.left - 264 - nr.left;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(90, Math.min(r.top + r.height / 2 - 70 - nr.top, nr.height - tip.offsetHeight - 16)) + 'px';
+  }
+  heatBtn.addEventListener('click', async () => {
+    if (heat) { heat.forEach(z => paint(z)); heat = null; heatTip(); }
+    else {
+      await goodsReady;
+      if (!node.isConnected || heat) return;
+      if (!salesRows().length) { toast('The sales could not be loaded. Check your internet and reload the page.', 'ac'); return; }
+      const no = state().stores.indexOf(st), of = new Map(salesRows().map(r => [r[0], r])), w = salesWeeks();
+      if (found) { findIn.value = ''; mark(null); }
+      heat = heatOf(st, id => { const r = P[id] && of.get(P[id].plu); return r ? { money: r[5][no] / w, units: r[4][no] / w } : { money: 0, units: 0 }; }, widthOf);
+      drawHeat();
+    }
+    node.classList.toggle('heat', !!heat); heatBox.hidden = !heat;
+    heatBtn.classList.toggle('ac', !!heat); heatBtn.setAttribute('aria-pressed', !!heat);
+  });
+  card.addEventListener('mouseover', e => {
+    if (!heat || found) return;
+    const z = heat.find(z => e.target.matches(z.sel));
+    heatTip(z, e.target);
+  });
+  card.addEventListener('mouseleave', () => { if (heat && !found) heatTip(); });
+  $$('[data-aisle] .sect', card).forEach(x => x.addEventListener('click', () => { // the side's own shape is off while the map is coloured
+    const a = x.closest('[data-aisle]').dataset.aisle;
+    openSide(+a, x.dataset.sec[0], x);
+  }));
+
   $$('.hit', card).forEach(h => {
     const n = +h.closest('[data-aisle]').dataset.aisle, side = h.dataset.side, a = st.aisles[n - 1], dry = !!h.dataset.part;
     h.addEventListener('mouseenter', () => {
-      if (found || performance.now() - born < 900) return; // the card of a found item stays, and ignore while zooming in
+      if (found || heat || performance.now() - born < 900) return; // the card of a found item stays, and ignore while zooming in
       const f = isIce[n - 1] ? part(a.sides[side], dry) : sideFill(a.sides[side]);
       tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">${isIce[n - 1] ? `${dry ? 'Dry on top' : 'Frozen'} · Side ${side}` : `Aisle ${n} · Side ${side}`}</b><span class="tag" style="background:var(--acc-soft);color:var(--acc)">${f}% full</span></div><div class="mut" style="font-size:14px;margin-top:4px">${!a.sides.B.length ? 'One-sided shelf' : wide(n) ? 'A on the top side, B on the bottom side' : 'A on the left, B on the right'}</div><div class="pill ac">Open Side ${side} ${icon('arrow-right')}</div>`;
       const r = h.getBoundingClientRect(), nr = node.getBoundingClientRect();
@@ -141,7 +207,7 @@ export function mapScreen(node, route) {
       tip.classList.add('on');
       highlight(n);
     });
-    h.addEventListener('mouseleave', () => { untip(); highlight(null); });
+    h.addEventListener('mouseleave', () => { if (!heat) untip(); highlight(null); });
     h.addEventListener('click', () => openSide(n, side, h, dry));
   });
   $$('[data-end]', node).forEach(z => {
@@ -149,7 +215,7 @@ export function mapScreen(node, route) {
     z.addEventListener('click', () => nav(`#/store/${st.id}/end/${i.key}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() }));
     z.addEventListener('mouseenter', () => {
       spot && spot.classList.add('hl');
-      if (!onMap || found || performance.now() - born < 900) return;
+      if (!onMap || found || heat || performance.now() - born < 900) return;
       tip.innerHTML = `<b style="font-size:18px">${esc(i.title)}</b><div class="mut" style="font-size:14px;margin-top:4px">${i.ice ? `Freezer turned sideways, ${i.fill}% full` : i.cold ? `Chilled drinks, ${i.fill}% full` : i.promo ? 'Promo endcap: holds the shared promo design' : `Regular endcap, ${i.fill}% full`}</div><div class="pill ac">Open ${i.ice ? 'freezer' : 'endcap'} ${icon('arrow-right')}</div>`;
       const r = z.getBoundingClientRect(), nr = node.getBoundingClientRect();
       let x = r.right + 14 - nr.left;
@@ -157,14 +223,14 @@ export function mapScreen(node, route) {
       tip.style.left = x + 'px'; tip.style.top = Math.max(90, r.top + r.height / 2 - 60 - nr.top) + 'px';
       tip.classList.add('on');
     });
-    z.addEventListener('mouseleave', () => { untip(); spot && spot.classList.remove('hl'); });
+    z.addEventListener('mouseleave', () => { if (!heat) untip(); spot && spot.classList.remove('hl'); });
   });
   $$('[data-island]', node).forEach(z => {
     const x = isles.find(i => i.id === z.dataset.island && i.part === (z.dataset.part || '')), side = z.dataset.side, spot = $(`.ecspot[data-island="${x.id}"]`, card);
     z.addEventListener('click', () => nav(`#/store/${st.id}/island/${x.id}/${side || 'A'}${x.part ? '/dry' : ''}`, { ...(spot && { kind: 'zoom-in', focus: spot.getBoundingClientRect() }), find: find() }));
     z.addEventListener('mouseenter', () => {
       spot.classList.add('hl');
-      if (!z.closest('svg') || found || performance.now() - born < 900) return;
+      if (!z.closest('svg') || found || heat || performance.now() - born < 900) return;
       const full = !side ? x.fill : x.rec ? secsFill(x.rec.sides[side].map(s => ({ ...s, shelves: s.shelves.filter(sh => !sh.dry) }))) : 0;
       tip.innerHTML = `<b style="font-size:18px">${esc(x.title)}${side ? ` · ${sideNames(x.it)[side]}` : ''}</b><div class="mut" style="font-size:14px;margin-top:4px">${x.part ? 'Dry shelf' : x.look === 'cheese' ? 'Open cooler with steps' : 'Wooden steps'}, ${full}% full. ${side ? 'Click any of the 4 sides.' : 'Shop from 4 sides.'}</div><div class="pill ac">Open${side ? ' ' + sideNames(x.it)[side].toLowerCase() : ''} ${icon('arrow-right')}</div>`;
       const r = spot.getBoundingClientRect(), nr = node.getBoundingClientRect();
@@ -173,7 +239,7 @@ export function mapScreen(node, route) {
       tip.style.left = left + 'px'; tip.style.top = Math.max(90, r.top + r.height / 2 - 60 - nr.top) + 'px';
       tip.classList.add('on');
     });
-    z.addEventListener('mouseleave', () => { untip(); spot.classList.remove('hl'); });
+    z.addEventListener('mouseleave', () => { if (!heat) untip(); spot.classList.remove('hl'); });
   });
   $$('[data-use]', node).forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.use, it = special.find(x => x.id === id), idle = !isOff(it), before = placedIn(st, widthOf);
