@@ -101,7 +101,11 @@ export function loadItems() {
 }
 async function fetchItems() {
   if (!remote) { const r = await fetch('data/items.json'); return r.ok ? r.json() : null; }
-  const { data, error } = await client().from('planogram_docs').select('data').eq('id', 'feed:items').maybeSingle();
+  return feed('items');
+}
+// What a Google script sent (feed:items, feed:sales), or null
+export async function feed(name) {
+  const { data, error } = await client().from('planogram_docs').select('data').eq('id', 'feed:' + name).maybeSingle();
   if (error) throw error;
   return data && data.data;
 }
