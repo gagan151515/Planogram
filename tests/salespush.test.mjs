@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { gzipSync, gunzipSync } from 'node:zlib';
 
 const read = f => readFileSync(new URL('../apps-script/' + f, import.meta.url), 'utf8');
 const STORES = ['Austin', 'Kingsway', 'Pitt Meadows', 'M207', 'Maple Ridge', 'Richmond'];
@@ -23,7 +24,8 @@ function run(monthly, weekly, canEdit = true) {
     SpreadsheetApp: { openById: id => id === 'PASTE_MONTHLY_SALES_FILE_ID' ? book : { getSheetByName: () => sheet(weekly) }, flush() {} },
     DriveApp: { getFileById: () => ({ getLastUpdated: () => new Date(0) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], setProperty: (k, v) => { props[k] = v; } }) },
-    Logger: { log() {} }, rpc: (name, body) => sent.push([name, JSON.parse(JSON.stringify(body.p_feed))]),
+    Logger: { log() {} }, Utilities: { newBlob: s => s, gzip: s => ({ getBytes: () => gzipSync(s) }), base64Encode: b => b.toString('base64') },
+    rpc: (name, body) => sent.push([name, { ...body.p_feed, months: [...body.p_feed.months], rows: JSON.parse(gunzipSync(Buffer.from(body.p_feed.rows[0], 'base64'))) }]),
   });
   vm.runInContext(read('ProductsPush.gs') + read('SalesPush.gs'), box);
   return { push: () => vm.runInContext('pushSales()', box), sent, tabs, props };
