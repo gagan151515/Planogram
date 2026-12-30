@@ -1056,21 +1056,3 @@ h1{font-size:50px;color:var(--acc)}
 .sl-r span{color:var(--mut)}.sl-r b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.sl-r small{grid-column:1/-1;text-align:right;font-size:12.5px;color:var(--mut)}
 .sl-best{margin-top:12px;background:var(--acc-soft);color:var(--acc-deep);border-radius:12px;padding:10px 12px}
 .sl-y{margin-top:12px}.sl-y>span{font-size:13px;color:var(--mut)}.sl-m{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}.sl-m i{font-style:normal;text-align:center;font-size:11.5px;color:var(--mut)}
-/* heat map on the store map */
-.sheet .sect{fill:none;pointer-events:none}
-.map-card :is(.sect,.ecspot,.dryspot,.hit){transition:fill .25s ease}
-.heat .map-card .sect{pointer-events:auto;cursor:pointer}
-.heat .map-card .hit:not([data-part]){pointer-events:none}
-.heat .map-card :is(.hit[data-part],.dryspot){mix-blend-mode:multiply}
-.heat .map-card :is(.full,.lay-mark){display:none}
-.heat .map-card .heat-on{stroke:var(--ink);stroke-width:3}
-.heat .side-panel>:not(.heat-box){display:none!important}
-.heat-box .seg-tg{width:max-content;margin-top:14px}
-.heat-key{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:16px;font-size:12px;font-variant-numeric:tabular-nums}
-.heat-key i{display:block;height:14px;margin-bottom:5px}
-.heat-key span:first-child i{border-radius:4px 0 0 4px}.heat-key span:last-child i{border-radius:0 4px 4px 0}
-.heat-sw{width:14px;height:14px;border-radius:4px;flex:none;background:#efebe3;box-shadow:inset 0 0 0 1px rgba(42,31,28,.25)}
-.heat-none{display:flex;align-items:center;gap:8px;font-size:12px;margin-top:10px}
-.heat-big{font-size:26px;font-weight:600;margin-top:8px;font-variant-numeric:tabular-nums}.heat-big span{font-size:13px;font-weight:400;color:var(--mut);margin-left:6px}
-.heat-no{width:50px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none;font-size:12px;font-weight:600}
-.heat .map-card .ecspot[data-island]{fill:#fff}
