@@ -1,7 +1,7 @@
 // Right-click a product while planning: what it sells in this store, to decide on its facings.
-import { P, salesRows, salesWeeks, state } from './data.js';
+import { P, salesRows, salesWeeks, state, yearOf } from './data.js';
 import { facingsBySales } from './autofill.js';
-import { el, esc, $ } from './util.js';
+import { el, esc, $, bars, MONTHS } from './util.js';
 import { icon } from './icons.js';
 
 // { units, money (a week), rank, of (items this store sells in the subcategory), share (of its sales $), group } or null: not in the list.
@@ -34,6 +34,8 @@ export function showSales(p, store, at, on) {
       ${on ? row('On this shelf now', `${on.block.f} facing${on.block.f > 1 ? 's' : ''}`, days ? `lasts about ${days >= 14 ? `${Math.round(days / 7)} weeks` : `${Math.max(1, Math.round(days))} day${days >= 1.5 ? 's' : ''}`}` : '') : ''}
       ${best ? `<div class="sl-best">By sales, on this shelf: <b>${best} facing${best > 1 ? 's' : ''}</b></div>` : ''}`;
   }
+  const y = yearOf(p.plu);
+  if (y) body += `<div class="sl-y"><span>Sold each month in this store</span>${bars(y[1][store])}<div class="sl-m">${MONTHS.map(m => `<i>${m[0]}</i>`).join('')}</div></div>`;
   const box = el(`<div class="card sl" role="dialog" aria-label="Sales of ${esc(p.name)}"><div class="sl-hd"><b>${esc(p.name)}</b><button data-x aria-label="Close">${icon('x')}</button></div>
     <div class="mut">${esc(state().stores[store].name)}, last ${salesWeeks() || 8} weeks</div>${body}</div>`);
   document.body.appendChild(box);

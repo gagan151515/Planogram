@@ -2,3 +2,4 @@ node_modules/
 .DS_Store
 data/items.json
 data/advice.json
+data/sales.json

@@ -112,6 +112,10 @@ async function fetchItems() {
   if (error) throw error;
   return data && data.data;
 }
+export async function loadSales() {
+  if (remote) return null;
+  const r = await fetch('data/sales.json'); return r.ok ? r.json() : null;
+}
 // The sales advice (js/advice.js), row "feed:advice". Sales figures too: staff read it from the database, and add it there from a file.
 export async function loadAdvice() {
   if (!remote) { const r = await fetch('data/advice.json'); return r.ok ? r.json() : null; }
