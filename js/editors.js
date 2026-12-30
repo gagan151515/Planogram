@@ -131,6 +131,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   const label = isle ? `${title} · ${face}${dry ? ' · dry' : ''}` : one ? end.title : fx ? fx.title : `${title} · Side ${side}`;
   const U = isCool ? 'Door' : isle ? face : iceEnd ? 'End unit' : one ? 'Endcap' : ice ? 'Unit' : 'Section';
   const unit = i => ice ? iceCode(st.plan, item, side, i + 1) : `${U} ${i + 1}`; // a frozen island's units have the codes of the map
+  const dryUnit = i => `${a.num}${side}-${String(i + 1).padStart(2, '0')}`; // the dry shelves over it: the code of an aisle section
   // A name typed over "Section 1", for the person planning. Kept on the section itself, so not on the copies partOf makes.
   const named = i => (fx ? fx.secs() : holder.sides[side])[i], called = i => unit(i) + (named(i).name ? ` · ${named(i).name}` : '');
   const nameBox = i => { const ph = bends[i] ? `${i + 1} · Corner` : unit(i); return `<input class="secname" data-name="${i}" data-ph="${ph}" placeholder="${ph}" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Name of ${unit(i)}">`; };
@@ -183,7 +184,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   const ed = shelfEditor({
     store: storeNo, root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow, find: ctx.find,
     depth: shelfDepth, wrong: (i, p) => (!both ? '' : i < above() ? (fits(p, 'frozen') ? 'That is a dry shelf. Freezer items go in the freezer' : '') : fits(p, 'dry') ? 'That is the freezer. Dry items go on the shelves above it' : ''), lies: i => look === 'counter' || frost && i === secs()[0].shelves.length - 1,
-    shelfLabel: (si, i) => `Drop on ${one ? U : called(si)} · ${frost && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
+    shelfLabel: (si, i) => `Drop on ${one ? U : both && i < above() ? dryUnit(si) : called(si)} · ${frost && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
     onSize: () => { base.markDirty(); ed.render(); sizeSecs(); },
     onChange: () => {
       const fcol = f => f >= 85 ? '#3f6b30' : f >= 40 ? '#8a5a00' : 'var(--mut)';
@@ -193,7 +194,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
       $$('[data-pct]', node).forEach(x => { const f = pct[+x.dataset.pct]; x.textContent = f + '%'; x.style.color = fcol(f); });
       if (both) { // over every unit: one number for the dry shelves and one for the freezer
         const [d, c] = [true, false].map(k => coverOf(partOf(holder.sides[side], k), widthOf));
-        $$('[data-pct]', node).forEach(x => { const i = +x.dataset.pct; x.style.color = ''; x.innerHTML = [['Dry', d[i]], ['Freezer', c[i]]].map(([l, f]) => `<span>${l} <b style="color:${fcol(f)}">${f}%</b></span>`).join(''); });
+        $$('[data-pct]', node).forEach(x => { const i = +x.dataset.pct; x.style.color = ''; x.innerHTML = [['Freezer', c[i]], [`<b class="dryno">${dryUnit(i)}</b> Dry`, d[i]]].map(([l, f]) => `<span>${l} <b style="color:${fcol(f)}">${f}%</b></span>`).join(''); });
       }
       const over = flow ? overRows(secs(), widthOf) : secs().reduce((t, sec) => t + sec.shelves.filter(sh => shelfFill(sh, wideOf(sec, sh)) > 100).length, 0);
       if (over || holder.squeeze) $('.secfills', node).insertAdjacentHTML('afterbegin', `<label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${holder.squeeze ? ' checked' : ''}> Squeeze to fit</label>`);
@@ -222,7 +223,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   node.addEventListener('click', e => {
     const b = e.target.closest('[data-clrsec],[data-clrside]'); if (!b) return;
     if (b.dataset.clrside != null) clearSecs(toFill(), whatAll());
-    else clearSecs([toFill()[+b.dataset.clrsec]], called(+b.dataset.clrsec) + (both ? (dry ? ', dry shelves' : ', freezer') : ''));
+    else clearSecs([toFill()[+b.dataset.clrsec]], (both && dry ? `${dryUnit(+b.dataset.clrsec)}, dry shelves` : called(+b.dataset.clrsec) + (both ? ', freezer' : '')));
   });
   // A frozen island: what the products below, Auto-fill and Clear are for, the freezer or the dry shelves over it.
   function pickPart(d) {
