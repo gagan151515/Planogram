@@ -153,3 +153,9 @@ export function history(get, set, onChange) {
 // Search text: capitals, accents, apostrophes, hyphens and & don't matter ("lays" finds Lay's, "cocacola" finds Coca-Cola).
 export const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f'’‘`&-]/g, '').toLowerCase();
 export const wordsOf = q => plain(q).split(/\s+/).filter(Boolean);
+
+// Units sold a month, one bar each. months: ['Dec', 'Jan', …].
+export function bars(u, months) {
+  const top = Math.max(...u, 1);
+  return `<div class="ad-bars" role="img" aria-label="${u.map((v, i) => `${months[i]} ${v}`).join(', ')}">${u.map((v, i) => `<span data-tip="${months[i]}: ${v.toLocaleString()} sold"><i style="height:${v ? Math.max(6, v / top * 100) : 0}%"></i></span>`).join('')}</div>`;
+}

@@ -1,8 +1,9 @@
 // Right-click a product while planning: what it sells in this store, to decide on its facings.
-import { P, salesRows, salesWeeks, state } from './data.js';
+import { P, salesRows, salesWeeks, salesWhen, salesMonths, state, yearOf } from './data.js';
 import { facingsBySales } from './autofill.js';
-import { el, esc, $ } from './util.js';
+import { el, esc, $, bars } from './util.js';
 import { icon } from './icons.js';
+import { monthName } from './sales.js';
 
 // { units, money (a week), rank, of (items this store sells in the subcategory), share (of its sales $), group } or null: not in the list.
 export function itemSales(rows, weeks, plu, store) {
@@ -25,7 +26,7 @@ export function showSales(p, store, at, on) {
   const s = itemSales(salesRows(), salesWeeks(), p.plu, store), n = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en');
   const row = (k, v, more = '') => `<div class="sl-r"><span>${k}</span><b>${v}</b>${more ? `<small>${more}</small>` : ''}</div>`;
   let body = `<p>${salesRows().length ? 'This item is not in the products list, so there are no sales for it.' : 'The sales have not loaded yet. Try again in a moment.'}</p>`;
-  if (s && !s.rank) body = `<p>No sales in this store in the last ${salesWeeks()} weeks.</p>`;
+  if (s && !s.rank) body = `<p>No sales in this store lately (${salesWhen()}).</p>`;
   else if (s) {
     const best = on && facingsFor(on.blocks, on.width, store)[p.id], days = on && on.holds ? on.holds / s.units * 7 : 0;
     body = `<div class="sl-big"><div><b>${n(s.units)}</b><span>sold a week</span></div><div><b>$${n(s.money)}</b><span>a week</span></div></div>
@@ -34,8 +35,10 @@ export function showSales(p, store, at, on) {
       ${on ? row('On this shelf now', `${on.block.f} facing${on.block.f > 1 ? 's' : ''}`, days ? `lasts about ${days >= 14 ? `${Math.round(days / 7)} weeks` : `${Math.max(1, Math.round(days))} day${days >= 1.5 ? 's' : ''}`}` : '') : ''}
       ${best ? `<div class="sl-best">By sales, on this shelf: <b>${best} facing${best > 1 ? 's' : ''}</b></div>` : ''}`;
   }
+  const y = yearOf(p.plu), m = salesMonths().map(x => monthName(x, 'short'));
+  if (y) body += `<div class="sl-y"><span>Sold each month in this store</span>${bars(y[4][store], m)}<div class="sl-m">${m.map(x => `<i>${x[0]}</i>`).join('')}</div></div>`;
   const box = el(`<div class="card sl" role="dialog" aria-label="Sales of ${esc(p.name)}"><div class="sl-hd"><b>${esc(p.name)}</b><button data-x aria-label="Close">${icon('x')}</button></div>
-    <div class="mut">${esc(state().stores[store].name)}, last ${salesWeeks() || 8} weeks</div>${body}</div>`);
+    <div class="mut">${esc(state().stores[store].name)}, ${salesWhen()}</div>${body}</div>`);
   document.body.appendChild(box);
   box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, at.clientX + 12)) + 'px';
   box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, at.clientY + 12)) + 'px';

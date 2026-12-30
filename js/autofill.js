@@ -281,7 +281,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
     <div class="mut" style="margin:6px 0 16px;font-size:14px">Puts products that aren't on a shelf in this store yet onto the shelves, grouped by category and brand, then adds facings until each shelf is about 95% full. You can change anything afterwards, and Undo puts it back.</div>
     <div data-which><b style="font-size:14px">Which products?</b>
     <div class="af-cats">${cats.map(({ key: k, icon: ic, label: l }) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${esc(k)}" ${n && first(k) ? 'checked' : ''} ${n ? '' : 'disabled'}>${ic ? icon(ic) : ''} ${esc(l)} <span class="tag">${n}</span></label>`; }).join('')}</div>
-    ${mine ? `<label class="af-mine"><input type="checkbox" data-mine checked> Only products this store carries <span class="mut">· sold here in the last 8 weeks</span></label>` : ''}</div>
+    ${mine ? `<label class="af-mine"><input type="checkbox" data-mine checked> Only products this store carries <span class="mut">· sold here in the last 2 months</span></label>` : ''}</div>
     <b style="font-size:14px">Layout</b>
     <div class="af-mode">
       <label><input type="radio" name="afs" value="retail" checked> <b>Retail rules</b> <span class="mut">· brand blocks down the shelves, tall items low, at least 2 facings, fills empty sections</span></label>

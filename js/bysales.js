@@ -1,6 +1,6 @@
 // Shelves by sales, one page per store with Cooler, Dry and Frozen apart: how many shelves each category gets from the
 // store's sales, and a tile for every shelf that can be dragged, swapped, changed or taken off. The rules are in js/share.js.
-import { findStore, state, persist, widthOf, goodsReady, goodsState, salesRows } from './data.js';
+import { findStore, state, persist, widthOf, goodsReady, goodsState, yearRows } from './data.js';
 import { SCOPES, salesOf, planOf, countOf, oneMore, oneLess, shareOut, openAfter } from './share.js';
 import { fillByPlan } from './autofill.js';
 import { placedIn } from './fixtures.js';
@@ -24,7 +24,7 @@ export function salesScreen(node, route) {
   let cats = [], plan = null, look = {};
   const base = editorBase(node, st, 'the shelves by sales', () => st.salesPlan || {}, v => { if (Object.keys(v).length) st.salesPlan = v; else delete st.salesPlan; });
   node.innerHTML = topbar([['Home page', '#/'], [st.name, `#/store/${st.id}`], ['Shelves by sales']], `<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
-  <div class="card sbs"><div class="sbs-hd"><div><h2>Shelves by sales</h2><div class="mut">${esc(st.name)}, ${what} items only. Share of the last 8 weeks of sales = share of the shelves.</div></div>
+  <div class="card sbs"><div class="sbs-hd"><div><h2>Shelves by sales</h2><div class="mut">${esc(st.name)}, ${what} items only. Share of 12 months of sales = share of the shelves.</div></div>
     <div class="sbs-ctl"><div class="seg-tg" role="group" aria-label="Part of the store">${Object.entries(SCOPES).map(([k, l]) => `<button data-scope="${k}" class="${k === scope ? 'on' : ''}" aria-pressed="${k === scope}">${l}</button>`).join('')}</div><span>Shelves to share out <b class="sbs-n" data-n></b></span></div></div>
     <div class="sbs-body mut">Loading the sales…</div></div>`;
   bindNav(node, nav);
@@ -144,7 +144,7 @@ export function salesScreen(node, route) {
   addEventListener('keydown', base.key);
   goodsReady.then(() => {
     if (!node.isConnected) return;
-    cats = salesOf(salesRows(), no, scope);
+    cats = salesOf(yearRows(), no, scope);
     if (!cats.length) { $('.sbs-body', node).textContent = goodsState === 'error' ? 'The sales could not be loaded. Check your internet and reload the page.' : `There are no ${what} sales for this store in the products list yet.`; return; }
     // Coolers and freezers: one colour per main category, in two shades. Dry: every category its own.
     const mains = [...new Set(cats.map(c => c.cat))], nth = {};

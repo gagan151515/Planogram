@@ -1,7 +1,8 @@
 // Data: product library, seed layouts, and saved state.
 // Saving goes through storage.js so it can be swapped for a shared backend later.
 import { advisor } from './suggest.js';
-import { loadState, saveState, loadItems } from './storage.js';
+import { loadState, saveState } from './storage.js';
+import { loadItems, loadSales } from './sales.js';
 import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown } from './plan.js';
 import { flowFill, wideOf } from './flow.js';
@@ -99,8 +100,15 @@ export function adviceFor(p, store) {
 }
 export const salesRows = () => (feed ? feed.items : []);
 export const salesWeeks = () => (feed ? feed.weeks : 0);
+export const salesWhen = () => (feed && feed.when ? `average of ${feed.when}` : `last ${salesWeeks() || 8} weeks`);
+// 12 months of sales per store, by PLU (rows of js/sales.js). Empty without the file.
+let year = new Map(), months = [];
+export const yearOf = plu => year.get(plu);
+export const salesMonths = () => months;
+// The products list with the sales $ of 12 months.
+export const yearRows = () => (year.size ? feed.items.map(r => [...r.slice(0, 5), year.get(r[0])[5]]) : salesRows());
 function loadGoods() {
-  loadItems().then(d => { if (d) { feed = d; addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
+  Promise.all([loadItems(), loadSales().catch(() => null)]).then(([d, y]) => { if (y) { months = y.months; year = new Map(y.rows.map(r => [r[0], r])); } if (d) { feed = d; addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
     .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
 }
 

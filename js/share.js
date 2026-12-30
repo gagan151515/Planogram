@@ -13,7 +13,6 @@ export const SCOPES = { cooler: 'Cooler', dry: 'Dry', frozen: 'Frozen' };
 export const keyOf = (cat, sub, scope) => (scope === 'dry' ? cat : `${cat}|${sub}`);
 
 // [{ key, name, cat, sales, max }], best sellers first, for one store. rows: the products list (js/suggest.js), sales in r[5].
-// GUESS: the list holds 8 weeks. Longer sales per store can come in the same rows.
 export function salesOf(rows, store, scope) {
   const m = new Map();
   rows.forEach(r => {

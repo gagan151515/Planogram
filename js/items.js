@@ -1,9 +1,9 @@
 import { icon } from './icons.js';
 // Products: every item by PLU, with its category, which stores carry it, and whether the other stores should list it.
-// A store carries an item if it sold at least one in the last 8 weeks (the feed only holds items sold somewhere).
-// The rows never go in this public repository: see loadItems in js/storage.js.
+// A store carries an item if it sold at least one in the last 2 months (the list only holds items sold somewhere).
+// The rows never go in this public repository: see js/sales.js.
 import { state, P } from './data.js';
-import { loadItems } from './storage.js';
+import { loadItems } from './sales.js';
 import { advisor, YES, MAYBE, NO } from './suggest.js';
 import { COOLER, sizeOf, brandsOf, drawPack } from './goods.js';
 import { libFor, factsOf, typedSize } from './products.js';

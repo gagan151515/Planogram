@@ -92,41 +92,18 @@ export async function loadState() {
   return { v: 1, stores, endcap, settings, ideas, savedAt: null };
 }
 
-// The item list (js/items.js). It holds sales figures, so staff read it from the database;
+// The daily item list, for when the monthly sales (js/sales.js) can't be opened. It holds sales figures, so staff read it from the database;
 // data/items.json is only for trying it locally and must never be committed.
 let items = null;
 export function loadItems() {
   items = items || fetchItems().catch(e => { items = null; throw e; });
   return items;
 }
-// How many products there are, without reading the whole list (for the home page).
-export async function countItems() {
-  if (!remote) { const d = await loadItems(); return d ? d.items.length : 0; }
-  const { data, error } = await client().from('planogram_docs').select('count:data->count').eq('id', 'feed:items').maybeSingle();
-  if (error) throw error;
-  return data ? data.count : 0;
-}
 async function fetchItems() {
   if (!remote) { const r = await fetch('data/items.json'); return r.ok ? r.json() : null; }
   const { data, error } = await client().from('planogram_docs').select('data').eq('id', 'feed:items').maybeSingle();
   if (error) throw error;
   return data && data.data;
-}
-// The sales advice (js/advice.js), row "feed:advice". Sales figures too: staff read it from the database, and add it there from a file.
-export async function loadAdvice() {
-  if (!remote) { const r = await fetch('data/advice.json'); return r.ok ? r.json() : null; }
-  const { data, error } = await client().from('planogram_docs').select('data').eq('id', 'feed:advice').maybeSingle();
-  if (error) throw error;
-  return data && data.data;
-}
-export const isAdvice = d => !!(d && d.info && ['total', 'best', 'stopShare', 'slowShare'].every(k => Number.isFinite(d.info[k])) && Array.isArray(d.rows) && d.rows.length
-  && d.rows.every(r => r && ['g', 'plu', 'name', 'cat', 'sub', 'do', 'why'].every(k => typeof r[k] === 'string') && [0, 1, 2].includes(r.tone) && Number.isFinite(r.sales)
-    && Array.isArray(r.u) && r.u.length === 12 && r.u.every(Number.isFinite) && Array.isArray(r.st) && r.st.every(Number.isInteger)));
-export async function saveAdvice(d) {
-  if (!isAdvice(d)) throw new Error('this is not a sales advice file');
-  if (!remote) return;
-  const { error } = await client().from('planogram_docs').upsert({ id: 'feed:advice', data: d, updated_at: new Date().toISOString(), updated_by: userEmail() });
-  if (error) throw error;
 }
 
 let timer = null, pending = null, inflight = Promise.resolve();

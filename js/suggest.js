@@ -1,5 +1,5 @@
 // Should a store that doesn't carry an item list it? Worked out from the last weeks of sales, no DOM.
-// Item row: [plu, description, category, subcategory, units per store, sales $ per store, units in all stores in the last 2 weeks].
+// Item row: [plu, description, category, subcategory, units per store, sales $ per store, units in all stores lately].
 //
 // What the item would sell in a store = its share of the subcategory where it is carried × what this store sells in that subcategory.
 // That is then compared with what the store already sells next to it. All the limits below are GUESSes to adjust with use.
@@ -45,7 +45,7 @@ export function advisor(rows, weeks) {
     const out = (say, why) => ({ say, why, units: sell, money });
     const pace = `sells ${rate(each)} a week ${has.length === 1 ? 'in the 1 store that has it' : `on average in the ${has.length} stores that have it`}`;
     if (SEASONAL.test(r[1])) return out(NO, 'Seasonal, look at it again next season');
-    if (!r[RECENT]) return out(NO, 'No sales in any store in the last 2 weeks');
+    if (!r[RECENT]) return out(NO, 'No sales in any store lately');
     if (!here) return out(NO, `This store sells no ${r[SUB]}`);
     const near = shelf.get(i + '|' + sub), peers = near.length >= FEW ? near : shelf.get(i + '|' + cat);
     const mid = at(peers, .5) / weeks, low = at(peers, .25) / weeks;

@@ -2,7 +2,7 @@
 // Worked out again from the list each time (js/checks.js), so an item that was corrected is gone the next day.
 import { icon } from './icons.js';
 import { state } from './data.js';
-import { loadItems } from './storage.js';
+import { loadItems } from './sales.js';
 import { problems, KINDS } from './checks.js';
 import { itemTabs } from './items.js';
 import { esc, $, $$, keepScroll, plain, wordsOf } from './util.js';
