@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { state, storeFill, fillColor, persist, findStore } from './data.js';
-import { remote, userEmail, signOut, flush, unsaved, countItems, listArchive } from './storage.js';
+import { remote, userEmail, signOut, flush, unsaved, listArchive } from './storage.js';
+import { loadItems } from './sales.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
@@ -70,7 +71,7 @@ export function homeScreen(node, route = {}) {
     </div>
   </div>`;
   bindNav(node, nav);
-  countItems().then(n => { if (n) $('[data-count]', node).textContent = ` · ${n.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
+  loadItems().then(d => { if (d) $('[data-count]', node).textContent = ` · ${d.items.length.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
   listArchive().then(rows => { // every time an endcap was sent, the newest last
     const sends = rows.filter(r => r.meta && r.meta.kind === 'endcap' && isSent(r)).flatMap(({ meta: m }) => [{ at: m.sentAt || m.at, to: m.sentTo }, ...(m.resent || [])]).sort((a, b) => a.at.localeCompare(b.at));
     const last = sends.pop(), n = last && last.to ? last.to.filter(x => x !== 'Head Office').length : 0, pill = $('[data-sent]', node);

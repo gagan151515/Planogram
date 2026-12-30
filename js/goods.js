@@ -31,7 +31,7 @@ const ICONS = {
 export const fits = (p, scope) => (scope === 'dry' ? !FITS.cold.includes(p.cat) : !FITS[scope] || FITS[scope].includes(p.cat));
 export const SCOPE_NAME = { cooler: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items', produce: 'produce items' };
 
-// A store carries an item if it sold any in the last 8 weeks. An item that isn't in the products list has no sales anywhere.
+// A store carries an item if it sold any in the last 2 months. An item that isn't in the products list has no sales anywhere.
 export const carried = (p, store) => !!p.units && p.units[store] > 0;
 
 // What can be picked for a fixture: a cooler or a fridge never holds dry items, and only those can be for produce.

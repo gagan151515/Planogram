@@ -154,9 +154,8 @@ export function history(get, set, onChange) {
 export const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f'’‘`&-]/g, '').toLowerCase();
 export const wordsOf = q => plain(q).split(/\s+/).filter(Boolean);
 
-// Units sold a month, December to November (js/advice.js, js/itemsales.js).
-export const MONTHS = 'Dec Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov'.split(' ');
-export function bars(u) {
+// Units sold a month, one bar each. months: ['Dec', 'Jan', …].
+export function bars(u, months) {
   const top = Math.max(...u, 1);
-  return `<div class="ad-bars" role="img" aria-label="${u.map((v, i) => `${MONTHS[i]} ${v}`).join(', ')}">${u.map((v, i) => `<span data-tip="${MONTHS[i]}: ${v.toLocaleString()} sold"><i style="height:${v ? Math.max(6, v / top * 100) : 0}%"></i></span>`).join('')}</div>`;
+  return `<div class="ad-bars" role="img" aria-label="${u.map((v, i) => `${months[i]} ${v}`).join(', ')}">${u.map((v, i) => `<span data-tip="${months[i]}: ${v.toLocaleString()} sold"><i style="height:${v ? Math.max(6, v / top * 100) : 0}%"></i></span>`).join('')}</div>`;
 }
