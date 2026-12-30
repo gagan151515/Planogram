@@ -35,8 +35,9 @@ function pushSales() {
   const edited = () => String(DriveApp.getFileById(MONTHLY_ID).getLastUpdated().getTime()), before = edited();
   const book = SpreadsheetApp.openById(MONTHLY_ID), feed = salesFeed(book);
   const wrote = addSubcategories(book, feed.rows);
-  feed.at = new Date().toISOString();
-  rpc('push_sales_feed', { p_feed: feed });
+  // Zipped into one text: as plain numbers the database is too slow to save it (it stops after a few seconds).
+  const zip = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(feed.rows), 'application/json')).getBytes());
+  rpc('push_sales_feed', { p_feed: { at: new Date().toISOString(), months: feed.months, rows: [zip] } });
   SpreadsheetApp.flush();
   PropertiesService.getScriptProperties().setProperty('salesEdited', wrote ? edited() : before);
   Logger.log('Sent ' + feed.rows.length + ' items, ' + feed.months[0] + ' to ' + feed.months[11] + ', to the Planogram site. '

@@ -9,12 +9,13 @@ export const monthName = (m, month = 'long') => new Date(+m.slice(0, 4), m.slice
 
 let file = null, list = null;
 export const loadSales = () => file = file || fetchSales().catch(e => { file = null; throw e; });
+const unzip = bytes => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 async function fetchSales() {
   if (!remote) { const r = await fetch('data/sales.json'); return r.ok ? r.json() : null; } // only for trying it locally
   const sent = await feed('sales').catch(e => { console.error(e); });
-  if (sent) return sent;
+  if (sent) return { ...sent, rows: await unzip(Uint8Array.from(atob(sent.rows[0]), c => c.charCodeAt(0))) }; // the script sends the rows zipped
   const code = await ownCode('sales1');
-  return code ? new Response(new Blob([await photoBytes(code, 'monthly')]).stream().pipeThrough(new DecompressionStream('gzip'))).json() : null;
+  return code ? unzip(await photoBytes(code, 'monthly')) : null;
 }
 // The products list as js/suggest.js reads it, from the last 2 months: what sold in them is what a store carries.
 export function itemsOf({ months, rows }) {
