@@ -1035,6 +1035,8 @@ h1{font-size:50px;color:var(--acc)}
 .it-wrap.ad table{table-layout:fixed;min-width:1180px}.it-wrap.ad td{vertical-align:middle}
 .it-wrap.ad small{display:block;color:var(--mut);font-weight:400;font-size:12.5px;line-height:1.4;margin-top:3px}
 .it-wrap.ad th:nth-child(3){width:25%}.it-wrap.ad th:nth-child(6){width:16%}.it-wrap.ad th.ad-m{width:260px}.it-wrap.ad .ad-n{width:118px;text-align:right;font-variant-numeric:tabular-nums}
+.it-wrap.ad th{padding:0}[data-clear][hidden]{display:none}
+.ad-m button{flex-wrap:wrap}.ad-m button div{flex:0 0 100%}
 .ad-m div,.ad-bars{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}.ad-m i{font-style:normal;font-weight:400;text-align:center;font-size:11.5px;color:var(--mut)}
 .ad-bars{height:52px;border-bottom:1px solid var(--line)}.ad-bars span{position:relative;display:flex;align-items:flex-end;height:100%}
 .ad-bars i{width:100%;background:#b98a83;border-radius:3px 3px 0 0}.ad-bars span:hover i{background:var(--acc)}
