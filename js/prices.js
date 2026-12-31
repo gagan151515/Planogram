@@ -6,11 +6,13 @@ import { topbar, bindNav, askSave } from './ui.js';
 import { nav } from './app.js';
 import { ST, BRANCH, U, calc, calcLb, m, near, per, converted } from './pricecalc.js';
 import { summary, pickTrend } from './pricetrend.js';
+import { q } from './pricehelp.js';
 import { loadPrices, loadRecent, loadStart, saveItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
 
 const NAME = { item: 'Item', ours: 'LFM price', ...Object.fromEntries(ST) };
 const FLAGS = [['', 'Items'], ['Cheapest', "We're cheapest"], ['Undercut', 'Undercut'], ['Tied', 'Tied'], ['Not found', 'Not found'], ['No LFM price', 'No LFM price']];
 const HEAD = [['plu', 'PLU'], ['name', 'Item'], ['ours', 'LFM'], ...ST, ['gap', 'Gap vs lowest'], ['flag', 'Flag']];
+const WHY = { ours: 'ours', ...Object.fromEntries(ST.map(([k]) => [k, 'store'])), gap: 'gap', flag: 'flag' }; // the question marks in the column titles
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 // Kept while the site is open: coming back shows the same list. A check runs in Supabase, also when the site is closed.
@@ -32,7 +34,7 @@ const lastHand = (it, f) => (it.log || []).find(e => e.f === f && !e.link && e.v
 const byLine = e => (e ? `<small>${esc(nameOf(e.by))}, ${esc(day(localDay(new Date(e.at))))}</small>` : '');
 const figures = it => (view.lb ? calcLb(it) : calc(it));
 const listed = () => [...items.values()].filter(it => !view.lb || converted(it)).map(it => ({ it, r: figures(it) }));
-const weighBox = it => `<small><label>Weight of one <input class="pr-w" data-w="${esc(it.plu)}" inputmode="decimal" value="${it.lbOne || ''}" aria-label="Weight of one ${esc(it.name)} in lb"> lb</label></small>`;
+const weighBox = it => `<small><label>Weight of one <input class="pr-w" data-w="${esc(it.plu)}" inputmode="decimal" value="${it.lbOne || ''}" aria-label="Weight of one ${esc(it.name)} in lb"> lb</label> ${q('weight')}</small>`;
 const pct = g => (g == null ? '' : `${g > 0 ? '+' : ''}${(g * 100).toFixed(1)}%`);
 const say = t => { said = t; if (node) $('.pr-say', node).textContent = t; };
 
@@ -296,21 +298,21 @@ async function download(btn) {
 
 export function pricesScreen(n) {
   node = n;
-  n.innerHTML = topbar([['Planogram', '#/'], ['Produce Live Price']], `<button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>`) + `
+  n.innerHTML = topbar([['Planogram', '#/'], ['Produce Live Price']], `<button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>${q('run')}`) + `
   <div class="card items prices">
     <div class="pr-tabs"><div class="seg-tg" role="group" aria-label="View"><button data-sum="">Price list</button><button data-sum="1">Summary and trends</button></div></div>
-    <div class="pr-tiles" role="group" aria-label="Show only"></div>
+    <div class="pr-trow"><div class="pr-tiles" role="group" aria-label="Show only"></div>${q('tiles')}</div>
     <div class="it-bar">
       <label class="it-find">${icon('search')}<input type="search" id="pr-q" placeholder="Search item or PLU" aria-label="Search item or PLU" value="${esc(view.q)}"></label>
       <div class="seg-tg" role="group" aria-label="Department">${[['', 'All'], ['Fruit', 'Fruit'], ['Vegetable', 'Vegetables']].map(([v, l]) => `<button data-dept="${v}" class="${v === view.dept ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <select class="pill flat" id="pr-miss" aria-label="Not found at"><option value="">Not found at: any</option>${ST.map(([k, l]) => `<option value="${k}"${k === view.miss ? ' selected' : ''}>Not found at ${l}</option>`).join('')}</select>
-      <label class="pr-sw" title="Shows only the items converted to a price per lb. Items without a known weight are left out."><input type="checkbox" role="switch" id="pr-lb"${view.lb ? ' checked' : ''}><i></i><span data-lb></span></label>
+      <select class="pill flat" id="pr-miss" aria-label="Not found at"><option value="">Not found at: any</option>${ST.map(([k, l]) => `<option value="${k}"${k === view.miss ? ' selected' : ''}>Not found at ${l}</option>`).join('')}</select>${q('miss')}
+      <label class="pr-sw" title="Shows only the items converted to a price per lb. Items without a known weight are left out."><input type="checkbox" role="switch" id="pr-lb"${view.lb ? ' checked' : ''}><i></i><span data-lb></span></label>${q('lb')}
       <span class="mut pr-count" data-count></span>
-      <button class="it-link pr-plan" data-plan title="Change the automatic check"></button>
+      <span class="pr-plan"><button class="it-link" data-plan title="Change the automatic check"></button>${q('plan')}</span>
     </div>
     <div class="pr-prog" aria-hidden="true"><i></i></div>
     <div class="pr-say mut" role="status"></div>
-    <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><button><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button></th>`).join('')}<th><span class="pr-th">Check</span></th></tr></thead><tbody></tbody></table>
+    <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><button><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button>${WHY[k] ? q(WHY[k]) : ''}</th>`).join('')}<th><span class="pr-th">Check</span>${q('run')}</th></tr></thead><tbody></tbody></table>
     <p class="mut pr-help">Click an item to see what it was matched to. Not sold by lb shows only the items converted to a price per lb; an item without a known weight joins them once you click it and type the weight of one. The unit is beside every price: est. means it was worked out with an average weight, unit unsure means the store doesn't say what is in the pack. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
     <div class="ps"></div>
   </div>`;
