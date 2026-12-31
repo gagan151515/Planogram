@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf, openAfter } from '../js/share.js';
-import { fillByPlan, facingsBySales, fillBare, stackOf, fillSecs, fillRetail, pickForShelves } from '../js/autofill.js';
+import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf, openAfter, sectionsFor } from '../js/share.js';
+import { runsOf, placeRow } from '../js/flow.js';
+import { keepApart, fillByPlan, facingsBySales, fillBare, stackOf, fillSecs, fillRetail, pickForShelves } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
 const row = (cat, sub, sales) => ['1', 'x', cat, sub, [1, 0], sales, 1];
@@ -101,6 +102,21 @@ test('drinks from the dry aisles go in a cooler only when they are asked for', (
   assert.equal(fill([]), false); assert.equal(fill([key]), true);
   const rows = [row('Beverage', 'Carbonated Beverage', [7, 1])];
   assert.deepEqual([salesOf(rows, 0, 'cooler').length, salesOf(rows, 0, 'cooler', [key]).length], [0, 1]);
+});
+
+test('one category to a section, more sections for the ones that sell more, small ones share', () => {
+  const c = (key, sales, max = 9, cat = 'D') => ({ key, cat, sales, max });
+  assert.deepEqual(sectionsFor([c('milk', 50), c('yog', 25), c('egg', 13, 9, 'N'), c('tofu', 7, 9, 'N'), c('dip', 5)], 8), [['milk'], ['milk'], ['milk'], ['milk'], ['yog'], ['yog'], ['egg'], ['tofu', 'dip']]);
+  assert.deepEqual(sectionsFor([c('milk', 90, 2), c('yog', 30)], 4), [['milk'], ['milk'], ['yog'], ['yog']]); // milk can't fill more than 2
+  assert.deepEqual(sectionsFor([c('a', 5), c('b', 5), c('c', 1)], 2), [['a'], ['b', 'c']]);
+  assert.deepEqual(sectionsFor([c('a', 5), c('b', 4)], 1), [['a', 'b']]);
+  assert.deepEqual(sectionsFor([c('a', 5)], 3), [['a'], ['a'], ['a']]);
+  for (let n = 1; n < 20; n++) assert.equal(sectionsFor([c('a', 40), c('b', 20), c('c', 9), c('d', 4), c('e', 2), c('f', 1)], n).length, n);
+});
+test('a category stays in its own section, neighbours with the same one are joined', () => {
+  const s = [['m', 9], ['m', 9], ['y', 9], ['m', 9]].map(([id, f]) => ({ w: 100, shelves: [{ h: 34, blocks: [{ id, f }] }] }));
+  keepApart(s, id => id);
+  assert.deepEqual(Object.values(placeRow(s, runsOf(s)[0], 0, () => 10)).map(p => p.x), [0, 90, 200, 300]);
 });
 
 test('after a fill the shelves it was for open: where it was started from, or the only ones filled', () => {

@@ -42,6 +42,27 @@ export function tilesFor(cats, n) {
   return mains.flatMap(m => cats.flatMap((c, i) => (c.cat === m ? Array(nums[i]).fill(c.key) : [])));
 }
 
+// Auto-fill: the categories of each of n sections, [[key], [key, key], ...]. One category to a section, more sections for the ones that sell more.
+// Categories too small for a section of their own share one. max: the most sections a category can fill.
+export function sectionsFor(cats, n) {
+  const T = cats.reduce((t, c) => t + c.sales, 0), big = [], small = [];
+  cats.slice().sort((a, b) => b.sales - a.sales).forEach(c => (c.sales / T * n >= .75 ? big : small).push(c)); // GUESS: from three quarters of a section on
+  let m; // sections for the small ones
+  for (;;) {
+    m = !big.length ? n : small.length ? Math.max(1, Math.round(small.reduce((t, c) => t + c.sales, 0) / T * n)) : 0;
+    if (big.length <= n - m) break;
+    small.unshift(big.pop());
+  }
+  const nums = shareOut(big.map(c => c.sales), n - m, big.map(c => c.max));
+  nums.forEach((v, i) => { if (!v) { nums[nums.indexOf(Math.max(...nums))]--; nums[i] = 1; } }); // each at least one
+  const mains = [...new Set(big.map(c => c.cat))];
+  const shared = Array.from({ length: Math.min(m, small.length) }, () => ({ keys: [], sales: 0 }));
+  small.forEach(c => { const s = shared.reduce((a, b) => (b.sales < a.sales ? b : a)); s.keys.push(c.key); s.sales += c.sales; });
+  const out = [...mains.flatMap(x => big.flatMap((c, i) => (c.cat === x ? Array(nums[i]).fill([c.key]) : []))), ...shared.map(s => s.keys)];
+  while (out.length && out.length < n) out.push(out.at(-1)); // fewer categories than sections
+  return out;
+}
+
 // The shelves of a store that hold cooler, dry or frozen items: [{ id, title, on, lies, secs: [{ name, w, src, shelves }] }].
 // shelves are the store's own, src the section they are in. on: takes part unless someone picks otherwise. lies: items lie flat in a freezer.
 export function unitsOf(st, scope) {

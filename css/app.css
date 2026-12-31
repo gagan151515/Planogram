@@ -966,6 +966,11 @@ h1{font-size:50px;color:var(--acc)}
 .af-cats[hidden]{display:none}
 .af-q{display:grid;place-items:center;width:32px;height:32px;margin-left:-4px;border:0;border-radius:99px;background:none;color:var(--mut);cursor:pointer}
 .af-q:hover{background:var(--soft);color:var(--ink)}
+.af-secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin:8px 0}
+.af-secs label{display:flex;align-items:center;gap:8px;font-size:14px}
+.af-secs b{flex:none;min-width:14px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.af-secs select{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit}
+.af-none{font-size:13px;margin-bottom:12px}
 .af-help{font-size:14px;line-height:1.45;margin-bottom:16px}
 .af-help summary{display:inline-flex;align-items:center;gap:6px;color:var(--acc);cursor:pointer;list-style:none}
 .af-help summary::-webkit-details-marker{display:none}
