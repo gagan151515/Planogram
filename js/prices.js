@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { $, $$, el, esc, dialog, localDay, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
-import { ST, BRANCH, U, calc, calcLb, m, near, per } from './pricecalc.js';
+import { ST, BRANCH, U, calc, calcLb, m, near, per, converted } from './pricecalc.js';
 import { loadPrices, loadStart, saveItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
 
 const NAME = { item: 'Item', ours: 'LFM price', ...Object.fromEntries(ST) };
@@ -30,13 +30,15 @@ const addLog = (log, add) => { let h = 0, c = 0; return [...add, ...(log || [])]
 const lastHand = (it, f) => (it.log || []).find(e => e.f === f && !e.link && e.via !== 'check');
 const byLine = e => (e ? `<small>${esc(nameOf(e.by))}, ${esc(day(localDay(new Date(e.at))))}</small>` : '');
 const figures = it => (view.lb ? calcLb(it) : calc(it));
+const listed = () => [...items.values()].filter(it => !view.lb || converted(it)).map(it => ({ it, r: figures(it) }));
+const weighBox = it => `<small><label>Weight of one <input class="pr-w" data-w="${esc(it.plu)}" inputmode="decimal" value="${it.lbOne || ''}" aria-label="Weight of one ${esc(it.name)} in lb"> lb</label></small>`;
 const pct = g => (g == null ? '' : `${g > 0 ? '+' : ''}${(g * 100).toFixed(1)}%`);
 const say = t => { said = t; if (node) $('.pr-say', node).textContent = t; };
 
 function shown() {
   const q = view.q.trim().toLowerCase(), k = view.sort;
   const key = ({ it, r }) => (k === 'plu' ? +it.plu || 0 : k === 'name' ? it.name : k === 'ours' ? it.ours ?? 1e9 : k === 'gap' ? r.gap ?? -1e9 : k === 'flag' ? r.flag : r.c[k] ?? 1e9);
-  return [...items.values()].map(it => ({ it, r: figures(it) }))
+  return listed()
     .filter(({ it, r }) => (!q || it.name.toLowerCase().includes(q) || it.plu.includes(q)) && (!view.dept || it.dept === view.dept) && (!view.flag || r.flag === view.flag) && (!view.miss || (r.o || r).c[view.miss] == null))
     .sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * view.dir; });
 }
@@ -59,7 +61,7 @@ function storeCell(it, r, k) {
 function row({ it, r }) {
   const p = esc(it.plu), b = !!run && only === it.plu, t = it.checkedAt && new Date(it.checkedAt), now = t && localDay(t) === localDay();
   return `<tr class="${b ? 'busy' : t && Date.now() - t < 9e5 ? 'just' : ''}"><td class="pr-plu">${p}</td>
-    <td data-k="${p}|item"><button class="pr-nm" data-open="${p}" aria-expanded="${open.has(it.plu)}">${esc(it.name)}</button>${it.organic ? '<span class="pr-org">Organic</span>' : ''}${star(it.plu + '|item')}<small>${esc(it.compareBy)}${r.raw ? ', not converted' : ''}</small>${view.lb && (r.need || it.lbOne) ? `<small><label>Weight of one <input class="pr-w" data-w="${p}" inputmode="decimal" value="${it.lbOne || ''}" aria-label="Weight of one ${esc(it.name)} in lb"> lb</label></small>` : ''}</td>
+    <td data-k="${p}|item"><button class="pr-nm" data-open="${p}" aria-expanded="${open.has(it.plu)}">${esc(it.name)}</button>${it.organic ? '<span class="pr-org">Organic</span>' : ''}${star(it.plu + '|item')}<small>${esc(it.compareBy)}${r.raw ? ', not converted' : ''}</small>${view.lb && (r.need || it.lbOne) ? weighBox(it) : ''}</td>
     <td class="num" data-k="${p}|ours">${star(it.plu + '|ours')}<input class="pr-ours" data-p="${p}" inputmode="decimal" aria-label="LFM price for ${esc(it.name)}" value="${it.ours == null ? '' : it.ours.toFixed(2)}" placeholder="NA">${it.ours == null ? '' : `<small>${esc(per(it))}${r.u && r.u.how !== 'already per lb' ? ` = ${m(r.u.v)}/lb` : ''}</small>`}${byLine(lastHand(it, 'ours'))}</td>
     ${ST.map(([k]) => storeCell(it, r, k)).join('')}
     <td class="num">${pct(r.gap)}${r.at ? `<small>vs ${esc(r.at)}</small>` : ''}</td><td><span class="tag pr-${r.flag.replace(/ /g, '')}">${r.flag}</span></td>
@@ -71,7 +73,7 @@ function details(it) {
     const s = it.stores?.[k];
     if (!s) return `<div><b>${n}</b>No match yet</div>`;
     return `<div><b>${n}</b><span class="mut">${esc(s.storeShown || BRANCH[k])}</span><br>${esc(s.product || '')}<br>${esc(s.listed || '')}${s.sale ? ' (sale)' : ''}<br>${s.price != null && s.basis ? `Used: ${esc(s.basis)}<br>` : ''}${s.note ? `Note: ${esc(s.note)}<br>` : ''}<span class="mut">Checked ${esc(when(s.at, s.date))}${s.miss ? `. Last check ${s.oos ? 'showed it out of stock' : 'found nothing new'}` : ''}</span>${web(s.url) ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">Open product page</a>` : ''}</div>`;
-  }).join('')}</div><p class="mut">LFM basis: ${esc(it.size)} ${esc(it.unit)}${it.estLb ? `, one unit is about ${esc(it.estLb)} lb` : ''}. LFM price last changed ${esc(day(it.oursDate) || '(from the original sheet)')}.</p>${it.log?.length ? `<b>Changes</b><ul class="pr-log">${it.log.map(e => change(e)).join('')}</ul>` : ''}</td></tr>`;
+  }).join('')}</div><p class="mut">LFM basis: ${esc(it.size)} ${esc(it.unit)}${it.estLb ? `, one unit is about ${esc(it.estLb)} lb` : ''}. LFM price last changed ${esc(day(it.oursDate) || '(from the original sheet)')}.</p>${!view.lb && (it.lbOne || calcLb(it).need) ? weighBox(it) : ''}${it.log?.length ? `<b>Changes</b><ul class="pr-log">${it.log.map(e => change(e)).join('')}</ul>` : ''}</td></tr>`;
 }
 const change = (e, name) => `<li>${name ? `<b>${esc(name)}</b> · ` : ''}${esc(NAME[e.f] || e.f)}: ${esc(e.link ? (e.to ? 'link saved' : 'link removed') : `${showVal(e.f, e.from)} → ${showVal(e.f, e.to)}`)}<small>${e.via === 'check' ? 'Price check run by ' : ''}${esc(nameOf(e.by))}, ${esc(when(e.at))}</small></li>`;
 
@@ -79,8 +81,9 @@ function draw() {
   if (!node) return;
   if (document.activeElement?.matches('.pr-ours,.pr-w')) { late = true; return; } // someone is typing: draw when they are done
   late = false;
-  const list = shown(), all = [...items.values()].map(figures);
+  const list = shown(), all = listed().map(x => x.r);
   $('.pr-tiles', node).innerHTML = FLAGS.map(([f, l]) => `<button data-flag="${esc(f)}" aria-pressed="${view.flag === f}"><b>${f ? all.filter(r => r.flag === f).length : all.length}</b><span>${l}</span></button>`).join('');
+  $('[data-lb]', node).textContent = `Not sold by lb (${[...items.values()].filter(converted).length})`;
   $('[data-count]', node).textContent = `${list.length} shown`;
   $('tbody', node).innerHTML = list.map(row).join('') || `<tr><td colspan="11" class="it-none mut">${items.size ? 'Nothing matches these filters.' : loaded ? START : 'Loading prices…'}</td></tr>`;
   $$('thead th[data-s]', node).forEach(h => h.setAttribute('aria-sort', h.dataset.s === view.sort ? (view.dir > 0 ? 'ascending' : 'descending') : 'none'));
@@ -272,14 +275,14 @@ export function pricesScreen(n) {
       <label class="it-find">${icon('search')}<input type="search" id="pr-q" placeholder="Search item or PLU" aria-label="Search item or PLU" value="${esc(view.q)}"></label>
       <div class="seg-tg" role="group" aria-label="Department">${[['', 'All'], ['Fruit', 'Fruit'], ['Vegetable', 'Vegetables']].map(([v, l]) => `<button data-dept="${v}" class="${v === view.dept ? 'on' : ''}">${l}</button>`).join('')}</div>
       <select class="pill flat" id="pr-miss" aria-label="Not found at"><option value="">Not found at: any</option>${ST.map(([k, l]) => `<option value="${k}"${k === view.miss ? ' selected' : ''}>Not found at ${l}</option>`).join('')}</select>
-      <label class="pr-sw"><input type="checkbox" role="switch" id="pr-lb"${view.lb ? ' checked' : ''}><i></i>Per lb</label>
+      <label class="pr-sw" title="Shows only the items converted to a price per lb. Items without a known weight are left out."><input type="checkbox" role="switch" id="pr-lb"${view.lb ? ' checked' : ''}><i></i><span data-lb></span></label>
       <span class="mut pr-count" data-count></span>
       <button class="it-link pr-plan" data-plan title="Change the automatic check"></button>
     </div>
     <div class="pr-prog" aria-hidden="true"><i></i></div>
     <div class="pr-say mut" role="status"></div>
     <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><button><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button></th>`).join('')}<th><span class="pr-th">Check</span></th></tr></thead><tbody></tbody></table>
-    <p class="mut pr-help">Click an item to see what it was matched to. The unit is beside every price: est. means it was worked out with an average weight, unit unsure means the store doesn't say what is in the pack. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
+    <p class="mut pr-help">Click an item to see what it was matched to. Not sold by lb shows only the items converted to a price per lb; an item without a known weight joins them once you click it and type the weight of one. The unit is beside every price: est. means it was worked out with an average weight, unit unsure means the store doesn't say what is in the pack. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
   </div>`;
   bindNav(n, nav);
   keepScroll($('.it-wrap', n), 'prices');

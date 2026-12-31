@@ -96,3 +96,9 @@ test('The unit beside a price: LFM\'s own, est. through an average weight, unsur
   assert.deepEqual([per(lb), per({ size: 170, unit: 'g' }), per({ size: 1, unit: 'each' }), per({ size: 3, unit: 'ct' })], ['/lb', '/170 g', ' each', '/3 ct']);
   assert.deepEqual([per(lb, { unit: 'g' }), per(lb, { unit: 'each' }), per({ size: 4, unit: 'ct' }, { unit: 'pack' }), per({ size: 1, unit: 'pack' }, { unit: 'pack' })], ['/lb', '/lb est.', ' unit unsure', '/pack']);
 });
+
+test('Converted to lb: only items that show another figure per lb, and one by the piece once its weight is typed', async () => {
+  const { converted } = await import('../js/pricecalc.js'), it = (size, unit, s, more) => ({ name: 'x', ours: 1, size, unit, stores: { ss: { listed: '', ...s } }, ...more });
+  const one = { price: 2, size: 1, unit: 'each' };
+  assert.deepEqual([it(1, 'lb', { price: 2, size: 1, unit: 'lb' }), it(3, 'lb', { price: 6, size: 3, unit: 'lb' }), it(1, 'each', one), it(1, 'each', one, { lbOne: .5 }), it(1, 'lb', { price: null })].map(converted), [false, true, false, true, false]);
+});
