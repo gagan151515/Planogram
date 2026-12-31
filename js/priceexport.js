@@ -72,7 +72,7 @@ const buildParts = (() => {
     const at = (t, i) => t.replace(new RegExp(`([A-Z]|<row r=")(${last}|${rep})\\b`, 'g'), (_, c, n) => c + (+n + i));
     const longer = (t, n) => t.replace(new RegExp(`(:\\$?[A-Z]+\\$?)${n}\\b`, 'g'), `$1${n + more.length}`);
     P[A] = longer(P[A], last).replace('</sheetData>', () => more.map((_, i) => at(a, i + 1)).join('') + '</sheetData>');
-    P[B] = longer(longer(P[B], rep), last).replace('</sheetData>', () => more.map((_, i) => at(b, i + 1)).join('') + '</sheetData>');
+    P[B] = longer(longer(P[B], rep), last).replace('</sheetData>', () => more.map((it, i) => at(b, i + 1).replace(/(<c r="A\d+"[^>]*><v>)[^<]*/, `$1${it.plu}`)).join('') + '</sheetData>');
     P[T] = longer(P[T], rep);
     const pc = openSheet(P[A]), rp = openSheet(P[B]);
     more.forEach((it, i) => {
@@ -80,7 +80,7 @@ const buildParts = (() => {
       const own = { A: it.plu.padStart(14, '0'), B: it.name, C: it.dept, D: note, E: it.compareBy, G: it.size, H: it.unit, I: it.estLb, J: null, K: it.estLb && it.unit === 'lb' && it.size === 1 ? 'Yes' : 'No', AN: null, AO: null, AP: null, AQ: null };
       for (const [c, v] of Object.entries(own)) pc.set(c, n, v);
       for (const s of STORES) { for (const c of s.c.slice(0, 5)) pc.set(c, n, null); pc.set(s.c[5], n, ''); }
-      rp.set('A', R, it.plu); rp.set('B', R, it.name); rp.set('C', R, it.compareBy); rp.set('D', R, null);
+      rp.set('B', R, it.name); rp.set('C', R, it.compareBy); rp.set('D', R, null);
     });
     P[A] = pc.xml(); P[B] = rp.xml();
   }
@@ -150,7 +150,7 @@ const buildParts = (() => {
       pc.set('AJ', n, r.lo ?? ''); pc.set('AK', n, r.at || ''); pc.set('AL', n, r.gap ?? ''); pc.set('AM', n, r.flag);
       rp.set('I', R, r.flag); rp.set('J', R, r.gap ?? ''); rp.set('K', R, r.at || '');
     }
-    rp.set('C', 2, priced); rp.set('D', 2, count.Cheapest); rp.set('E', 2, count.Undercut); rp.set('F', 2, count.Tied); rp.set('G', 2, count['Not found']);
+    rp.set('B', 2, used.length); rp.set('C', 2, priced); rp.set('D', 2, count.Cheapest); rp.set('E', 2, count.Undercut); rp.set('F', 2, count.Tied); rp.set('G', 2, count['Not found']);
     rp.set('B', 3, `Last checked ${opt.checkedText}. Stores: ${where('; ')}.${older} Blue product names in Price check open the product page.`);
     P['xl/worksheets/sheet1.xml'] = rp.xml();
     let px = pc.xml();
