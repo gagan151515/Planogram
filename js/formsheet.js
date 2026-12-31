@@ -83,10 +83,20 @@ export function themesOf(rows) {
   return [...m.values()].map(t => ({ ...t, rows: dedupe(t.rows) })).sort((a, b) => (a.start || '9').localeCompare(b.start || '9'));
 }
 
-// The same PLU can be listed twice (once per vendor or store group): keep one.
+// The same PLU can be listed twice (once per vendor or store group): keep one, with every vendor's name.
 function dedupe(rows) {
-  const seen = new Set();
-  return rows.filter(r => { const k = keyOf(r); if (seen.has(k)) return false; seen.add(k); return true; });
+  const seen = new Map();
+  rows.forEach(r => {
+    const k = keyOf(r), had = seen.get(k), v = title(r.vendor);
+    if (!had) seen.set(k, { ...r, vendor: v });
+    else if (v && !had.vendor.split(' / ').includes(v)) had.vendor = had.vendor ? `${had.vendor} / ${v}` : v;
+  });
+  return [...seen.values()];
+}
+// Vendor names by item key, for the list the stores get. The endcap's own promo wins over other promos with the same item.
+export function vendorsOf(rows, id) {
+  const all = themesOf(rows);
+  return Object.fromEntries([...all, ...all.filter(t => themeId(t) === id)].flatMap(t => t.rows.filter(r => r.vendor).map(r => [keyOf(r), r.vendor])));
 }
 export const keyOf = r => 'p' + (pluKey(r.plu) || String(r.brand + ' ' + r.desc).toLowerCase().replace(/\W+/g, '-'));
 
