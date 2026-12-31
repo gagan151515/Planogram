@@ -5,7 +5,7 @@ import { choices, scopeOf, goodsFor, fits, carried, SCOPE_NAME } from './goods.j
 import { showNotCarried } from './items.js';
 import { coverOf, overRows, cutRows, wideOf } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, flowZoom, wheelZoom, setUndo } from './util.js';
-import { topbar, bindNav } from './ui.js';
+import { topbar, bindNav, askSave } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
 import { RUN, LIP } from './placed.js';
 import { autoFillDialog } from './autofill.js';
@@ -31,14 +31,7 @@ export function editorBase(node, target, label, getObj, setObj) {
     save(quiet) { persist(); dirty = false; Object.assign(snapshot, clone(getObj())); const d = $('.dirty', node); if (d) d.style.display = 'none'; if (!quiet) toast(`Saved ${label} ✓`); },
     guard(proceed) {
       if (!dirty) return true;
-      dialog(`<h2>Save changes to ${esc(label)}?</h2><div class="mut" style="margin-top:6px">You have changes that are not saved yet.</div>
-        <div class="foot"><span></span><span class="row"><button class="pill flat" data-x="discard">Discard</button><button class="pill flat" data-x="cancel">Keep editing</button><button class="pill ac" data-x="save">${icon('save')} Save</button></span></div>`, (d, close) => {
-        $$('[data-x]', d).forEach(b => b.addEventListener('click', () => {
-          close();
-          if (b.dataset.x === 'save') { base.save(true); proceed(); }
-          if (b.dataset.x === 'discard') { setObj(clone(snapshot)); dirty = false; proceed(); }
-        }));
-      });
+      askSave(label, () => base.save(true), () => { setObj(clone(snapshot)); dirty = false; }, proceed);
       return false;
     },
     leave() { if (dirty) base.save(true); removeEventListener('keydown', base.key); document.querySelectorAll('.selbar').forEach(x => x.remove()); },

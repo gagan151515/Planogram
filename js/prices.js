@@ -1,8 +1,8 @@
 // Price check: LFM's produce prices next to five nearby stores (#/prices).
 // Kept apart from the planograms on purpose: it only imports the site's look and helpers, never js/data.js, and no planogram screen reads a price.
 import { icon } from './icons.js';
-import { $, $$, el, esc, dialog, localDay, keepScroll } from './util.js';
-import { topbar, bindNav } from './ui.js';
+import { $, $$, el, esc, dialog, toast, localDay, keepScroll } from './util.js';
+import { topbar, bindNav, askSave } from './ui.js';
 import { nav } from './app.js';
 import { ST, BRANCH, U, calc, calcLb, m, near, per, converted } from './pricecalc.js';
 import { loadPrices, loadStart, saveItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
@@ -15,7 +15,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 // Kept while the site is open: coming back shows the same list. A check runs in Supabase, also when the site is closed.
 const items = new Map(), notes = new Map(), open = new Set();
 const view = { q: '', dept: '', miss: '', flag: '', sort: 'plu', dir: 1, lb: false };
-let plan = null, run = null, only = null, said = '', loaded = false, node = null, late = false, off = null;
+let plan = null, run = null, only = null, said = '', loaded = false, node = null, late = false, off = null, busy = 0;
 
 const ago = d => (d ? (new Date(localDay()) - new Date(d)) / 864e5 : 999);
 const day = d => (d ? new Date(d + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
@@ -96,7 +96,12 @@ function draw() {
 async function save(it, patch, ok, log = []) {
   const was = { ...Object.fromEntries(Object.keys(patch).map(k => [k, null])), ...it };
   Object.assign(it, patch, { stores: { ...it.stores, ...patch.stores }, log: addLog(it.log, log) });
-  try { await saveItem(it.plu, patch, log); say(ok); return true; } catch (e) { Object.assign(it, was); say(`Not saved, so the old value is back. ${e.message || ''}`); draw(); return false; }
+  busy++;
+  try { await saveItem(it.plu, patch, log); say(ok); return true; } catch (e) {
+    Object.assign(it, was); say(`Not saved, so the old value is back. ${e.message || ''}`); draw();
+    if (!node) toast(`The price page did not save ${it.name}. Check your internet and type it again.`, 'ac');
+    return false;
+  } finally { busy--; }
 }
 const typed = v => { const t = v.trim().replace('$', ''); return t === '' || /^na$/i.test(t) ? null : /^\d*\.?\d+$/.test(t) && +t > 0 ? +t : NaN; };
 function typedIn(e) {
@@ -112,6 +117,15 @@ function typedIn(e) {
 
 // ---- small windows next to a cell: a store price, or comments ----
 let pop = null;
+const values = box => $$('input,textarea,select', box).map(i => i.value).join('\n');
+const touched = () => !!pop && values(pop.box) !== pop.was;
+// Do go, but ask first when the small window holds something that is not saved
+function whenFree(go) {
+  if (!touched()) { go(); return true; }
+  askSave(pop.label, pop.save, () => closePop(false), () => { closePop(false); go(); });
+  return false;
+}
+const typing = () => { const a = document.activeElement; return !!a?.matches('.pr-ours,.pr-w') && a.value !== a.defaultValue; };
 function closePop(back = true) { if (!pop) return; const { box, key } = pop; pop = null; box.remove(); if (back && node) { const c = $(`[data-k="${CSS.escape(key)}"]`, node); if (c) { c.tabIndex = 0; c.focus({ preventScroll: true }); } } }
 function openPop(key, html) {
   closePop(false);
@@ -119,9 +133,9 @@ function openPop(key, html) {
   document.body.appendChild(box);
   box.style.left = Math.max(72, Math.min(r.left, innerWidth - box.offsetWidth - 10)) + 'px';
   box.style.top = Math.max(8, r.bottom + 4 + box.offsetHeight > innerHeight ? r.top - box.offsetHeight - 4 : r.bottom + 4) + 'px';
-  box.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+  box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); whenFree(closePop); } });
   $$('[data-x]', box).forEach(b => b.addEventListener('click', () => closePop()));
-  pop = { box, key };
+  pop = { box, key, was: values(box), label: `${items.get(key.split('|')[0]).name}, ${NAME[key.split('|')[1]]}` };
   return box;
 }
 function editPrice(key) {
@@ -137,18 +151,19 @@ function editPrice(key) {
   const v = i => $('#pr-' + i, box).value.trim();
   $('#pr-price', box).focus();
   $('form', box).noValidate = true;
-  $('form', box).addEventListener('submit', async e => {
-    e.preventDefault();
+  $('form', box).addEventListener('submit', e => { e.preventDefault(); pop.save(); });
+  pop.save = async () => {
     const url = v('url'), price = typed(v('price')), size = typed(v('size')) || 1, unit = v('unit'), msg = $('p', box);
-    if (url && !web(url)) { msg.textContent = 'The link must start with https://'; return; }
-    if (Number.isNaN(price)) { msg.textContent = 'The price must be a number like 4.99, or empty to save only the link.'; return; }
+    if (url && !web(url)) { msg.textContent = 'The link must start with https://'; return false; }
+    if (Number.isNaN(price)) { msg.textContent = 'The price must be a number like 4.99, or empty to save only the link.'; return false; }
     const at = new Date().toISOString(), base = { f: k, by: me(), at, via: 'hand' }, to = price == null ? null : [price, size, unit], log = [];
     if (JSON.stringify(val(it, k)) !== JSON.stringify(to)) log.push({ ...base, from: val(it, k), to });
     if ((s.url || null) !== (url || null)) log.push({ ...base, link: true, to: url || null });
     const hand = price == null ? { listed: '', manual: false } : { listed: `${m(price)} / ${size} ${unit} (entered by hand)`, date: localDay(), at, note: null, manual: true };
     const next = { ...s, url: url || null, staffUrl: !!url, product: v('prod').slice(0, 160) || null, price, size, unit, basis: null, near: false, sale: false, live: null, miss: false, oos: false, away: false, storeShown: null, ...hand };
-    if (await save(it, { stores: { [k]: next } }, `Saved ${NAME[k]} for ${it.name}.`, log)) { closePop(); draw(); }
-  });
+    if (await save(it, { stores: { [k]: next } }, `Saved ${NAME[k]} for ${it.name}.`, log)) { closePop(); draw(); return true; }
+    return false;
+  };
 }
 function comments(key) {
   const [plu, f] = key.split('|'), list = notes.get(key) || [];
@@ -156,15 +171,15 @@ function comments(key) {
     <textarea class="field" id="pr-note" aria-label="Comment" placeholder="${list.length ? 'Reply or add a comment' : 'Add a comment'}"></textarea><div class="foot"><button class="pill flat sm" data-x>Close</button><button class="pill ac sm" data-send>Comment</button></div>`);
   const text = $('#pr-note', box), again = () => { draw(); comments(key); };
   text.focus();
-  const send = async () => {
-    if (!text.value.trim()) return;
+  const send = pop.save = async () => {
+    if (!text.value.trim()) return true;
     const c = { id: crypto.randomUUID(), plu, field: f, text: text.value.trim().slice(0, 2000), by: me(), at: new Date().toISOString() };
-    try { await saveComment(c); notes.set(key, [...list, c]); say('Comment added.'); again(); } catch (e) { say(`The comment was not saved. ${e.message || ''}`); }
+    try { await saveComment(c); notes.set(key, [...list, c]); say('Comment added.'); again(); return true; } catch (e) { say(`The comment was not saved. ${e.message || ''}`); return false; }
   };
   $('[data-send]', box).addEventListener('click', send);
   text.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
   $$('[data-done]', box).forEach(b => b.addEventListener('click', async () => {
-    try { await dropComment(b.dataset.done); notes.set(key, list.filter(c => c.id !== b.dataset.done)); say('Comment resolved.'); again(); } catch (e) { say(`Could not resolve it. ${e.message || ''}`); }
+    try { await dropComment(b.dataset.done); notes.set(key, list.filter(c => c.id !== b.dataset.done)); const t = text.value; say('Comment resolved.'); again(); $('#pr-note', pop.box).value = t; } catch (e) { say(`Could not resolve it. ${e.message || ''}`); }
   }));
 }
 
@@ -233,7 +248,7 @@ function editPlan() {
     $$('[data-d]', d).forEach(b => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
     const read = () => ({ on: $('#pr-on', d).checked, days: $$('[data-d][aria-pressed=true]', d).map(b => +b.dataset.d), time: $('#pr-time', d).value || '07:00', stores: ticked(d) });
     const good = () => { const p = read(); $('[data-go]', d).disabled = p.on && !(p.days.length && p.stores.length); };
-    d.addEventListener('change', good); d.addEventListener('click', good);
+    d.addEventListener('change', () => { d.dataset.changed = 1; good(); }); d.addEventListener('click', e => { if (e.target.closest('[data-d]')) d.dataset.changed = 1; good(); });
     $('[data-go]', d).addEventListener('click', async () => { const p = read(); try { await savePlan(p); plan = p; say('Automatic check saved.'); draw(); close(); } catch (e) { say(`The schedule was not saved. ${e.message || ''}`); close(); } });
   });
 }
@@ -309,11 +324,11 @@ export function pricesScreen(n) {
     else if (k) comments(k);
     else if (a) editPrice(a);
   });
-  body.addEventListener('dblclick', e => { const c = e.target.closest('td[data-e]'); if (c && !e.target.closest('a,button')) editPrice(c.dataset.e); });
-  body.addEventListener('contextmenu', e => { const c = e.target.closest('[data-k]'); if (c) { e.preventDefault(); comments(c.dataset.k); } });
+  body.addEventListener('dblclick', e => { const c = e.target.closest('td[data-e]'); if (c && !e.target.closest('a,button')) whenFree(() => editPrice(c.dataset.e)); });
+  body.addEventListener('contextmenu', e => { const c = e.target.closest('[data-k]'); if (c) { e.preventDefault(); whenFree(() => comments(c.dataset.k)); } });
   body.addEventListener('keydown', e => {
     if (e.target.matches('input') && e.key === 'Enter') e.target.blur();
-    if (e.target.matches('td[data-e]') && e.key === 'Enter') { e.preventDefault(); editPrice(e.target.dataset.e); }
+    if (e.target.matches('td[data-e]') && e.key === 'Enter') { e.preventDefault(); whenFree(() => editPrice(e.target.dataset.e)); }
   });
   body.addEventListener('change', async e => {
     if (e.target.id !== 'pr-start') { typedIn(e); return; }
@@ -323,6 +338,16 @@ export function pricesScreen(n) {
   body.addEventListener('focusout', () => setTimeout(() => { if (late) draw(); }));
 
   off = new AbortController();
-  document.addEventListener('pointerdown', e => { if (pop && !pop.box.contains(e.target)) closePop(false); }, { signal: off.signal });
-  return { leave() { off.abort(); closePop(false); if (node === n) node = null; } };
+  // Clicking elsewhere closes the small window. With something typed in it, it stays, and a button or link asks first.
+  document.addEventListener('pointerdown', e => { if (pop && !pop.box.contains(e.target) && !touched()) closePop(false); }, { signal: off.signal });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button,a,input,select,label,[data-nav]');
+    if (!b || !touched() || pop.box.contains(b) || b.closest('.ov')) return;
+    e.preventDefault(); e.stopPropagation(); whenFree(() => b.click());
+  }, { capture: true, signal: off.signal });
+  return {
+    dirty: () => busy > 0 || touched() || typing() || !!$('.ov .pr-dlg[data-changed]'),
+    guard(go) { if (typing()) document.activeElement.blur(); /* saves it */ return touched() ? whenFree(go) : true; },
+    leave() { off.abort(); closePop(false); if (node === n) node = null; },
+  };
 }

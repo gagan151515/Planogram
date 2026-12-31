@@ -79,7 +79,7 @@ export function homeScreen(node, route = {}) {
   }).catch(() => { /* the card works without it */ });
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
-  so && so.addEventListener('click', async () => { await flush(); await signOut(); location.reload(); });
+  so && so.addEventListener('click', async () => { await flush(); if (unsaved()) { toast('Not signed out: your last change is not saved yet. Check your internet and try again.', 'ac'); return; } await signOut(); location.reload(); });
 
   $('[data-refresh]', node).addEventListener('click', e => refresh(e.currentTarget));
 

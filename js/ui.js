@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { esc } from './util.js';
+import { esc, $$, dialog } from './util.js';
 import { P, itemW, itemH } from './data.js';
 import { photoOf } from './photos.js';
 
@@ -30,4 +30,16 @@ export function endcapMini(ec, W = 280, H = 210) {
 export function bindNav(node, nav) {
   node.querySelectorAll('[data-nav]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); nav(a.dataset.nav, { kind: a.dataset.kind || '' }); }));
   node.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => dispatchEvent(new CustomEvent('app-back', { detail: b.dataset.back }))));
+}
+
+// Leaving with changes that are not saved. save may return false (or a promise of it) when it did not work: then the person stays.
+export function askSave(label, save, discard, go) {
+  dialog(`<h2>Save changes to ${esc(label)}?</h2><div class="mut" style="margin-top:6px">You have changes that are not saved yet.</div>
+    <div class="foot"><span></span><span class="row"><button class="pill flat" data-x="discard">Discard</button><button class="pill flat" data-x="cancel">Keep editing</button><button class="pill ac" data-x="save">${icon('save')} Save</button></span></div>`, (d, close) => {
+    $$('[data-x]', d).forEach(b => b.addEventListener('click', async () => {
+      close();
+      if (b.dataset.x === 'save' && await save() !== false) go();
+      if (b.dataset.x === 'discard') { discard(); go(); }
+    }));
+  });
 }
