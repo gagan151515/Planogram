@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pacesOf, reportOf, heavy } from '../js/better.js';
+import { pacesOf, reportOf, reviewOf, heavy } from '../js/better.js';
 import { gapIn } from '../js/flow.js';
+import { P } from '../js/data.js';
 
 test('an average store: only the stores that sold it count', () => {
   const m = pacesOf([['1', 'A', 'Dairy', 'Milk', [10, 30, 0], [100, 300, 0], 5], ['2', 'B', 'Dairy', 'Milk', [0, 0, 8], [0, 0, 800], 5], ['3', 'C', 'Dairy', 'Milk', [0, 0, 0], [0, 0, 0], 0]], 10);
@@ -24,4 +25,13 @@ test('empty space after the last product of a section', () => {
 });
 test('heavy packs', () => {
   assert.deepEqual(['Milk (4 L)', 'Milk (1 L)', 'Yogurt (1.75 kg)', 'Yogurt (650 g)', 'Water (500 ml x 12 ct)', 'Eggs (12 ct)', 'Plain'].map(heavy), [true, false, true, false, true, false, false]);
+});
+test('facings: 2 for a top seller, 1 for all others', () => {
+  const add = (id, top) => { P[id] = { id, plu: id, name: id, cat: 'Dairy', sub: 'Milk', w: 10, h: 10, top }; };
+  add('t1', true); add('t2', true); add('n1', false); add('n2', false);
+  const secs = [{ w: 100, shelves: [{ h: 30, blocks: [{ id: 't1', f: 1 }, { id: 't2', f: 3 }, { id: 'n1', f: 2 }, { id: 'n2', f: 1 }] }] }];
+  const r = gap => reviewOf(secs, { scope: () => 'cooler', lies: () => false, placed: new Set(['t1', 't2', 'n1', 'n2']), store: 0, eye: () => [], gap: () => gap }), ids = l => l.map(x => x.p.id);
+  assert.deepEqual([ids(r(20).more), ids(r(20).less)], [['t1'], ['t2', 'n1']]);
+  assert.deepEqual(ids(r(5).more), []); // no room for a second one
+  ['t1', 't2', 'n1', 'n2'].forEach(id => delete P[id]);
 });

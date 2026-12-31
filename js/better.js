@@ -4,7 +4,8 @@
 import { P, PIDS, salesRows, salesWeeks, salesWhen, goodsState, state } from './data.js';
 import { fits, carried } from './goods.js';
 import { SEASONAL } from './suggest.js';
-import { kindOf, most, stackOf } from './autofill.js';
+import { kindOf as filedAs, most, stackOf } from './autofill.js';
+import { rightPlace } from './checks.js';
 import { stackFits } from './shelves.js';
 import { wideOf } from './flow.js';
 import { el, esc, $, $$, dialog, toast } from './util.js';
@@ -30,6 +31,10 @@ export function pacesOf(rows, weeks) {
 }
 let paces = null, from = null;
 const paceOf = p => { if (from !== salesRows()) { from = salesRows(); paces = pacesOf(from, salesWeeks()); } return p && paces.get(p.plu); };
+
+// The category an item belongs to. LBoss has some in the wrong one, like a butter under yogurt.
+const places = new Map();
+const kindOf = p => { const k = filedAs(p), key = p.name + k; if (!places.has(key)) { const to = rightPlace(p.name, p.cat, p.sub); places.set(key, to ? to.replace(' > ', '|') : k); } return places.get(key); };
 
 // Everything that could go on, the best seller first: not placed in this store yet, sold lately, not only for a season.
 const pool = (scope, placed) => PIDS.map(id => ({ p: P[id], s: paceOf(P[id]) })).filter(x => x.s && x.s.recent > 0 && fits(x.p, scope) && !placed.has(x.p.id) && !SEASONAL.test(x.p.name)).sort((a, b) => b.s.avg - a.s.avg);

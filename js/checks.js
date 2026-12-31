@@ -18,7 +18,7 @@ const RULES = [
   [/\bhummus\b/, /chip|cracker|mix/, /^Chilled/, 'Chilled (Non-Dairy) > Dip, Spread & Sauce'],
   [/(plant-based|coconut|oat|almond|soy) .*yogh?urt/, /drink|bar|granola/, /^Chilled/, 'Chilled (Non-Dairy) > Dairy Alternatives'],
   [/yogh?urt/, /drink|soda|bar\b|granola|pretzel|raisin|covered|coated|candy|gum|chip|chocolate|cookie|biscuit|cereal|shampoo|frozen|flavou?r|dressing|starter|wafer|almond|cranberr/, /^Chilled/, 'Chilled Dairy > Yogurt & Yogurt Drinks'],
-  [/\bsalted butter\b|\bunsalted butter\b/, /cookie|caramel|cracker|popcorn|peanut|almond|cashew|biscuit|shortbread|toffee/, /^Chilled Dairy/, 'Chilled Dairy > Butter'],
+  [/\bsalted butter\b|\bunsalted butter\b/, /cookie|caramel|cracker|popcorn|peanut|almond|cashew|biscuit|shortbread|toffee/, /^Chilled Dairy > Butter/, 'Chilled Dairy > Butter'],
   [/boursin|gourmet cheese|cream cheese|(cheddar|mozzarella|feta|gouda|havarti) cheese \(/, /cracker|dip|chip|bagel|sauce|snack|dairy.?free|plant|vegan|frosting|cheezies|crouton/, /^Chilled/, 'Chilled Dairy > Cheese'],
   [/ (coffee|coffee beans) \(/, /iced|candy|filter/, /^Beverage/, 'Beverage > Coffee'],
   [/ tea \(/, /pie|milk tea/, /Beverage|Juice/, 'Beverage > Tea'],
@@ -38,6 +38,9 @@ const RULES = [
   [/ (bread|bagels|tortillas) \(/, /mix|crumb|stollen|crispy|snack/, /^Baked|^Frozen|Wraps/, 'Baked Goods'],
   [/ (almonds|cashews|pistachios|walnuts|pecans|peanuts)( \(|$)/, /chocolate|butter|with/, /Nuts/, 'Snacks Plain & Salty > Nuts & Seeds'],
   [/ mustard \(/, /pickled|preserved|potherb/, /^Condiment|^Chilled/, 'Condiment > Table Sauce'],
+  [/ butter \(/, null, /Butter|^(?!Chilled Dairy)/, 'Chilled Dairy > Butter'],
+  [/ (sour|half & half) cream \(/, null, /Milk & Cream|^(?!Chilled Dairy)/, 'Chilled Dairy > Milk & Cream'],
+  [/ tea \(/, null, /^(?!Chilled Dairy)/, 'Beverage > Tea'],
   [/^(island farms|avalon|dairyland|natrel|birchwood dairy) .*milk \([\d.]+ (ml|l)/, null, /^Chilled/, 'Chilled Dairy > Milk & Cream'],
 ];
 
