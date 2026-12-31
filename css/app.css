@@ -342,7 +342,6 @@ h1{font-size:50px;color:var(--acc)}
 .ec-stage.panning{cursor:grabbing;user-select:none}
 .ec-world{display:flex;align-items:flex-start;justify-content:center;padding:20px 24px;min-width:100%;width:max-content;min-height:100%}
 .ec-unit{flex:none;display:flex;flex-direction:column;background:#fff;border-radius:10px;box-shadow:0 10px 24px -14px rgba(42,31,28,.35)}
-.ec-gap{flex:none}
 .ec-unit .ec-body{flex:none;overflow:visible;cursor:default}
 .ec-unit .ec-sign{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
 .ec-lbl{text-align:center;font-size:12px;padding:6px 0}
@@ -461,7 +460,9 @@ h1{font-size:50px;color:var(--acc)}
 .hrow-w .hx .ic{width:14px;height:14px}
 .hdrafts{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .hdrafts summary{cursor:pointer;color:var(--mut);font-size:13px;padding:4px 2px}
-.hist-r .ecv{padding-top:14px}
+.hist-r:has(.ec-stage){position:relative;display:flex;flex-direction:column;overflow:hidden}
+.hist-r .ecv{padding:20px 24px;width:max-content;min-width:100%}
+.hist-r .ecv *{pointer-events:none} /* a drag that starts on a pack moves the view, not its picture */
 .send-grid input[type=date]{width:100%;min-width:0;box-sizing:border-box}.send-grid label{min-width:0}
 .backbtn{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:9px 16px 9px 12px;box-shadow:var(--lift);font-size:14px;font-weight:600;color:var(--ink)}.backbtn:hover{background:var(--soft)}.backbtn .ic{width:16px;height:16px}
 .topl{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0}

@@ -8,6 +8,7 @@ import { state, persist } from './data.js';
 import { listArchive, getArchive, saveArchive, hideArchive, sentMails } from './storage.js';
 import { isSent, mailTime, lostSends, fromMail } from './sends.js';
 import { ecViewHTML } from './ecview.js';
+import { capZoom, zoomCtl } from './capzoom.js';
 import { sendEndcapDialog } from './send.js';
 import { esc, $, $$, toast, clone } from './util.js';
 import { topbar, bindNav } from './ui.js';
@@ -33,7 +34,8 @@ async function bringBack(list, stores) {
 
 export function historyScreen(node) {
   const S = state();
-  let tab = 'endcap', list = null, openId = null;
+  let tab = 'endcap', list = null, openId = null, zoomer = null;
+  const dropZoom = () => { if (zoomer) zoomer.leave(); zoomer = null; };
   node.innerHTML = topbar([['Planogram', '#/'], ['History']], '') + `
   <div class="card hist">
     <div class="hist-l"><h2 class="hist-t">Sent endcaps</h2><div class="hist-list"><div class="mut">Loading…</div></div></div>
@@ -74,26 +76,24 @@ export function historyScreen(node) {
       if (!confirm(`Are you sure? “${r.meta.title}” was sent to the stores. It will no longer show in History.`)) return;
       try { await hideArchive(id); } catch (err) { toast('Could not remove it. Check your internet and try again. ' + err.message); return; }
       r.meta.hidden = true;
-      if (openId === id) { openId = null; $('.hist-r', node).innerHTML = '<div class="mut hist-empty">Pick one on the left to see it.</div>'; }
+      if (openId === id) { openId = null; dropZoom(); $('.hist-r', node).innerHTML = '<div class="mut hist-empty">Pick one on the left to see it.</div>'; }
       drawList(); toast('Removed from History');
     }));
   }
 
   async function open(id) {
-    openId = id; drawList();
+    openId = id; drawList(); dropZoom();
     const r = list.find(x => x.id === id), pane = $('.hist-r', node);
     pane.innerHTML = '<div class="mut hist-empty">Loading…</div>';
     let data;
     try { data = await getArchive(id); } catch (e) { pane.innerHTML = `<div style="color:var(--red)">${esc(e.message)}</div>`; return; }
-    if (openId !== id || !data) return;
+    if (openId !== id || !data || !node.isConnected) return;
     if (r.meta.kind === 'endcap') {
       asSent(data, r.meta.sentAt || r.meta.at);
       const sentOne0 = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
       const sentNote = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '') ? `Sent ${fmtTime(r.meta.sentAt || r.meta.at)}${r.meta.sentTo ? ' to ' + esc(r.meta.sentTo.join(', ')) : ''}` : `Saved ${fmt(r.meta.at)}, not sent yet`;
-      pane.innerHTML = `<div class="hist-h"><div><h2>${esc(data.title)}</h2><div class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items · ${sentNote}</div></div><span class="row" style="flex-wrap:wrap;justify-content:flex-end">${sentOne0 ? `<button class="pill ac" data-again>${icon('send')} Send again</button>` : ''}<button class="pill${sentOne0 ? ' flat' : ''}" data-reuse>${sentOne0 ? `${icon('pencil')} Edit a copy` : `${icon('undo-2')} Keep working on it`}</button></span></div><div data-view></div>`;
-      // as big as the pane allows, the same as the endcap screen; nothing is cut off
-      const unitW = Math.max(220, Math.min(420, Math.floor((pane.clientWidth - 36 - 28) / 2), Math.floor((pane.clientHeight - $('.hist-h', pane).offsetHeight - 110) / 1.85)));
-      $('[data-view]', pane).innerHTML = ecViewHTML(data, unitW);
+      pane.innerHTML = `<div class="hist-h"><div><h2>${esc(data.title)}</h2><div class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items · ${sentNote}</div></div><span class="row" style="flex-wrap:wrap;justify-content:flex-end">${sentOne0 ? `<button class="pill ac" data-again>${icon('send')} Send again</button>` : ''}<button class="pill${sentOne0 ? ' flat' : ''}" data-reuse>${sentOne0 ? `${icon('pencil')} Edit a copy` : `${icon('undo-2')} Keep working on it`}</button></span></div><div class="ec-stage">${ecViewHTML(data)}</div>${zoomCtl()}`;
+      dropZoom(); zoomer = capZoom(pane, () => data); zoomer.fit();
       const ag = $('[data-again]', pane);
       if (ag) ag.addEventListener('click', () => sendEndcapDialog(data, {
         title: 'Send ' + data.title + ' again', from: r.meta.from || r.meta.start, to: r.meta.until || r.meta.end,
@@ -128,5 +128,5 @@ export function historyScreen(node) {
         ${st.multideck ? `<div class="hist-aisle"><b>Multideck</b>${side(st.multideck.sides.A, 'Side A')}</div>` : ''}</div>`;
     }
   }
-  return {};
+  return { leave: dropZoom };
 }
