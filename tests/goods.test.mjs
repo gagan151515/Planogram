@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProducts, choices, fits, carried, scopeOf, packOf, brandsOf, drawPack, carriedAll, kindOf } from '../js/goods.js';
+import { toProducts, choices, fits, carried, scopeOf, packOf, brandsOf, drawPack, carriedAny, kindOf } from '../js/goods.js';
 import { P, PIDS, addGoods, keepGoods } from '../js/data.js';
 import { pickForShelves, fillRetail } from '../js/autofill.js';
 
@@ -82,10 +82,10 @@ test('a store carries what it sold, and nothing that is missing from the product
   assert.deepEqual([carried(milk, 0), carried(milk, 1), carried(kombucha, 1), carried({ id: 'g1' }, 0)], [true, false, true, false]);
 });
 
-test('carried in all stores: sold in every one of them', () => {
-  assert.equal(carriedAll({ units: [1, 2, 3] }), true);
-  assert.equal(carriedAll({ units: [1, 0, 3] }), false);
-  assert.equal(carriedAll({}), false);
+test('all stores: sold in any of them', () => {
+  assert.equal(carriedAny({ units: [1, 2, 3] }), true);
+  assert.equal(carriedAny({ units: [1, 0, 3] }), true);
+  assert.equal(carriedAny({ units: [0, 0] }), false);
 });
 
 test('the category on a shelf: the subcategory of a cold item, the main one of a dry item', () => {

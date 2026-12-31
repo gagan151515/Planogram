@@ -50,14 +50,14 @@ export function placeRow(secs, run, i, widthOf, k = 1) {
 }
 
 // The kinds of products next to each other on shelf i: [{ key, si, x, w }], x and w in cm, x from the left edge of section si.
-// Empty space ends one, and so does another key.
+// Another key ends one, and so does empty space wide enough to fill.
 export function kindRows(secs, run, i, widthOf, keyOf, k = 1) {
   const out = [], cap = rowCap(secs, run, i), at = placeRow(secs, run, i, widthOf, k);
   let end = 0;
   run.forEach(si => secs[si].shelves[i].blocks.forEach((b, n) => {
     const key = keyOf(b.id), last = out[out.length - 1], x = at[si].xs[n], to = Math.min(cap, x + at[si].ws[n]);
     if (!key || to <= x) return;
-    if (last && last.key === key && x - end < 1) last.w = to - last.from; else out.push({ key, si, from: x, x: x - at[si].sec, w: to - x });
+    if (last && last.key === key && x - end < CLOSE * wideOf(secs[si], secs[si].shelves[i])) last.w = to - last.from; else out.push({ key, si, from: x, x: x - at[si].sec, w: to - x });
     end = to;
   }));
   return out;

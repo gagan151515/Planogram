@@ -33,7 +33,7 @@ export const SCOPE_NAME = { cooler: 'cooler items', frozen: 'freezer items', col
 
 // A store carries an item if it sold any in the last 2 months. An item that isn't in the products list has no sales anywhere.
 export const carried = (p, store) => !!p.units && p.units[store] > 0;
-export const carriedAll = p => !!p.units && p.units.every(n => n > 0);
+export const carriedAny = p => !!p.units && p.units.some(n => n > 0);
 
 // The category of a product on a shelf, in the words of the choices over the product list. fine: its subcategory on a dry shelf too.
 const subName = (sub, cat) => (sub === 'Beverage' && cat !== sub ? 'Chilled drinks' : sub);

@@ -264,7 +264,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   let tall = 2; // the zoom at which a connected run fills the height
   let zooming = false; // the mini-map waits until the zoom ends
   let z = 1; // zoom: 1 = shelves fit the screen height (like Fit on the endcap)
-  const lip = () => (marks.kinds ? 18 : LIP); // room for the name of a category on the shelf edge
+  const lip = () => (marks.kinds ? 14 : LIP); // room for the name of a category on the shelf edge
   const drawMarks = () => {
     $$('[data-mark]', node).forEach(b => b.setAttribute('aria-checked', marks[b.dataset.mark]));
     secsEl.classList.toggle('show-no', marks.no); secsEl.classList.toggle('show-kinds', marks.kinds); $('.kindkey', node).hidden = !marks.kinds;

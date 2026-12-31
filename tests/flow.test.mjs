@@ -99,5 +99,7 @@ test('products of one category next to each other are one bar, cut off at the en
   const kind = id => ({ a: 'Milk', b: 'Cheese' })[id], rows = (secs, run) => kindRows(secs, run, 0, width, kind).map(r => [r.key, r.si, r.x, r.w]);
   assert.deepEqual(rows([sec([['a', 9]]), sec([['a', 2], ['b', 1]])], [0, 1]), [['Milk', 0, 0, 110], ['Cheese', 1, 10, 20]]);
   assert.deepEqual(rows([sec([['a', 3]]), sec([['a', 1]])], [0, 1]), [['Milk', 0, 0, 30], ['Milk', 1, 0, 10]]); // empty space between them
+  const held = sec([['a', 1]]); held.shelves[0].blocks[0].at = 0;
+  assert.deepEqual(rows([sec([['a', 9]]), held], [0, 1]), [['Milk', 0, 0, 110]]); // a sliver doesn't cut the line
   assert.deepEqual(rows([sec([['b', 1], ['a', 9]])], [0]), [['Cheese', 0, 0, 20], ['Milk', 0, 20, 80]]);
 });

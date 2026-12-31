@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
 import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts, adviceFor } from './data.js';
-import { choices, fits, unitsDeep, carried, carriedAll, kindOf } from './goods.js';
+import { choices, fits, unitsDeep, carried, carriedAny, kindOf } from './goods.js';
 import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, holdRow, rowCap, rowUsed, wideOf, kindRows } from './flow.js';
@@ -126,7 +126,7 @@ export function shelfEditor(cfg) {
         if (!inks.has(r.key)) inks.set(r.key, INKS[inks.size % INKS.length]);
         kinds.set(r.key, inks.get(r.key));
         const wide = wideOf(secs[r.si], secs[r.si].shelves[i]) / 100;
-        $(`.shf[data-loc="${r.si}:${i}"]`, cfg.root).insertAdjacentHTML('beforeend', `<span class="kindbar" style="left:${r.x / wide}%;width:${r.w / wide}%;background:${inks.get(r.key)}"><b>${esc(r.key.replace(/^Canned\/(Jarred|Tetra) /, ''))}</b></span>`);
+        $(`.shf[data-loc="${r.si}:${i}"]`, cfg.root).insertAdjacentHTML('beforeend', `<span class="kindbar" style="left:${r.x / wide}%;width:${r.w / wide}%;--ink:${inks.get(r.key)}"><b>${esc(r.key.replace(/^Canned\/(Jarred|Tetra) /, ''))}</b></span>`);
       })); });
       cfg.onMark && cfg.onMark({ kinds, no: no.size });
     },
@@ -292,7 +292,7 @@ export function shelfEditor(cfg) {
   return ed;
 }
 
-// Dark enough for white letters. The name is on the shelf too, so a colour may come back after twelve.
+// Dark enough to read on white. The name is on the shelf too, so a colour may come back after twelve.
 const INKS = ['#2b5f8a', '#a34a12', '#3f6b30', '#5b3e77', '#8a2a2a', '#1b6b70', '#7a5b00', '#9c2f6b', '#4b5563', '#2f4fa3', '#6b4a2b', '#56650f'];
 
 const SAY = [YES, MAYBE, NO];
@@ -318,8 +318,8 @@ function sizeDialog(p, done) {
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
 // opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler, a freezer frozen items, an aisle dry items;
 //   a search says how many more there are outside it.
-// opts.store: the store's place in the list. What it carries is offered, best sellers first. "Carried in all stores" shows
-//   what every store carries, "Not carried" the others, the ones worth listing first.
+// opts.store: the store's place in the list. What it carries is offered, best sellers first. "All stores" shows
+//   what any of the stores carries, "Not carried" the others, the ones worth listing first.
 // opts.reasons: (scope) => opens the full list of what the store doesn't carry, with the reasons.
 // opts.placed: () => Set of product ids that have a place in the store. Those are hidden from the tray
 // (they come back once removed), unless "Show placed" is ticked.
@@ -331,9 +331,10 @@ export function tray(node, onDrag, opts = {}) {
   const sold = p => (p.units && opts.store != null ? p.units[opts.store] : 0);
   // Without the products list nobody knows what a store carries: then everything is offered.
   const split = () => opts.store != null && goodsState === 'ready';
-  const OF = { all: carriedAll, here: p => carried(p, opts.store), not: p => !carried(p, opts.store) };
+  const each = p => p.units.reduce((t, n) => t + n, 0) / p.units.filter(n => n > 0).length; // what a store that carries it sells
+  const OF = { all: carriedAny, here: p => carried(p, opts.store), not: p => !carried(p, opts.store) };
   const mine = p => !split() || OF[show](p);
-  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="all" title="Products every store carries">Carried in all stores <em></em></button><button data-carry="here">Carried here <em></em></button><button data-carry="not">Not carried <em></em></button></div>${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}${opts.placed ? `<label class="tray-placed" title="Products already on a shelf in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
+  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="all" title="Every product that any of the stores carries">All stores <em></em></button><button data-carry="here">Carried here <em></em></button><button data-carry="not">Not carried <em></em></button></div>${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}${opts.placed ? `<label class="tray-placed" title="Products already on a shelf in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
   const items = $('.items', node), chips = $('.chips', node);
   // the products and choices for this fixture: again when the list arrives or the fixture's temperature changes
   const setup = () => {
@@ -350,7 +351,8 @@ export function tray(node, onDrag, opts = {}) {
     if (show === 'not') {
       const rank = new Map(list.map(({ p }) => { const t = adviceFor(p, opts.store); return [p, t ? SAY.indexOf(t.say) * 1e6 - t.money : 9e6]; }));
       list.sort((a, b) => rank.get(a.p) - rank.get(b.p) || a.i - b.i);
-    } else if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
+    } else if (show === 'all' && split()) list.sort((a, b) => each(b.p) - each(a.p) || a.i - b.i);
+    else if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
     pickCat(cat);
     $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${SCOPE_NAME[scope()] || 'products'}`;
   };
@@ -370,8 +372,8 @@ export function tray(node, onDrag, opts = {}) {
   };
   const tile = id => {
     const not = show === 'not', p = P[id], br = p.brand || '', nm = br && p.name.toLowerCase().startsWith(br.toLowerCase()) ? p.name.slice(br.length).trim() : p.name;
-    const t = not && adviceFor(p, opts.store), tag = !not ? '' : t ? `<i class="notc say${SAY.indexOf(t.say)}">${t.say}</i>` : '<i class="notc">No sales</i>';
-    return `<div class="ti" data-id="${id}" title="${esc(p.name)}${not ? esc(` · ${t ? t.why : 'not in the products list'}`) : ''}">${tag}${p.src ? `<img src="${p.src}" alt="" loading="lazy" decoding="sync">` : `<div style="width:92px;height:62px;border-radius:8px;background:${esc(p.color)}"></div>`}<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div></div>`;
+    const t = not && adviceFor(p, opts.store), tag = !not ? (split() && !carried(p, opts.store) ? '<i class="notc nothere">Not here</i>' : '') : t ? `<i class="notc say${SAY.indexOf(t.say)}">${t.say}</i>` : '<i class="notc">No sales</i>';
+    return `<div class="ti" data-id="${id}" title="${esc(p.name)}${tag && !not ? ' · this store does not carry it' : ''}${not ? esc(` · ${t ? t.why : 'not in the products list'}`) : ''}">${tag}${p.src ? `<img src="${p.src}" alt="" loading="lazy" decoding="sync">` : `<div style="width:92px;height:62px;border-radius:8px;background:${esc(p.color)}"></div>`}<div class="br">${esc(br)}</div><div class="n">${esc(nm || p.name)}</div></div>`;
   };
   const more = (n = PAGE) => {
     const placed = opts.placed && showPlaced ? opts.placed() : null, from = drawn;
@@ -395,7 +397,7 @@ export function tray(node, onDrag, opts = {}) {
     ids = found.filter(x => !placed || showPlaced || !placed.has(x.p.id)).map(x => x.p.id);
     // words that also find products this fixture doesn't offer
     const match = ok => (words.length ? PIDS.filter(id => ok(P[id]) && hit(plain(`${P[id].name} ${P[id].brand} ${P[id].plu || ''}`))).length : 0);
-    const other = scope() ? match(p => mine(p) && !fits(p, scope())) : 0, to = { all: 'here', here: 'not', not: 'here' }[show], flip = split() ? match(p => !mine(p) && OF[to](p) && fits(p, scope())) : 0;
+    const other = scope() ? match(p => mine(p) && !fits(p, scope())) : 0, to = show === 'not' ? 'here' : 'not', flip = split() ? match(p => !mine(p) && OF[to](p) && fits(p, scope())) : 0;
     items.innerHTML = ''; drawn = 0;
     more(keep ? Math.max(PAGE, was) : PAGE);
     const say = t => items.insertAdjacentHTML('beforeend', `<div class="mut tray-say">${t}</div>`);
@@ -405,7 +407,7 @@ export function tray(node, onDrag, opts = {}) {
       else if (words.length) say(`No products match “${esc(q)}”${cat === 'all' ? '' : ' here'}.`);
       else say(goodsState === 'ready' ? 'No products here.' : goodsState === 'error' ? 'The products list could not be loaded. Reload the page to try again.' : 'The products list has not been sent to the site yet.');
     }
-    if (flip) say(`<button class="pill sm" data-flip="${to}">${flip.toLocaleString()} ${show === 'here' ? 'not carried here' : show === 'all' ? 'carried here, but not in every store' : 'that this store carries'}. Show ${flip === 1 ? 'it' : 'them'}</button>`);
+    if (flip) say(`<button class="pill sm" data-flip="${to}">${flip.toLocaleString()} ${show === 'not' ? 'that this store carries' : 'not carried here'}. Show ${flip === 1 ? 'it' : 'them'}</button>`);
     if (other) say(`<button class="pill sm" data-wide>${other.toLocaleString()} more outside the ${SCOPE_NAME[scope()]}. Show them</button>`);
     items.scrollLeft = at;
   };
