@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProducts, choices, fits, carried, scopeOf, packOf, brandsOf, drawPack } from '../js/goods.js';
+import { toProducts, choices, fits, carried, scopeOf, packOf, brandsOf, drawPack, carriedAny, kindOf } from '../js/goods.js';
 import { P, PIDS, addGoods, keepGoods } from '../js/data.js';
 import { pickForShelves, fillRetail } from '../js/autofill.js';
 
@@ -80,4 +80,18 @@ test('Auto-fill keeps the best sellers when not everything fits', () => {
 test('a store carries what it sold, and nothing that is missing from the products list', () => {
   const [milk, , kombucha] = toProducts(rows);
   assert.deepEqual([carried(milk, 0), carried(milk, 1), carried(kombucha, 1), carried({ id: 'g1' }, 0)], [true, false, true, false]);
+});
+
+test('all stores: sold in any of them', () => {
+  assert.equal(carriedAny({ units: [1, 2, 3] }), true);
+  assert.equal(carriedAny({ units: [1, 0, 3] }), true);
+  assert.equal(carriedAny({ units: [0, 0] }), false);
+});
+
+test('the category on a shelf: the subcategory of a cold item, the main one of a dry item', () => {
+  assert.equal(kindOf({ cat: 'Chilled Dairy', sub: 'Cheese' }), 'Cheese');
+  assert.equal(kindOf({ cat: 'Chilled (Non-Dairy)', sub: 'Beverage' }), 'Chilled drinks');
+  assert.equal(kindOf({ cat: 'Condiment', sub: 'Salsa' }), 'Condiment');
+  assert.equal(kindOf({ cat: 'Condiment', sub: 'Salsa' }, true), 'Salsa');
+  assert.equal(kindOf({ cat: 'Condiment' }, true), 'Condiment');
 });
