@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { $, $$, el, esc, dialog, localDay, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
-import { ST, BRANCH, U, calc, calcLb, m, near } from './pricecalc.js';
+import { ST, BRANCH, U, calc, calcLb, m, near, per } from './pricecalc.js';
 import { loadPrices, loadStart, saveItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
 
 const NAME = { item: 'Item', ours: 'LFM price', ...Object.fromEntries(ST) };
@@ -51,8 +51,8 @@ function storeCell(it, r, k) {
   const td = (cls, inner, tip = '') => `<td class="num ${cls}" tabindex="0" data-k="${esc(key)}" data-e="${esc(key)}"${tip ? ` title="${esc(tip)}"` : ''}>${inner}</td>`;
   if (x?.kind === 'need') return td('', `<span class="pr-na">needs weight</span>${star(key)}<small>${m(s.price)} / ${s.size === 1 ? '' : esc(s.size) + ' '}${esc(s.unit)}</small>`);
   if (v == null) return td('', `<span class="pr-na">${s?.price != null ? 'check units' : s?.storeShown || s?.url && !s.date ? 'not checked yet' : s?.oos ? 'out of stock' : s?.away ? 'no local price' : 'not found'}</span>${star(key)}<small>${web(s?.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">link</a> ` : ''}<button class="it-link" data-add="${esc(key)}">Add</button></small>`);
-  const tip = [s.storeShown && `price from another store: ${s.storeShown}`, s.product, s.listed, s.basis && 'used the ' + s.basis, s.note, 'checked ' + when(s.at, s.date), 'double-click to edit'].filter(Boolean).join(' · ');
-  return td((Math.abs(v - r.lo) < 1e-9 ? 'low ' : '') + (s.storeShown || ago(s.date) > 7 ? 'old' : ''), `${m(v)}${x ? '/lb' : ''}${near(s) ? '<span class="pr-near">≈</span>' : ''}${star(key)}${x && x.how !== 'already per lb' ? `<small>${esc(x.how)}</small>` : ''}`
+  const tip = [s.storeShown && `price from another store: ${s.storeShown}`, `store price ${showVal(k, val(it, k))}`, s.product, s.listed, s.basis && 'used the ' + s.basis, s.note, 'checked ' + when(s.at, s.date), 'double-click to edit'].filter(Boolean).join(' · ');
+  return td((Math.abs(v - r.lo) < 1e-9 ? 'low ' : '') + (s.storeShown || ago(s.date) > 7 ? 'old' : ''), `${m(v)}<span class="pr-per">${x ? `/lb${x.kind === 'est' ? ' est.' : ''}` : esc(per(it, s))}</span>${near(s) ? '<span class="pr-near">≈</span>' : ''}${star(key)}${x && x.how !== 'already per lb' ? `<small>${esc(x.how)}</small>` : ''}`
     + (s.manual && !s.storeShown ? `<small>by hand</small>${byLine(lastHand(it, k))}` : isLive(s) ? '<small>live</small>' : `<small class="pr-late">${s.storeShown ? `old store, ${day(s.date) || 'no date'}` : ago(s.date) < 1 ? 'not live, today' : 'old price, ' + (day(s.date) || 'no date')}</small>`), tip);
 }
 
@@ -60,7 +60,7 @@ function row({ it, r }) {
   const p = esc(it.plu), b = !!run && only === it.plu, t = it.checkedAt && new Date(it.checkedAt), now = t && localDay(t) === localDay();
   return `<tr class="${b ? 'busy' : t && Date.now() - t < 9e5 ? 'just' : ''}"><td class="pr-plu">${p}</td>
     <td data-k="${p}|item"><button class="pr-nm" data-open="${p}" aria-expanded="${open.has(it.plu)}">${esc(it.name)}</button>${it.organic ? '<span class="pr-org">Organic</span>' : ''}${star(it.plu + '|item')}<small>${esc(it.compareBy)}${r.raw ? ', not converted' : ''}</small>${view.lb && (r.need || it.lbOne) ? `<small><label>Weight of one <input class="pr-w" data-w="${p}" inputmode="decimal" value="${it.lbOne || ''}" aria-label="Weight of one ${esc(it.name)} in lb"> lb</label></small>` : ''}</td>
-    <td class="num" data-k="${p}|ours">${star(it.plu + '|ours')}<input class="pr-ours" data-p="${p}" inputmode="decimal" aria-label="LFM price for ${esc(it.name)}" value="${it.ours == null ? '' : it.ours.toFixed(2)}" placeholder="NA">${r.u && r.u.how !== 'already per lb' ? `<small>= ${m(r.u.v)}/lb</small>` : ''}${byLine(lastHand(it, 'ours'))}</td>
+    <td class="num" data-k="${p}|ours">${star(it.plu + '|ours')}<input class="pr-ours" data-p="${p}" inputmode="decimal" aria-label="LFM price for ${esc(it.name)}" value="${it.ours == null ? '' : it.ours.toFixed(2)}" placeholder="NA">${it.ours == null ? '' : `<small>${esc(per(it))}${r.u && r.u.how !== 'already per lb' ? ` = ${m(r.u.v)}/lb` : ''}</small>`}${byLine(lastHand(it, 'ours'))}</td>
     ${ST.map(([k]) => storeCell(it, r, k)).join('')}
     <td class="num">${pct(r.gap)}${r.at ? `<small>vs ${esc(r.at)}</small>` : ''}</td><td><span class="tag pr-${r.flag.replace(/ /g, '')}">${r.flag}</span></td>
     <td class="num"><button class="pill flat sm" data-check="${p}" ${run ? 'disabled' : ''}>${b ? 'Checking…' : 'Check now'}</button>${t && !b ? `<small class="${now ? 'ok' : ''}">${now ? '✓ ' + clock(t) : 'Checked ' + day(localDay(t))}</small>` : ''}</td></tr>`
@@ -279,7 +279,7 @@ export function pricesScreen(n) {
     <div class="pr-prog" aria-hidden="true"><i></i></div>
     <div class="pr-say mut" role="status"></div>
     <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><button><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button></th>`).join('')}<th><span class="pr-th">Check</span></th></tr></thead><tbody></tbody></table>
-    <p class="mut pr-help">Click an item to see what it was matched to. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
+    <p class="mut pr-help">Click an item to see what it was matched to. The unit is beside every price: est. means it was worked out with an average weight, unit unsure means the store doesn't say what is in the pack. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
   </div>`;
   bindNav(n, nav);
   keepScroll($('.it-wrap', n), 'prices');

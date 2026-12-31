@@ -1096,7 +1096,7 @@ h1{font-size:50px;color:var(--acc)}
 .pr-plu{font-variant-numeric:tabular-nums;color:var(--mut)}
 .pr-nm{font-weight:500;text-align:left}.pr-nm:hover{text-decoration:underline}
 .pr-org{font-size:11px;font-weight:600;color:#3f6632;border:1px solid #a9c29c;border-radius:5px;padding:0 5px;margin-left:6px}
-.pr-na{color:var(--mut);font-size:13px}.prices td .it-link{padding:0;font-size:12px}.prices a{color:var(--acc)}
+.pr-na{color:var(--mut);font-size:13px}.pr-per{font-size:12px;font-weight:400;white-space:nowrap}.prices td .it-link{padding:0;font-size:12px}.prices a{color:var(--acc)}
 .pr-near{color:#8a5200;font-weight:700;margin-left:2px}.pr-star{color:#c81e1e;font-weight:700;font-size:16px;line-height:1;margin-left:3px;padding:0 3px}
 .pr-ours,.pr-w{width:78px;padding:6px 9px;text-align:right;border:1px solid var(--line);border-radius:8px;background:var(--paper);font-variant-numeric:tabular-nums}.pr-w{width:58px;padding:2px 6px}
 .pr-Cheapest{background:#e6efdf;color:#3f6632}.pr-Undercut{background:#fbeed3;color:#7a4700}
