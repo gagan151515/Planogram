@@ -13,10 +13,11 @@ export const SCOPES = { cooler: 'Cooler', dry: 'Dry', frozen: 'Frozen' };
 export const keyOf = (cat, sub, scope) => (scope === 'dry' ? cat : `${cat}|${sub}`);
 
 // [{ key, name, cat, sales, max }], best sellers first, for one store. rows: the products list (js/suggest.js), sales in r[5].
-export function salesOf(rows, store, scope) {
+// drinks: keys of drinks that go in a cooler too (DRINK_CATS in js/goods.js).
+export function salesOf(rows, store, scope, drinks = []) {
   const m = new Map();
   rows.forEach(r => {
-    if (HIDE.test(r[2]) || !fits({ cat: r[2] }, scope) || !(r[5][store] > 0)) return;
+    if (HIDE.test(r[2]) || !(fits({ cat: r[2] }, scope) || drinks.includes(keyOf(r[2], r[3], scope))) || !(r[5][store] > 0)) return;
     const key = keyOf(r[2], r[3], scope), e = m.get(key) || { key, cat: r[2], name: scope === 'dry' ? r[2] : r[3] === 'Beverage' ? 'Chilled drinks' : r[3] || r[2], sales: 0 };
     e.sales += r[5][store]; m.set(key, e);
     if (r[3] === 'Eggs' && scope !== 'dry') { e.items = (e.items || 0) + 1; e.max = Math.ceil(e.items / 4); } // eggs get one facing each. GUESS: 4 cartons side by side on a 4 ft shelf
@@ -39,6 +40,27 @@ export function shareOut(sales, n, max = []) {
 export function tilesFor(cats, n) {
   const nums = shareOut(cats.map(c => c.sales), n, cats.map(c => c.max)), mains = [...new Set(cats.map(c => c.cat))];
   return mains.flatMap(m => cats.flatMap((c, i) => (c.cat === m ? Array(nums[i]).fill(c.key) : [])));
+}
+
+// Auto-fill: the categories of each of n sections, [[key], [key, key], ...]. One category to a section, more sections for the ones that sell more.
+// Categories too small for a section of their own share one. max: the most sections a category can fill.
+export function sectionsFor(cats, n) {
+  const T = cats.reduce((t, c) => t + c.sales, 0), big = [], small = [];
+  cats.slice().sort((a, b) => b.sales - a.sales).forEach(c => (c.sales / T * n >= .75 ? big : small).push(c)); // GUESS: from three quarters of a section on
+  let m; // sections for the small ones
+  for (;;) {
+    m = !big.length ? n : small.length ? Math.max(1, Math.round(small.reduce((t, c) => t + c.sales, 0) / T * n)) : 0;
+    if (big.length <= n - m) break;
+    small.unshift(big.pop());
+  }
+  const nums = shareOut(big.map(c => c.sales), n - m, big.map(c => c.max));
+  nums.forEach((v, i) => { if (!v) { nums[nums.indexOf(Math.max(...nums))]--; nums[i] = 1; } }); // each at least one
+  const mains = [...new Set(big.map(c => c.cat))];
+  const shared = Array.from({ length: Math.min(m, small.length) }, () => ({ keys: [], sales: 0 }));
+  small.forEach(c => { const s = shared.reduce((a, b) => (b.sales < a.sales ? b : a)); s.keys.push(c.key); s.sales += c.sales; });
+  const out = [...mains.flatMap(x => big.flatMap((c, i) => (c.cat === x ? Array(nums[i]).fill([c.key]) : []))), ...shared.map(s => s.keys)];
+  while (out.length && out.length < n) out.push(out.at(-1)); // fewer categories than sections
+  return out;
 }
 
 // The shelves of a store that hold cooler, dry or frozen items: [{ id, title, on, lies, secs: [{ name, w, src, shelves }] }].

@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
 import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts, adviceFor } from './data.js';
-import { choices, fits, unitsDeep, carried, carriedAny, kindOf } from './goods.js';
+import { choices, fits, unitsDeep, carried, carriedAny, kindOf, short } from './goods.js';
 import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, holdRow, rowCap, rowUsed, wideOf, gapIn, kindRows } from './flow.js';
@@ -134,7 +134,7 @@ export function shelfEditor(cfg) {
         if (!inks.has(r.key)) inks.set(r.key, INKS[inks.size % INKS.length]);
         kinds.set(r.key, inks.get(r.key));
         const wide = wideOf(secs[r.si], secs[r.si].shelves[i]) / 100;
-        $(`.shf[data-loc="${r.si}:${i}"]`, cfg.root).insertAdjacentHTML('beforeend', `<span class="kindbar" style="left:${r.x / wide}%;width:${r.w / wide}%;--ink:${inks.get(r.key)}"><b>${esc(r.key.replace(/^Canned\/(Jarred|Tetra) /, ''))}</b></span>`);
+        $(`.shf[data-loc="${r.si}:${i}"]`, cfg.root).insertAdjacentHTML('beforeend', `<span class="kindbar" style="left:${r.x / wide}%;width:${r.w / wide}%;--ink:${inks.get(r.key)}"><b><span>${esc(r.key.replace(/^Canned\/(Jarred|Tetra) /, ''))}</span><span>${esc(short(r.key))}</span></b></span>`);
       })); });
       cfg.onMark && cfg.onMark({ kinds, no: no.size });
     },

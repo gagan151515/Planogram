@@ -965,6 +965,14 @@ h1{font-size:50px;color:var(--acc)}
 .ti{position:relative}
 .ti .notc{position:absolute;left:6px;top:6px;z-index:1;font-style:normal;font-size:11px;line-height:1;padding:3px 6px;border-radius:99px;background:#fff;color:var(--mut);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .af-mine{display:flex;align-items:center;gap:8px;font-size:14px;margin:-4px 0 16px;cursor:pointer}
+.af-cats[hidden]{display:none}
+.af-q{display:grid;place-items:center;width:32px;height:32px;margin-left:-4px;border:0;border-radius:99px;background:none;color:var(--mut);cursor:pointer}
+.af-q:hover{background:var(--soft);color:var(--ink)}
+.dlg:has([data-afsum]) .foot{position:sticky;bottom:-24px;margin:18px -26px -24px;padding:14px 26px;background:#fff;border-top:1px solid var(--line)}
+.af-help{font-size:14px;line-height:1.45;margin-bottom:16px}
+.af-help summary{display:inline-flex;align-items:center;gap:6px;color:var(--acc);cursor:pointer;list-style:none}
+.af-help summary::-webkit-details-marker{display:none}
+.af-help ul{margin:10px 0 0;padding-left:18px;display:grid;gap:7px}
 .tray .chips-more{padding:7px 9px;display:inline-flex}
 .tray .chips-more[hidden]{display:none}
 .tray .chips-more.back .ic{transform:rotate(180deg)}
@@ -990,7 +998,9 @@ h1{font-size:50px;color:var(--acc)}
 .show-kinds .secr .mut{display:none} /* the shelves are a little smaller then: the room is for the section's name */
 .kindbar{position:absolute;bottom:0;height:var(--lip-h);z-index:5;overflow:clip;border:solid #fff;border-width:0 1px;background:linear-gradient(var(--ink),var(--ink)) 50%/100% 3px no-repeat #fff;color:var(--ink);font-size:11px;line-height:var(--lip-h);white-space:nowrap;pointer-events:none;text-align:center;container-type:inline-size}
 .kindbar b{position:sticky;left:0;right:0;display:inline-block;vertical-align:top;max-width:100%;padding:0 6px;background:#fff;overflow:hidden;text-overflow:ellipsis;font-weight:600} /* sticky: a long bar shows its name on the part that is on screen */
-@container (max-width:30px){.kindbar b{display:none}}
+.kindbar span+span{display:none}@container (max-width:150px){.kindbar b{padding:0 3px}.kindbar span{display:none}.kindbar span+span{display:inline}} /* a small category: its short name */
+@container (max-width:60px){.kindbar b{padding:0 1px;font-size:9.5px;text-overflow:clip}}
+@container (max-width:20px){.kindbar b{display:none}}
 .show-no .blk.newp{background:#ffe27a}
 .show-no .blk.newp::after{content:'';position:absolute;inset:0;border:calc(1.5px*var(--shade,1)) solid #c2410c;border-radius:4px;pointer-events:none;z-index:4}
 .selbar{flex-wrap:wrap}
@@ -1050,7 +1060,7 @@ h1{font-size:50px;color:var(--acc)}
 .cel.none{background:#fff;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}.bank .cel:hover,.sbs-ch .cel:hover{filter:brightness(.95)}.cel.to,.cel.now{outline:2px solid var(--acc);outline-offset:1px}.cel:focus-visible,.stp button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .sbs-ghost{position:fixed;left:0;top:0;width:88px;line-height:24px;z-index:200;pointer-events:none;box-shadow:var(--shadow)}
 .sbs-ft{display:flex;gap:10px;align-items:center;flex:none}.sbs-ft span{flex:1}.sbs-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:16px}.sbs-ch .cel{height:36px;font-size:13px}
-.af-plan{font-size:13px;color:var(--acc);margin-left:25px;width:max-content}
+.af-plan{margin:0 8px 14px 0;text-decoration:none}
 /* Products → Sales advice (js/advice.js) */
 .ad-kinds{padding-top:0}.ad-say{padding:0 18px 14px;font-size:15px}
 .it-wrap.ad table{table-layout:fixed;min-width:1180px}.it-wrap.ad td{vertical-align:middle}

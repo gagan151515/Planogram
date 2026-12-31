@@ -14,7 +14,11 @@ export const FITS = {
   frozen: FROZEN,
   produce: ['Produce'], // GUESS at its name: the products list has no fruit and vegetables yet
   cold: [...COOLER, ...FROZEN], // one wall with both chilled and frozen doors
+  drinks: ['Beverage', ...COOLER], // a cooler endcap: of Beverage only the DRINKS
 };
+// Drinks that don't need a cooler but are sold cold too. GUESS at which: not coffee, tea and purees.
+const DRINKS = { 'Carbonated Beverage': 'Pop & soda', 'Non Carbonated Beverage': 'Juice & other drinks', Water: 'Water' };
+export const DRINK_CATS = Object.entries(DRINKS).map(([sub, label]) => ({ key: `Beverage|${sub}`, label, has: p => p.cat === 'Beverage' && p.sub === sub }));
 const LAST = [...COOLER, 'Frozen', 'Uncategorized']; // after the dry categories on an aisle
 export const HIDE = /^Bottle Return$/;
 
@@ -28,8 +32,8 @@ const ICONS = {
   Breakfast: 'croissant', 'Snacks Plain & Salty': 'popcorn', 'Snacks Sweet': 'cookie', Beverage: 'cup-soda', Frozen: 'snowflake', 'Chilled Dairy': 'snowflake', 'Chilled (Non-Dairy)': 'snowflake',
 };
 
-export const fits = (p, scope) => (scope === 'dry' ? !FITS.cold.includes(p.cat) : !FITS[scope] || FITS[scope].includes(p.cat));
-export const SCOPE_NAME = { cooler: 'cooler items', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items', produce: 'produce items' };
+export const fits = (p, scope) => (scope === 'drinks' && p.cat === 'Beverage' ? Object.hasOwn(DRINKS, p.sub) : scope === 'dry' ? !FITS.cold.includes(p.cat) : !FITS[scope] || FITS[scope].includes(p.cat));
+export const SCOPE_NAME = { cooler: 'cooler items', drinks: 'cooler items and drinks', frozen: 'freezer items', cold: 'cooler and freezer items', dry: 'dry items', produce: 'produce items' };
 
 // A store carries an item if it sold any in the last 2 months. An item that isn't in the products list has no sales anywhere.
 export const carried = (p, store) => !!p.units && p.units[store] > 0;
@@ -37,6 +41,9 @@ export const carriedAny = p => !!p.units && p.units.some(n => n > 0);
 
 // The category of a product on a shelf, in the words of the choices over the product list. fine: its subcategory on a dry shelf too.
 const subName = (sub, cat) => (sub === 'Beverage' && cat !== sub ? 'Chilled drinks' : sub);
+// For where the whole name doesn't fit.
+const SHORT = { 'Milk & Cream': 'Milk', 'Yogurt & Yogurt Drinks': 'Yogurt', 'Dip, Spread & Sauce': 'Dips', 'Dairy Alternatives': 'Dairy alt.', 'Meat Alternatives & Tofu': 'Tofu', 'Pasta & Noodles & Wraps': 'Noodles', 'Prepared Meal': 'Meals', 'Other Chilled Dairy': 'Other dairy', 'Chilled drinks': 'Drinks', 'Vegetable & Fruit': 'Veg & fruit', 'Baked Goods & Waffles': 'Waffles', 'Canned, Dried & Pickled': 'Canned', 'Pasta, Noodles & Grains': 'Pasta', 'Oil, Vinegar & Cooking Wine': 'Oil', 'Snacks Plain & Salty': 'Salty', 'Snacks Sweet': 'Sweets' };
+export const short = n => SHORT[n] || n;
 export const kindOf = (p, fine) => ((fine || FITS.cold.includes(p.cat)) && p.sub ? subName(p.sub, p.cat) : p.cat);
 
 // What can be picked for a fixture: a cooler or a fridge never holds dry items, and only those can be for produce.
@@ -47,7 +54,7 @@ export const goodsFor = kind => Object.entries(GOODS).filter(([g]) => g !== (kin
 // goods: picked by hand on the shelf or its layout, and wins over all of that.
 export function scopeOf({ kind, look = '', name = '', zones = [], goods }) {
   if (Object.hasOwn(GOODS, goods || '')) return goods;
-  if (kind === 'coldcap') return 'cooler';
+  if (kind === 'coldcap') return 'drinks';
   if (look === 'freezer' || kind !== 'end' && look !== 'shelves' && /freezer|frozen/i.test(name)) return 'frozen';
   if ((kind === 'cooler' || kind === 'multideck') && /produce/i.test(name)) return 'produce';
   if (kind !== 'cooler') return kind === 'multideck' ? 'cooler' : 'dry';
@@ -60,10 +67,10 @@ export function scopeOf({ kind, look = '', name = '', zones = [], goods }) {
 export function choices(products, scope, cat) {
   const list = products.filter(p => fits(p, scope)), count = (key, of) => { const m = new Map(); of.forEach(p => { const k = key(p); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m]; };
   const subs = (of, c) => count(p => p.sub, of.filter(p => p.cat === c)).sort((a, b) => /^Other/.test(a[0]) - /^Other/.test(b[0]) || b[1] - a[1])
-    .map(([s, n]) => ({ key: `${c}|${s}`, label: subName(s, c), icon: '', n, has: p => p.cat === c && p.sub === s }));
+    .map(([s, n]) => ({ key: `${c}|${s}`, label: scope === 'drinks' && c === 'Beverage' ? DRINKS[s] : subName(s, c), icon: '', n, has: p => p.cat === c && p.sub === s }));
   const main = (c, n) => ({ key: c, label: c, icon: ICONS[c] || 'shopping-bag', n, has: p => p.cat === c });
   const all = { key: 'all', label: scope ? `All ${SCOPE_NAME[scope]}` : 'All', icon: FITS[scope] ? 'snowflake' : 'shopping-bag', n: list.length, has: () => true };
-  if (['cooler', 'frozen', 'cold'].includes(scope)) return [all, ...FITS[scope].flatMap(c => subs(list, c))];
+  if (['cooler', 'frozen', 'cold', 'drinks'].includes(scope)) return [all, ...FITS[scope].flatMap(c => subs(list, c))];
   const mains = count(p => p.cat, list).sort((a, b) => LAST.indexOf(a[0]) - LAST.indexOf(b[0]) || b[1] - a[1]).map(([c, n]) => main(c, n));
   const open = mains.findIndex(m => cat === m.key || String(cat).startsWith(m.key + '|'));
   if (open >= 0) { const s = subs(list, mains[open].key); if (s.length > 1) mains.splice(open + 1, 0, ...s.map(x => ({ ...x, sub: true }))); }
@@ -146,13 +153,18 @@ export const unitsDeep = (p, depth) => (p.d && depth ? Math.max(1, Math.floor((d
 
 // ---------- rows of the list -> products ----------
 export const goodId = plu => 'u' + plu;
+// avg: the sales $ of an item in an average store, over the stores that sold it (rows: units in r[4], sales $ in r[5]).
+const avgOf = (units, money) => { const on = units.flatMap((u, i) => (u > 0 ? [money ? money[i] : u] : [])); return on.length ? on.reduce((a, b) => a + b, 0) / on.length : 0; };
 // known: id -> product already offered on planograms, by PLU (they keep their id, photo and size).
 export function toProducts(items, known = () => null) {
-  const rows = items.filter(r => r[0] && r[1] && !HIDE.test(r[2])), brand = brandsOf(rows.map(r => r[1]));
-  return rows.map(([plu, name, cat, sub, units]) => {
-    const old = known(plu);
-    if (old) return { id: old.id, cat, sub, units, plu };
-    return { id: goodId(plu), plu, name, brand: brand(name), cat, sub, units, ...sizeOf(plu, name, cat, sub) };
+  const rows = items.filter(r => r[0] && r[1] && !HIDE.test(r[2])), brand = brandsOf(rows.map(r => r[1])), alike = {};
+  rows.forEach(r => { const avg = avgOf(r[4], r[5]); if (avg > 0) (alike[r[2] + '|' + r[3]] ||= []).push(avg); });
+  Object.values(alike).forEach(l => l.sort((a, b) => a - b));
+  return rows.map(([plu, name, cat, sub, units, money]) => {
+    const old = known(plu), avg = avgOf(units, money), near = alike[cat + '|' + sub] || [];
+    const sales = { units, avg, slow: near.indexOf(avg) < Math.floor(near.length / 3) }; // slow: in the lowest third of its subcategory. GUESS
+    if (old) return { id: old.id, cat, sub, ...sales, plu };
+    return { id: goodId(plu), plu, name, brand: brand(name), cat, sub, ...sales, ...sizeOf(plu, name, cat, sub) };
   });
 }
 
