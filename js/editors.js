@@ -7,6 +7,7 @@ import { coverOf, overRows, cutRows, wideOf } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, flowZoom, wheelZoom, setUndo } from './util.js';
 import { topbar, bindNav, askSave } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
+import { betterPanel } from './better.js';
 import { RUN, LIP } from './placed.js';
 import { autoFillDialog } from './autofill.js';
 import { nav } from './app.js';
@@ -161,7 +162,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   const partTabs = split ? `<div class="seg-tg part-tg" role="group" aria-label="Which shelves"><button data-part="" class="${dry ? '' : 'on'}" aria-pressed="${!dry}">${icon('snowflake')} ${ice ? 'Freezer <span data-kindpct="0"></span>' : 'Cheese'}</button><button data-part="dry" class="${dry ? 'on' : ''}" aria-pressed="${dry}">${ice ? icon('shopping-bag') + ' Dry <span data-kindpct="1"></span>' : 'Dry on top'}</button></div>` : '';
   const sideTabs = isle || cold || iceEnd ? '' : one ? promoTabs(false) : isMd || isCool || !a.sides.B.length ? '' : `<div class="seg-tg" role="group" aria-label="Side of the aisle">${['A', 'B'].map(s => `<button data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('')}</div>`;
   node.innerHTML = topbar([['Home page', '#/'], [st.name, `#/store/${st.id}`], [title]],
-    `${partTabs}${sideTabs}<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
+    `${partTabs}${sideTabs}<button class="pill" data-better aria-pressed="false" title="What a planogram designer would change here, by sales">${icon('lightbulb')} Suggestions</button><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">
     <div class="ed-head"><div class="l"><span class="big" title="${esc(title)}">${esc(title)}</span>${pickable ? `<div class="seg-tg" role="group" aria-label="Items for this shelf">${goodsFor(a ? 'aisle' : fx.kind).map(([g, l]) => `<button data-goods="${g}" title="Show only ${SCOPE_NAME[g]}">${l}</button>`).join('')}</div>` : ''}${cold ? `<span class="mut">${fmtLen(Math.round(COLD.w / 2.54) * 2.54)} wide, ${fmtLen(Math.round(COLD.h / 2.54) * 2.54)} tall · <span class="nsh">${nShelves()}</span> shelves with the base · 3 to 8 °C</span>` : isle ? `<span class="mut">${face} · ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide · <span class="nsh">${dry ? '' : nShelves()}</span> ${dry ? 'dry shelf on top' : isle.look === 'cheese' ? 'cooler levels' : 'wooden steps'}</span>` : iceEnd ? `<span class="mut">${iceName}, ${fmtLen(Math.round(secs()[0].w / 2.54) * 2.54)} wide, turned sideways</span>` : one ? `<label class="end-sh mut">4 ft wide · <select data-shelves aria-label="Number of shelves">${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${n === secs()[0].shelves.length ? ' selected' : ''}>${n} shelves</option>`).join('')}</select></label>` : `<span class="mut">${fx ? LOOKS[fx.kind][look] || (isCool ? 'Glass doors' : 'Grab & go fridge') : ice ? `${iceName}${both ? ', dry on top' : ''} · Side ${side}` : `Side ${side}`} · ${secs().length} ${isCool ? 'door' : ice ? 'unit' : 'section'}${secs().length > 1 ? 's' : ''}${ice ? '' : ` · <span class="nsh">${nShelves()}</span> shelves`}</span>${ice ? `<label class="end-sh mut"><select data-above aria-label="Shelves above the freezer">${[...new Set([0, 1, 2, 3, above()])].map(n => `<option value="${n}"${n === above() ? ' selected' : ''}>${n || 'No'} shel${n === 1 ? 'f' : 'ves'} above</option>`).join('')}</select></label>` : ''}`}${own ? `<button class="pill flat" data-heights aria-pressed="false" title="Move shelves up and down in each section">${icon('move-vertical')} Shelf heights</button>` : ''}</div><div class="secfills" style="display:flex;gap:16px;font-size:14px"></div><div class="r"><button class="pill danger quiet" data-clrside title="Take every product off ${whatAll()}">${icon('eraser')} ${split ? `<span data-clrwhat>Clear ${clrWhat()}</span>` : 'Clear ' + ( isle ? 'this side' : isMd || isCool || one ? 'all' : `Side ${side}`)}</button><span class="tsep" aria-hidden="true"></span>${plain ? '' : `<button class="pill quiet" data-copyto title="Copy this planogram to another store, made to fit its shelves">${icon('copy')} Copy to a store</button>`}<button class="pill soft" data-autofill title="Fill the empty space with products not ${fx ? 'in the cooler' : isle || iceEnd || ice ? 'on a shelf in this store' : one ? 'on this endcap' : 'on this aisle'} yet">${icon('wand-sparkles')} Auto-fill</button></div></div>
     ${isle ? `<div class="aisle-nav"><div class="seg-tg side-tg" role="group" aria-label="Side of the island">${Object.entries(sideNames(isle.it)).map(([s, l]) => `<button data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${sideIcon(isle.it, s)} ${l} <b data-sidepct="${s}"></b></button>`).join('')}</div><span class="mut aisle-nav-note">4 sides, each with its own items</span></div>` : ''}
@@ -171,10 +172,11 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   </div>
   <div class="card tray"></div><button class="tray-arrow" data-prods>${icon('chevron-down')}</button>`;
   bindNav(node, nav);
-  let trayCtl = null;
+  let trayCtl = null, better = null;
   base.hist = history(getAll, v => { setAll(v); drawNames(); ed.render(); sizeSecs(); if (trayCtl) trayCtl.refresh(); }, () => { base.markDirty(); if (trayCtl) trayCtl.refresh(); });
   const storeNo = state().stores.indexOf(st);
-  const ed = shelfEditor({
+  const edCfg = {
+    better: { scope: i => (both ? (i < above() ? 'dry' : 'frozen') : scope()), placed: () => placedIds() },
     store: storeNo, root: node, getSecs: secs, eye: own ? eyes : eye, hist: base.hist, squeeze: () => !!holder.squeeze, own, flow, find: ctx.find,
     depth: shelfDepth, wrong: (i, p) => (!both ? '' : i < above() ? (fits(p, 'frozen') ? 'That is a dry shelf. Freezer items go in the freezer' : '') : fits(p, 'dry') ? 'That is the freezer. Dry items go on the shelves above it' : ''), lies: i => look === 'counter' || frost && i === secs()[0].shelves.length - 1,
     shelfLabel: (si, i) => `Drop on ${one ? U : both && i < above() ? dryUnit(si) : called(si)} · ${frost && i === secs()[0].shelves.length - 1 ? 'Freezer' : `Shelf ${i + 1}`}${(own ? eyes(secs()[si]) : eye).includes(i) ? ' · eye level' : ''}`,
@@ -198,8 +200,11 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
       if (both) [true, false].forEach(d => { const f = secsFill(partOf(holder.sides[side], d)) + '%'; $$(`[data-kindpct="${+d}"]`, node).forEach(x => { x.textContent = f; }); });
       if (both && ed.selected) pickPart(+ed.selected.split(':')[1] < above());
       if (trayCtl) trayCtl.refresh();
+      if (better) better.refresh();
     },
-  });
+  };
+  const ed = shelfEditor(edCfg);
+  better = betterPanel(node, { ed, cfg: edCfg, title: label, eye: s => (own ? eyes(s) : eye), where: (si, i) => `${called(si)}, ${frost && i === secs()[0].shelves.length - 1 ? 'freezer' : `shelf ${i + 1}`}` });
   // bulk clear: one section or the whole side, after a confirm. Undo brings it all back.
   const clearSecs = (list, what) => {
     const n = list.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0);
@@ -601,10 +606,10 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   };
   arrow.addEventListener('click', slideProds);
   showProds();
-  $('[data-autofill]', node).addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(isle || iceEnd || ice ? { holder: { sides: { A: toFill() } }, side: 'A', flow: isle ? undefined : true, label: whatAll(), also: placedIn(st, widthOf, holder.sides[side]), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : one ? { holder, side, label: 'this endcap', also: placedIn(st, widthOf, secs()), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : fx ? { flow, holder: { sides: { A: secs() } }, also: placedIn(st, widthOf, secs()), side: 'A', label: whatAll(), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, also: placedIn(st, widthOf, allAisles()), hist: base.hist, onDone: () => { ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));
+  $('[data-autofill]', node).addEventListener('click', () => autoFillDialog({ scope: scope(), store: storeNo, defCats: fillCats(), ...(isle || iceEnd || ice ? { holder: { sides: { A: toFill() } }, side: 'A', flow: isle ? undefined : true, label: whatAll(), also: placedIn(st, widthOf, holder.sides[side]), hist: base.hist, onDone: () => { better.restart(); ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : one ? { holder, side, label: 'this endcap', also: placedIn(st, widthOf, secs()), hist: base.hist, onDone: () => { better.restart(); ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : fx ? { flow, holder: { sides: { A: secs() } }, also: placedIn(st, widthOf, secs()), side: 'A', label: whatAll(), hist: base.hist, onDone: () => { better.restart(); ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } } : { flow, holder, side, aisles: st.aisles, also: placedIn(st, widthOf, allAisles()), hist: base.hist, onDone: () => { better.restart(); ed.render(); if (trayCtl) trayCtl.refresh(); sizeSecs(); } }) }));
   const ct = $('[data-copyto]', node);
   if (ct) ct.addEventListener('click', () => nav(`#/store/${st.id}/copy/${scope()}/${fx ? fx.path : isle ? `island/${isle.id}/${side}` : one ? `end/${end.key}` : `aisle/${a.num}/${side}`}`));
-  if (ctx.paste) { base.hist.push(); ctx.paste(); setTimeout(() => { if (node.isConnected) { ed.render(); sizeSecs(); toast('Copied. Check it, then press Save. Undo puts back what was here.'); } }); } // js/copyplan.js: on the shelves, not saved yet
+  if (ctx.paste) { base.hist.push(); ctx.paste(); setTimeout(() => { if (node.isConnected) { better.restart(); ed.render(); sizeSecs(); toast('Copied. Check it, then press Save. Undo puts back what was here.'); } }); } // js/copyplan.js: on the shelves, not saved yet
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
   if (plain) {
