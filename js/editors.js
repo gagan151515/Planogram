@@ -629,7 +629,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   if (ctx.paste) { base.hist.push(); ctx.paste(); setTimeout(() => { if (node.isConnected) { better.restart(); ed.render(); sizeSecs(); toast('Copied. Check it, then press Save. Undo puts back what was here.'); } }); } // js/copyplan.js: on the shelves, not saved yet
   $('[data-undo]', node).addEventListener('click', () => base.hist.undo());
   $('[data-save]', node).addEventListener('click', () => base.save());
-  $('[data-send]', node).addEventListener('click', () => { const l = secs(); sendPlanDialog({ st, title: label, secs: clone(l), secsEl, flow, names: l.map((s, i) => called(i)), save: () => base.save(true) }); });
+  $('[data-send]', node).addEventListener('click', () => { const l = secs(); sendPlanDialog({ st, title: label, secs: clone(l), secsEl, flow, scope: scope(), names: l.map((s, i) => called(i)), save: () => base.save(true) }); });
   if (plain) {
     bindPromo(node, st, end, () => base.save(true));
     $('[data-shelves]', node).addEventListener('change', e => {

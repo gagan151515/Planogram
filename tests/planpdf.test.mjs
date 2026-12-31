@@ -1,7 +1,7 @@
 // The store PDF: every item once, in filling order.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { itemsOn, partsOf } from '../js/planpdf.js';
+import { itemsOn, offPlan, partsOf } from '../js/planpdf.js';
 
 const sec = (w, ...rows) => ({ w, shelves: rows.map(l => ({ h: 30, blocks: l.map(([id, f, s]) => ({ id, f, ...(s ? { s } : {}) })) })) });
 const width = () => 10;
@@ -23,4 +23,11 @@ test('doors keep to themselves, and a too-full shelf is squeezed into its own do
 test('brand and size leave the name, and nothing is lost', () => {
   assert.deepEqual(partsOf({ name: 'Island Farms 2% Milk (2 L)', brand: 'Island Farms' }), { brand: 'Island Farms', size: '2 L', name: '2% Milk' });
   assert.deepEqual(partsOf({ name: 'Eggs', brand: 'Eggs' }), { brand: 'Eggs', size: '', name: 'Eggs' });
+});
+test('delisted: carried here, a category of this plan, no place in the store', () => {
+  const p = (id, sub, units) => ({ id, cat: 'Chilled Dairy', sub, units }), milk = ['a', 'b', 'c', 'd'].map((id, i) => p(id, 'Milk', [i + 1, 5]));
+  const all = [...milk, p('gone', 'Milk', [0, 5]), p('x', 'Milk', undefined), p('e', 'Cheese', [9, 0]), p('f', 'Cheese', [2, 0]), p('g', 'Cheese', [7, 0]), p('h', 'Tofu', [3, 3])];
+  const list = offPlan(all, [milk[0], all[6]], new Set(['a', 'b', 'e']), 0);
+  assert.deepEqual(list.map(g => [g.cat, g.items.map(q => q.id), g.on, g.all, g.ok]), [['Cheese', ['g', 'f'], 1, 3, false], ['Milk', ['d', 'c'], 2, 4, true]]);
+  assert.deepEqual(offPlan(all, [milk[0]], new Set(['a', 'b', 'c', 'd']), 0), []);
 });
