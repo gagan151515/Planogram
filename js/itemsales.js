@@ -30,7 +30,7 @@ export function showSales(p, store, at, on) {
   if (s && !s.rank) body = `<p>No sales in any store lately (${salesWhen()}).</p>`;
   else if (s) {
     const days = on && on.holds ? on.holds / s.units * 7 : 0;
-    body = `${s.stores ? `<div class="sl-avg"><b>Average store</b> This store doesn't sell it. These are the average sales of the ${s.stores === 1 ? 'one store that does' : `${s.stores} stores that do`}.</div>` : ''}<div class="sl-big"><div><b>${n(s.units)}</b><span>sold a week</span></div><div><b>$${n(s.money)}</b><span>a week</span></div></div>
+    body = `${s.stores ? `<div class="sl-avg"><b>Average store</b> This store doesn't sell it. These are the ${s.stores === 1 ? 'sales of the one store that does' : `average sales of the ${s.stores} stores that do`}.</div>` : ''}<div class="sl-big"><div><b>${n(s.units)}</b><span>sold a week</span></div><div><b>$${n(s.money)}</b><span>a week</span></div></div>
       ${row('Sales rank', `No. ${s.rank} of ${s.of}`, `in ${esc(s.group)}`)}
       ${row('Share of sales', `${(s.share * 100).toFixed(1)}%`, `of ${esc(s.group)}`)}
       ${on ? row('On this shelf now', `${on.block.f} facing${on.block.f > 1 ? 's' : ''}`, days ? `lasts about ${days >= 14 ? `${Math.round(days / 7)} weeks` : `${Math.max(1, Math.round(days))} day${days >= 1.5 ? 's' : ''}`}` : '') : ''}
@@ -40,7 +40,7 @@ export function showSales(p, store, at, on) {
   const per = s && s.stores ? m.map((_, i) => Math.round(avgOf(y ? y[4].map(l => l[i]) : []))) : y && y[4][store];
   if (y) body += `<div class="sl-y"><span>Sold each month in ${s && s.stores ? 'an average store' : 'this store'}</span>${bars(per, m)}<div class="sl-m">${m.map(x => `<i>${x[0]}</i>`).join('')}</div></div>`;
   const box = el(`<div class="card sl" role="dialog" aria-label="Sales of ${esc(p.name)}"><div class="sl-hd"><b>${esc(p.name)}</b><button data-x aria-label="Close">${icon('x')}</button></div>
-    <div class="mut">${esc(state().stores[store].name)}, ${salesWhen()}</div>${body}</div>`);
+    <div class="mut">${s && s.stores ? 'All stores' : esc(state().stores[store].name)}, ${salesWhen()}</div>${body}</div>`);
   document.body.appendChild(box);
   box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, at.clientX + 12)) + 'px';
   box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, at.clientY + 12)) + 'px';

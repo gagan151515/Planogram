@@ -43,23 +43,30 @@ export function pickForShelves(ids, secs, fill) {
   }
   return best;
 }
+// A best seller goes before a weaker item, also when only 1 of its 2 facings fits.
+const fit = (id, room) => (P[id].w * most(id) <= room ? most(id) : 1);
 // Room that is left on a shelf goes to the next best sellers of the kinds that are on its section, next to their own brand.
-// Returns how many went on.
 function topUp(secs, ids) {
   const on = new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), free = ids.filter(id => !on.has(id)).sort((a, b) => sold(b) - sold(a));
-  let n = 0;
   secs.forEach(s => {
     const kinds = new Set(s.shelves.flatMap(sh => sh.blocks.map(b => P[b.id] && kindOf(P[b.id]))));
     s.shelves.forEach(sh => {
-      for (let i; sh.blocks.length && (i = free.findIndex(id => kinds.has(kindOf(P[id])) && stackFits(P[id], sh, 1) && shelfUsed(sh) + P[id].w * most(id) <= wideOf(s, sh) * TARGET)) >= 0;) {
+      for (let i; sh.blocks.length && (i = free.findIndex(id => kinds.has(kindOf(P[id])) && stackFits(P[id], sh, 1) && shelfUsed(sh) + P[id].w <= wideOf(s, sh) * TARGET)) >= 0;) {
         const [id] = free.splice(i, 1), at = sh.blocks.findLastIndex(b => P[b.id] && P[b.id].brand === P[id].brand);
-        sh.blocks.splice(at < 0 ? sh.blocks.length : at + 1, 0, { id, f: most(id) }); n++;
+        sh.blocks.splice(at < 0 ? sh.blocks.length : at + 1, 0, { id, f: fit(id, wideOf(s, sh) * TARGET - shelfUsed(sh)) });
       }
     });
   });
-  return n;
 }
 
+// A best seller without its second facing: the weakest others on its shelf make way, if that is enough.
+function seconds(secs, shelves) {
+  secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => sh.blocks.filter(b => P[b.id] && b.f < most(b.id)).sort((x, y) => sold(y.id) - sold(x.id)).forEach(b => {
+    const out = []; let room = wideOf(s, sh) * TARGET - shelfUsed(sh);
+    for (const x of sh.blocks.filter(q => P[q.id] && most(q.id) < 2).sort((x, y) => sold(x.id) - sold(y.id))) { if (room >= P[b.id].w) break; out.push(x); room += P[x.id].w * x.f; }
+    if (room >= P[b.id].w) { sh.blocks = sh.blocks.filter(x => !out.includes(x)); b.f++; }
+  })));
+}
 // A product makes way for a better seller of its own kind that has no place yet and fits there: brand blocks and tall items leave some out.
 function upgrade(secs, ids, shelves) {
   const on = new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), free = ids.filter(id => !on.has(id));
@@ -67,10 +74,10 @@ function upgrade(secs, ids, shelves) {
     again = false; free.sort((a, b) => sold(b) - sold(a));
     secs.flatMap(s => s.shelves.filter(sh => shelves.has(sh)).flatMap(sh => sh.blocks.filter(b => P[b.id]).map(b => ({ s, sh, b })))).sort((x, y) => sold(x.b.id) - sold(y.b.id)).forEach(({ s, sh, b }) => {
       const old = P[b.id], room = Math.max(wideOf(s, sh) * TARGET - shelfUsed(sh), 0) + old.w * b.f;
-      const i = free.findIndex(id => sold(id) > sold(b.id) && kindOf(P[id]) === kindOf(old) && P[id].w * most(id) <= room && stackFits(P[id], sh, 1)); if (i < 0) return;
+      const i = free.findIndex(id => sold(id) > sold(b.id) && kindOf(P[id]) === kindOf(old) && P[id].w <= room && stackFits(P[id], sh, 1)); if (i < 0) return;
       const [id] = free.splice(i, 1, b.id), at = sh.blocks.indexOf(b); sh.blocks.splice(at, 1);
       const pal = sh.blocks.findLastIndex(x => P[x.id] && P[x.id].brand === P[id].brand && kindOf(P[x.id]) === kindOf(old));
-      sh.blocks.splice(pal < 0 ? at : pal + 1, 0, { id, f: most(id) }); again = true;
+      sh.blocks.splice(pal < 0 ? at : pal + 1, 0, { id, f: fit(id, room) }); again = true;
     });
   }
 }
@@ -204,7 +211,9 @@ export function fillBare(secs, ids, shelves, flat = new Set()) {
     });
   });
   secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => widen(sh, wideOf(s, sh) * TARGET)));
-  placed += topUp(secs, free); upgrade(secs, free, shelves); placed += topUp(secs, free);
+  const all = [...new Set([...ids, ...secs.flatMap(s => s.shelves.filter(sh => shelves.has(sh)).flatMap(sh => sh.blocks.map(b => b.id)))])].filter(id => P[id]), blocks = () => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + sh.blocks.length, 0), 0), had = blocks();
+  topUp(secs, all); upgrade(secs, all, shelves); seconds(secs, shelves); upgrade(secs, all, shelves); topUp(secs, all);
+  placed += blocks() - had;
   const high = (b, sh) => (flat.has(sh) ? 1 : stackOf(P[b.id], sh));
   secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => {
     sh.blocks.forEach(b => { const n = high(b, sh); if (n > 1) b.s = n; else delete b.s; });
