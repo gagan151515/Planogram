@@ -131,10 +131,12 @@ function sendMail() {
       const me = Session.getEffectiveUser().getEmail();
       const to = m.test ? [me] : (m.to || []).map(k => EMAILS[k]).filter(e => e && e.indexOf('@') > 0);
       if (!to.length) throw new Error('No email address for ' + (m.to || []).join(', '));
-      const pic = Utilities.newBlob(Utilities.base64Decode(m.image), 'image/jpeg', 'endcap.jpg');
+      const plan = m.kind === 'planogram';
+      const pic = Utilities.newBlob(Utilities.base64Decode(plan ? m.image.jpg : m.image), 'image/jpeg', 'endcap.jpg');
       MailApp.sendEmail({
         to: to.join(','), subject: m.subject, name: 'Planogram',
-        htmlBody: mailHtml(m), inlineImages: { endcap: pic }, attachments: [pic.copyBlob().setName(safeName(m.title) + '.jpg'), endcapPdf(m)],
+        htmlBody: plan ? planHtml(m) : mailHtml(m), inlineImages: { endcap: pic },
+        attachments: [pic.copyBlob().setName(safeName(m.title) + '.jpg'), plan ? Utilities.newBlob(Utilities.base64Decode(m.image.pdf), 'application/pdf', safeName(m.title) + '.pdf') : endcapPdf(m)],
       });
       rpc('done_endcap_mail', { p_id: job.id, p_status: 'sent', p_note: to.length + ' address' + (to.length === 1 ? '' : 'es') });
     } catch (e) {
@@ -156,6 +158,17 @@ function mailHtml(m) {
     + '<img src="cid:endcap" alt="Both endcaps" style="max-width:100%;border:1px solid #eee;border-radius:8px">'
     + '<h3 style="margin:18px 0 6px">Items (shelf 1 is the top)</h3>'
     + '<table cellpadding="6" style="border-collapse:collapse;font-size:13px" border="1" bordercolor="#e5ddd5"><tr style="background:#f6f3ee"><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th><th>Vendor name</th></tr>' + rows + '</table>'
+    + '<p style="color:#8a7f7a;font-size:12px;margin-top:16px">Sent from the Planogram site.</p></div>';
+}
+
+// A store planogram: the site makes the PDF itself, so the store gets the file that was previewed.
+function planHtml(m) {
+  const c = m.counts;
+  return '<div style="font-family:Arial,sans-serif;color:#2a1f1c">'
+    + '<h2 style="margin:0 0 4px">' + esc(m.title) + '</h2>'
+    + '<p style="margin:0 0 14px;color:#6b5f5a">Please set up these shelves as shown' + (m.by ? ' by ' + day(m.by) : '') + '. The attached PDF has every section close up and the item lists.</p>'
+    + '<img src="cid:endcap" alt="The planogram" style="max-width:100%;border:1px solid #eee;border-radius:8px">'
+    + '<p><b>' + c.listed + '</b> listed items &nbsp;·&nbsp; <b>' + c.fresh + '</b> new listings &nbsp;·&nbsp; <b>' + c.off + '</b> delisted items</p>'
     + '<p style="color:#8a7f7a;font-size:12px;margin-top:16px">Sent from the Planogram site.</p></div>';
 }
 

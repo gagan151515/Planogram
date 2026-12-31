@@ -1120,3 +1120,14 @@ h1{font-size:50px;color:var(--acc)}
 .screen:has(.prices) .actions{flex-wrap:nowrap}
 @media (max-width:1000px){.pr-wide{display:none}}
 @media (max-width:900px){.pr-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.pr-four{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-plan{margin-left:0}}
+/* Preview & send of a store planogram (js/plansend.js) */
+.dlg.ps-dlg{width:1240px;max-height:94vh}
+.plan-send{display:grid;grid-template-columns:320px 1fr;gap:20px;height:min(72vh,780px);margin-top:8px}
+.ps-l{display:flex;flex-direction:column;min-height:0;font-size:14px}
+.ps-by{display:block;margin:14px 0 0}.ps-by .field{width:100%;margin-top:4px;box-sizing:border-box}
+.ps-off{display:flex;justify-content:space-between;align-items:center;margin:16px 0 4px;min-height:34px}
+.ps-note{font-size:13px;line-height:1.45;margin-bottom:8px}
+.ps-list{overflow:auto;flex:1;min-height:0}
+.ps-list label{display:flex;gap:9px;padding:7px 2px;border-bottom:1px solid var(--soft);cursor:pointer;line-height:1.35}
+.ps-list i{display:block;font-style:normal;font-size:12.5px}
+.ps-pdf{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#f6f3ee}
