@@ -74,6 +74,7 @@ Each store and the endcap is one row in `planogram_docs`, and only rows that cha
 
 - `js/data.js`: product library, categories, seed data, measurements (all guesses are marked `GUESS`).
 - `js/storage.js`: where data is saved. **For now: this browser only (localStorage).** Swap these functions for a shared backend.
+- `sw.js`: makes a refresh always get the newest files (GitHub Pages lets browsers keep them for 10 minutes). A tab left open loads a new version when someone comes back to it.
 - `js/floormap.js`: the floor map SVG (from `design-source/pages.html`).
 - `js/plan.js`: store layouts (sizes, checks, applying one to the planograms), no DOM. `js/planmap.js` draws them, `js/layout.js` is the editor screen. Before a layout is made final, a copy of the store is saved as an `archive:layout:…` row.
 - `js/shelves.js`: shelf rendering, drag-and-drop and the product tray.
