@@ -1201,7 +1201,8 @@ h1{font-size:50px;color:var(--acc)}
 .better-on .ed-head .l>.mut,.better-on .aisle-nav-note{display:none}.top [data-better][aria-pressed=true]{background:var(--acc-soft);color:var(--acc-deep)}
 .bt-do .bt-n{margin-left:auto}.bt-do .bt-n em{font-size:19px;line-height:1.1}
 .bt>:not(.bt-list){flex:none;margin-right:16px}.bt-list{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 16px 16px 0;scrollbar-width:thin}
-.bt-rank{margin:8px 0 4px}.bt-rank button{flex:1;padding:6px 8px}
+.bt-rank{display:flex;align-items:center;gap:8px;margin:8px 0 4px}.bt-rank .seg-tg{flex:1}.bt-rank .seg-tg button{flex:1;padding:6px 8px}.bt-how p:first-child{margin-top:0}
+.bt-bulk>*{grid-column:1/-1}.bt-bulk summary{cursor:pointer;font-weight:600;color:var(--acc);padding:4px 0}.bt-face{grid-template-columns:36px 1fr auto;align-items:center;cursor:pointer;padding:8px 10px}.bt-face img{width:36px;height:46px;object-fit:contain}.bt-to{white-space:nowrap}
 
 /* price summary and trends (js/pricetrend.js) */
 .pr-tabs{padding:14px 18px 0;display:flex}.ps{display:none}.pr-trend{margin-top:10px}

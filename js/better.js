@@ -4,13 +4,12 @@
 import { P, PIDS, salesRows, salesWeeks, salesWhen, goodsState, state } from './data.js';
 import { fits, carried } from './goods.js';
 import { SEASONAL } from './suggest.js';
-import { kindOf, single, stackOf } from './autofill.js';
+import { kindOf, most, stackOf } from './autofill.js';
 import { stackFits } from './shelves.js';
 import { wideOf } from './flow.js';
 import { el, esc, $, $$, dialog, toast } from './util.js';
 import { icon } from './icons.js';
 
-const FACES = 2;      // a new item gets this many facings if there is room, never more by itself
 const BETTER = 1.5;   // an exchange has to sell this many times as much
 const STRONG = 2;     // the same for swapping places with a product at eye level
 const PROVEN = 2;     // stores that sell it, before it is suggested. The list to pick from shows all of them
@@ -34,9 +33,8 @@ const paceOf = p => { if (from !== salesRows()) { from = salesRows(); paces = pa
 
 // Everything that could go on, the best seller first: not placed in this store yet, sold lately, not only for a season.
 const pool = (scope, placed) => PIDS.map(id => ({ p: P[id], s: paceOf(P[id]) })).filter(x => x.s && x.s.recent > 0 && fits(x.p, scope) && !placed.has(x.p.id) && !SEASONAL.test(x.p.name)).sort((a, b) => b.s.avg - a.s.avg);
-const slow = s => !s || s.no > s.of * 2 / 3; // the slowest third of its subcategory keeps 1 facing, as in Auto-fill
 const fitsOn = (p, sh, room, lies) => p.w <= room + .01 && (lies || stackFits(p, sh, 1));
-const blockOf = (p, sh, room, lies) => { const f = single(p.id) || slow(paceOf(p)) ? 1 : Math.min(FACES, Math.floor((room + .01) / p.w)), s = lies ? 1 : stackOf(p, sh); return { id: p.id, f, ...(s > 1 ? { s } : {}) }; };
+const blockOf = (p, sh, room, lies) => { const f = Math.min(most(p.id), Math.max(1, Math.floor((room + .01) / p.w))), s = lies ? 1 : stackOf(p, sh); return { id: p.id, f, ...(s > 1 ? { s } : {}) }; };
 // Heavy packs (1.5 kg or L and up) belong on the two lowest shelves.
 export const heavy = name => { const m = name.match(/([\d.]+)\s*(kg|g|ml|l)\b[^()]*\)\s*$/i), n = +(name.match(/(\d+)\s*(?:ct|pk|pack)\b[^()]*\)\s*$/i) || [])[1] || 1; return !!m && m[1] * n * (/^k?g$|^ml$/i.test(m[2]) && !/^kg$/i.test(m[2]) ? .001 : 1) >= 1.5; };
 const lowEnough = (p, sec, i) => i >= sec.shelves.length - 2 || !heavy(p.name);
@@ -68,8 +66,8 @@ export function reviewOf(secs, c) {
     for (const x of high) { const y = low.find(q => lowEnough(x.p, sec, q.i) && c.scope(q.i) === c.scope(x.i) && kindOf(q.p) === kindOf(x.p) && x.worth >= STRONG * q.worth && goes(x, q) && goes(q, x)); if (y) { move.push({ ...x, y, f: goes(x, y), yf: goes(y, x), gain: x.worth - y.worth }); break; } }
   });
   const rest = secs.map((sec, si) => sec.shelves.map((sh, i) => c.gap(si, i)));
-  const more = all.filter(x => x.b.f === 1 && !slow(x.s) && !single(x.p.id)).sort((a, b) => b.worth - a.worth).filter(x => x.p.w <= rest[x.si][x.i] + .01 && (rest[x.si][x.i] -= x.p.w, true));
-  const less = all.filter(x => x.b.f > FACES);
+  const more = all.filter(x => x.b.f < most(x.p.id)).sort((a, b) => b.worth - a.worth).filter(x => x.p.w <= rest[x.si][x.i] + .01 && (rest[x.si][x.i] -= x.p.w, true));
+  const less = all.filter(x => x.b.f > most(x.p.id)).sort((a, b) => b.b.f - a.b.f || a.worth - b.worth);
   const top = l => l.sort((a, b) => b.gain - a.gain || (b.s ? 1 : 0) - (a.s ? 1 : 0));
   return { change: top(change), fill: top(fill), move: top(move), more, less };
 }
@@ -104,7 +102,7 @@ export const bindHelp = box => $('[data-how]', box).addEventListener('click', e 
 
 let close = () => {};
 // How the list is ranked. The choice stays until the page is loaded again.
-const RANKS = { like: 'Most alike', cat: 'Best in category', any: 'Best of all that fit' };
+const RANKS = { like: 'Most alike', cat: 'Best in category' };
 let picked = 'like';
 // The list beside a product (swap: true) or an empty spot (gone: the product that was just taken off it, if any).
 export function showBetter(ed, cfg, at, { swap, gone } = {}) {
@@ -116,19 +114,20 @@ export function showBetter(ed, cfg, at, { swap, gone } = {}) {
   const taken = c.placed(); if (gone) taken.add(gone.id);
   const kinds = like ? new Set([kindOf(like)]) : kindsAt(sec, at.i), ok = pool(c.scope(at.i), taken).filter(o => fitsOn(o.p, sh, room, lies));
   const first = o => (like && nounOf(o.p) === nounOf(like) ? 2 : 0) + (o.s.stores >= PROVEN); // yogurt for yogurt, then what sells in more than one store
-  const mine = ok.filter(o => kinds.has(kindOf(o.p))), other = ok.filter(o => !kinds.has(kindOf(o.p))), alike = mine.slice().sort((a, b) => first(b) - first(a)), name = [...kinds].map(k => k.split('|').pop()).join(', ');
-  const ranks = Object.keys(RANKS).filter(k => (k !== 'like' || like) && (k !== 'cat' || kinds.size)), rank = () => (ranks.includes(picked) ? picked : ranks[0]);
+  const mine = kinds.size ? ok.filter(o => kinds.has(kindOf(o.p))) : ok, alike = mine.slice().sort((a, b) => first(b) - first(a)), name = [...kinds].map(k => k.split('|').pop()).join(', ');
+  const rank = () => (like ? picked : 'cat');
   let n = 5;
   const box = el(`<div class="card bt" role="dialog" aria-label="${old ? 'Exchange ' + esc(old.name) : 'What fits here'}"><div class="sl-hd"><b>${old ? 'Exchange' : gone ? 'Fill the empty space' : 'What fits here'}</b><span>${help}<button data-x aria-label="Close">${icon('x')}</button></span></div>
     <div class="bt-how" hidden>${HOW()}</div>
     ${like ? `<div class="bt-now">${pic(like)}<div><small>${old ? 'On the shelf now' : 'Taken off'}</small><b>${esc(like.name)}</b><span>${said(like, s0, store)}</span></div></div>` : ''}
-    <div class="mut">${Math.floor(room)} cm of space. <span data-say></span></div>${ranks.length > 1 ? `<div class="seg-tg bt-rank" role="group" aria-label="How to rank">${ranks.map(k => `<button data-rank="${k}">${RANKS[k]}</button>`).join('')}</div>` : ''}${old && s0 && ok.length && !ok.some(o => o.s.avg > s0.avg) ? '<div class="sl-best">Keep it: nothing that fits here sells more.</div>' : ''}<div class="bt-list"></div></div>`);
+    <div class="mut">${Math.floor(room)} cm of space. <span data-say></span></div>${like ? `<div class="bt-rank"><div class="seg-tg" role="group" aria-label="How to rank">${Object.keys(RANKS).map(k => `<button data-rank="${k}">${RANKS[k]}</button>`).join('')}</div><button class="bt-q" data-why aria-label="What do these mean?" aria-expanded="false" title="What do these mean?">?</button></div>
+    <div class="bt-how" data-means hidden><p><b>${RANKS.like}:</b> the same type of item first, such as yogurt for yogurt or butter for butter. The best seller of that type is on top. Then the rest of the category.</p><p><b>${RANKS.cat}:</b> everything in ${esc(name)}, whatever type it is, the best seller on top.</p><p>Both show only items from ${esc(name)} that fit this space.</p></div>` : ''}${old && s0 && mine.length && !mine.some(o => o.s.avg > s0.avg) ? '<div class="sl-best">Keep it: nothing that fits here sells more.</div>' : ''}<div class="bt-list"></div></div>`);
   const row = o => { const d = o.s.avg - (s0 ? s0.avg : 0), f = blockOf(o.p, sh, room, lies).f; return `<div class="bt-row">${pic(o.p)}<div><b>${esc(o.p.name)}</b><span>${hereOf(o.p, o.s, store)} · No. ${o.s.no} of ${o.s.of} in ${esc(o.p.sub || o.p.cat)}</span>${listed(o.p, store)}</div><div class="bt-n"><b>${usd(o.s.avg)}</b><small>a week, average</small>${like ? `<em class="${d < 0 ? 'dn' : 'up'}">${d < 0 ? '−' : '+'}${usd(Math.abs(d))}</em>` : ''}</div><button class="pill sm" data-put="${o.p.id}" title="Goes on with ${f} facing${f > 1 ? 's' : ''}">${old ? 'Exchange' : 'Add'}</button></div>`; };
   const draw = () => {
-    const k = rank(), list = $('.bt-list', box), a = (k === 'any' ? ok : k === 'cat' ? mine : alike).slice(0, n), r = k === 'any' ? [] : other.slice(0, Math.max(0, n - a.length));
-    $('[data-say]', box).textContent = k === 'like' ? 'The same type of item first, then by sales:' : k === 'cat' ? `Best sellers in ${name}:` : 'Best sellers of every kind that fits:';
+    const k = rank(), list = $('.bt-list', box), a = (k === 'cat' ? mine : alike).slice(0, n);
+    $('[data-say]', box).textContent = !name ? 'Best sellers that fit:' : k === 'like' ? `The same type of item first, only from ${name}:` : `Best sellers in ${name}:`;
     $$('[data-rank]', box).forEach(x => { const on = x.dataset.rank === k; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    list.innerHTML = (a.map(row).join('') + (r.length ? `<h4>${a.length ? 'Other kinds that fit' : 'Nothing of the same kind is left. Other kinds that fit'}</h4>` + r.map(row).join('') : '') || '<p class="mut">Nothing that fits is left to place.</p>') + (ok.length > n ? '<button class="pill sm" data-more>Show more</button>' : '');
+    list.innerHTML = (a.map(row).join('') || `<p class="mut">Nothing else ${name ? `from ${esc(name)} ` : ''}fits here.</p>`) + (mine.length > n ? '<button class="pill sm" data-more>Show more</button>' : '');
   };
   draw(); bindHelp(box);
   document.body.appendChild(box);
@@ -138,6 +137,7 @@ export function showBetter(ed, cfg, at, { swap, gone } = {}) {
   box.style.left = Math.max(80, r.right + 14 + w < innerWidth ? r.right + 14 : r.left - w - 14) + 'px';
   const settle = () => { box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, r.top - 60)) + 'px'; }; // again when it gets longer, or its end is below the screen
   settle(); $('[data-how]', box).addEventListener('click', settle);
+  if (like) $('[data-why]', box).addEventListener('click', e => { const h = $('[data-means]', box); h.hidden = !h.hidden; e.currentTarget.setAttribute('aria-expanded', !h.hidden); settle(); });
   const off = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target)) close(); }, evs = ['pointerdown', 'keydown', 'wheel', 'hashchange'];
   close = () => { box.remove(); spot.classList.remove('hint'); evs.forEach(k => removeEventListener(k, off, true)); close = () => {}; };
   evs.forEach(k => addEventListener(k, off, true));
@@ -184,10 +184,12 @@ export function betterPanel(node, { ed, cfg, eye, where, title }) {
     if (goodsState !== 'ready' || !salesRows().length) { box.innerHTML = '<p class="mut">The sales have not loaded yet.</p>'; return; }
     now = find(); Object.keys(ROW).forEach(g => { now[g] = now[g].filter(x => !hidden.has(id(x))); });
     const r = report(), n = Object.keys(ROW).reduce((t, g) => t + now[g].length, 0) + !!now.less.length + !!now.more.length;
-    const bulk = (g, t, why, does) => (now[g].length ? `<div class="bt-sug"><div><b>${t}</b><span>${why}</span></div><div class="bt-do"><button class="pill sm" data-all="${g}">${does}</button></div></div>` : ''), s = l => (l.length > 1 ? 's' : '');
-    box.innerHTML = `<div class="sl-hd"><b class="bt-ttl">Suggestions <i>${n}</i></b><span>${help}<button data-x aria-label="Close">${icon('x')}</button></span></div><div class="bt-how" ${open ? '' : 'hidden'}>${HOW()}<p>Then the shop rules: best sellers at eye level, heavy packs on the two lowest shelves, 1 or 2 facings, no empty shelf. Only items that sell in at least ${PROVEN} stores are suggested by themselves.</p></div>
+    const seen = new Set($$('details[open]', box).map(x => x.dataset.of));
+    const face = (x, g, k) => `<div class="bt-sug bt-face" data-g="${g}" data-k="${k}" ${ref(x)}>${pic(x.p)}<div><b>${esc(x.p.name)}</b><span>${x.s ? `${usd(x.s.avg)} a week in an average store, No. ${x.s.no} of ${x.s.of} in ${esc(x.p.sub || x.p.cat)}` : 'No sales in any store in the last 2 months'}. ${where(x.si, x.i)}</span></div><b class="bt-to">${x.b.f} to ${most(x.p.id)}</b></div>`;
+    const bulk = (g, t, why, does) => (now[g].length ? `<div class="bt-sug bt-bulk"><div><b>${t}</b><span>${why}</span></div><div class="bt-do"><button class="pill sm" data-all="${g}">${does}</button></div><details data-of="${g}" ${seen.has(g) ? 'open' : ''}><summary>See which item${now[g].length > 1 ? 's' : ''}</summary>${now[g].map((x, k) => face(x, g, k)).join('')}</details></div>` : ''), s = l => (l.length > 1 ? 's' : '');
+    box.innerHTML = `<div class="sl-hd"><b class="bt-ttl">Suggestions <i>${n}</i></b><span>${help}<button data-x aria-label="Close">${icon('x')}</button></span></div><div class="bt-how" ${open ? '' : 'hidden'}>${HOW()}<p>Then the shop rules: best sellers at eye level, heavy packs on the two lowest shelves, 2 facings for the top 10% of each category and 1 for all others, no empty shelf. Only items that sell in at least ${PROVEN} stores are suggested by themselves.</p></div>
       <div class="bt-body">${Object.keys(ROW).map(g => (now[g].length ? `<h4>${HEAD[g][0]} <i>${now[g].length}</i></h4><small>${HEAD[g][1]}</small>` + now[g].slice(0, wide.has(g) ? 999 : MOST).map((x, k) => `<div class="bt-sug" data-g="${g}" data-k="${k}" ${ref(x)}${x.y ? ` data-at2="${x.y.si}:${x.y.i}:${x.y.bi}"` : ''}>${ROW[g](x)}<div class="bt-do"><button class="pill sm" data-do>${DO[g](x)}</button>${g === 'move' ? '' : '<button class="bt-l" data-other>Other items</button>'}<button class="bt-l" data-hide>No thanks</button>${x.to ? `<span class="bt-n"><em class="${x.gain < 0 ? 'dn' : 'up'}">${x.gain < 0 ? '−' : '+'}${usd(Math.abs(x.gain))}</em><small>a week, average</small></span>` : ''}</div></div>`).join('') + (now[g].length > MOST && !wide.has(g) ? `<button class="bt-l" data-all-of="${g}">Show all ${now[g].length}</button>` : '') : '')).join('')}
-      ${now.less.length || now.more.length ? '<h4>Facings</h4>' : ''}${bulk('less', `${now.less.length} item${s(now.less)} with more than ${FACES} facings`, `Setting them to ${FACES} makes room for other items`, `Set to ${FACES}`)}${bulk('more', `${now.more.length} good seller${s(now.more)} with 1 facing, and room for more`, 'They are not in the slowest third of their kind', `Give them ${FACES}`)}
+      ${now.less.length || now.more.length ? '<h4>Facings</h4><small>How many of an item stand side by side. The top 10% of each category get 2, all others 1</small>' : ''}${bulk('more', `${now.more.length} top seller${s(now.more)} with only 1 facing`, 'In the top 10% of the category, and there is room on the shelf for a second one', 'Give 2 facings')}${bulk('less', `${now.less.length} item${s(now.less)} with more facings than the rule`, 'Fewer facings make room for other items', 'Set to the rule')}
       ${n ? '' : `<p class="mut">Nothing to change. These shelves hold the best sellers that fit.</p>`}</div>
       <button class="bt-sum" data-report><span>Your changes: ${r.rows.length} item${r.rows.length === 1 ? '' : 's'}</span><span>${net(r)} a week, estimate</span>${icon('arrow-right')}</button>`;
     bindHelp(box); $('.bt-body', box).scrollTop = top;
@@ -204,7 +206,7 @@ export function betterPanel(node, { ed, cfg, eye, where, title }) {
     if (t('[data-x]')) setOn(false);
     else if (t('[data-report]')) showReport();
     else if (t('[data-all-of]')) { wide.add(t('[data-all-of]').dataset.allOf); draw(); }
-    else if (t('[data-all]')) { const g = t('[data-all]').dataset.all, l = now[g]; c.start(); ed.edit(() => l.forEach(q => { const keep = ed.hold(q.si, q.i); q.b.f = FACES; keep(); })); toast(`${l.length} item${l.length > 1 ? 's' : ''} set to ${FACES} facings. Undo brings them back`); }
+    else if (t('[data-all]')) { const g = t('[data-all]').dataset.all, l = now[g]; c.start(); ed.edit(() => l.forEach(q => { const keep = ed.hold(q.si, q.i); q.b.f = most(q.p.id); keep(); })); toast(`Facings changed on ${l.length} item${l.length > 1 ? 's' : ''}. Undo brings them back`); }
     else if (x && t('[data-hide]')) { hidden.add(id(x)); draw(); }
     else if (x && t('[data-other]')) showBetter(ed, cfg, x, x.p ? { swap: true } : {});
     else if (x && t('[data-do]')) {
