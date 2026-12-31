@@ -23,7 +23,7 @@ const sorted = doc => JSON.stringify(doc, (k, v) => (v && typeof v === 'object' 
 export const unsaved = () => ['saving', 'error', 'clash'].includes(status);
 const setStatus = s => { status = s; listeners.forEach(fn => fn(s)); };
 
-function client() {
+export function client() {
   if (!sb) {
     if (!window.supabase || !window.supabase.createClient) throw new Error('The Supabase library did not load.');
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });

@@ -5,6 +5,7 @@ import { $$, el } from './util.js';
 const LINKS = [
   ['#/', 'store', 'Home page', ['home', 'map', 'layout', 'aisle', 'end', 'island', 'cooler', 'multideck', 'sales']],
   ['#/endcap', 'endcaps', 'Endcaps', ['endcap', 'history']],
+  ['#/prices', 'tag', 'Price check', ['prices']],
   ['#/items', 'shopping-bag', 'Products', ['items', 'fix', 'advice', 'top']],
   ['#/ideas', 'flask-conical', 'Future ideas', ['ideas']],
 ];
