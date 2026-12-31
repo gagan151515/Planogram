@@ -13,10 +13,11 @@ export const SCOPES = { cooler: 'Cooler', dry: 'Dry', frozen: 'Frozen' };
 export const keyOf = (cat, sub, scope) => (scope === 'dry' ? cat : `${cat}|${sub}`);
 
 // [{ key, name, cat, sales, max }], best sellers first, for one store. rows: the products list (js/suggest.js), sales in r[5].
-export function salesOf(rows, store, scope) {
+// drinks: keys of drinks that go in a cooler too (DRINK_CATS in js/goods.js).
+export function salesOf(rows, store, scope, drinks = []) {
   const m = new Map();
   rows.forEach(r => {
-    if (HIDE.test(r[2]) || !fits({ cat: r[2] }, scope) || !(r[5][store] > 0)) return;
+    if (HIDE.test(r[2]) || !(fits({ cat: r[2] }, scope) || drinks.includes(keyOf(r[2], r[3], scope))) || !(r[5][store] > 0)) return;
     const key = keyOf(r[2], r[3], scope), e = m.get(key) || { key, cat: r[2], name: scope === 'dry' ? r[2] : r[3] === 'Beverage' ? 'Chilled drinks' : r[3] || r[2], sales: 0 };
     e.sales += r[5][store]; m.set(key, e);
     if (r[3] === 'Eggs' && scope !== 'dry') { e.items = (e.items || 0) + 1; e.max = Math.ceil(e.items / 4); } // eggs get one facing each. GUESS: 4 cartons side by side on a 4 ft shelf

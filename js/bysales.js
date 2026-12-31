@@ -104,7 +104,7 @@ export function salesScreen(node, route) {
   }
   function fill() {
     const { slots, tiles, picked } = plan, off = new Set(slots.flatMap(x => x.sh.blocks.map(b => b.id))).size;
-    dialog(`<h2>Fill ${slots.length} shelves by sales?</h2><div class="mut" style="margin-top:6px">${esc(picked.map(u => u.title).join(', '))}. ${off ? `The ${off === 1 ? '1 product' : `${off.toLocaleString()} products`} on them now come off first. ` : ''}Only ${what} items this store carries and that have no place yet go on, best sellers first. You can undo.</div>
+    dialog(`<h2>Fill ${slots.length} shelves by sales?</h2><div class="mut" style="margin-top:6px">${esc(picked.map(u => u.title).join(', '))}. ${off ? `The ${off === 1 ? '1 product' : `${off.toLocaleString()} products`} on them now come off first. ` : ''}Only ${what} items that have no place yet go on, the best sellers of all stores first. You can undo.</div>
       <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>${icon('wand-sparkles')} Fill the shelves</button></span></div>`, (d, close) => {
       $('[data-x]', d).addEventListener('click', close);
       $('[data-ok]', d).addEventListener('click', async e => {
@@ -114,7 +114,7 @@ export function salesScreen(node, route) {
         catch (err) { btn.disabled = false; toast('Could not save a copy of the store, so nothing was changed. Check your internet and try again. ' + err.message, 'ac'); return; }
         const was = slots.map(x => [x.sh, x.sh.blocks]);
         slots.forEach(x => { x.sh.blocks = []; });
-        const r = fillByPlan(slots.map((x, i) => ({ s: x.s.src, sh: x.sh, key: tiles[i], lies: x.u.lies })), scope, no, placedIn(st, widthOf));
+        const r = fillByPlan(slots.map((x, i) => ({ s: x.s.src, sh: x.sh, key: tiles[i], lies: x.u.lies })), scope, placedIn(st, widthOf));
         const put = JSON.stringify(slots.map(x => x.sh.blocks)), live = () => new Set(planOf(st, scope, cats).units.flatMap(u => u.secs.flatMap(s => s.shelves)));
         const can = () => { const now = live(); return was.every(([sh]) => now.has(sh)) && JSON.stringify(was.map(([sh]) => sh.blocks)) === put; }; // changed since: too late to undo
         filled[memo] = { can, undo: () => can() && (was.forEach(([sh, b]) => { sh.blocks = b; }), true) };
