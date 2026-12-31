@@ -1,7 +1,7 @@
 // Right-click a product while planning: what it sells in this store, to decide on its facings.
 import { P, salesRows, salesWeeks, salesWhen, salesMonths, state, yearOf } from './data.js';
-import { most } from './autofill.js';
-import { avgOf } from './goods.js';
+import { topOf } from './autofill.js';
+import { avgOf, kindOf } from './goods.js';
 import { el, esc, $, bars } from './util.js';
 import { icon } from './icons.js';
 import { monthName } from './sales.js';
@@ -21,7 +21,7 @@ export function itemSales(rows, weeks, plu, store) {
     rank: r[4][store] > 0 ? 1 + near.filter(x => x[4][store] > r[4][store]).length : 0, share: all ? r[5][store] / all : 0 };
 }
 let close = () => {};
-// at: the right-click. on: { block, holds } when it stands on a shelf, holds: how many units are on it (0: not known).
+// at: the right-click. on: { block, ids, holds } when it stands on a shelf. ids: all products on these shelves, holds: how many units are on it (0: not known).
 export function showSales(p, store, at, on) {
   close();
   const s = itemSales(salesRows(), salesWeeks(), p.plu, store), n = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en');
@@ -29,12 +29,12 @@ export function showSales(p, store, at, on) {
   let body = `<p>${salesRows().length ? 'This item is not in the products list, so there are no sales for it.' : 'The sales have not loaded yet. Try again in a moment.'}</p>`;
   if (s && !s.rank) body = `<p>No sales in any store lately (${salesWhen()}).</p>`;
   else if (s) {
-    const days = on && on.holds ? on.holds / s.units * 7 : 0;
+    const two = on && topOf(on.ids).has(p.id), days = on && on.holds ? on.holds / s.units * 7 : 0;
     body = `${s.stores ? `<div class="sl-avg"><b>Average store</b> This store doesn't sell it. These are the ${s.stores === 1 ? 'sales of the one store that does' : `average sales of the ${s.stores} stores that do`}.</div>` : ''}<div class="sl-big"><div><b>${n(s.units)}</b><span>sold a week</span></div><div><b>$${n(s.money)}</b><span>a week</span></div></div>
       ${row('Sales rank', `No. ${s.rank} of ${s.of}`, `in ${esc(s.group)}`)}
       ${row('Share of sales', `${(s.share * 100).toFixed(1)}%`, `of ${esc(s.group)}`)}
       ${on ? row('On this shelf now', `${on.block.f} facing${on.block.f > 1 ? 's' : ''}`, days ? `lasts about ${days >= 14 ? `${Math.round(days / 7)} weeks` : `${Math.max(1, Math.round(days))} day${days >= 1.5 ? 's' : ''}`}` : '') : ''}
-      <div class="sl-best">Facings: <b>${most(p.id)}</b> <small>${p.top && most(p.id) > 1 ? `top 10% of ${esc(p.sub || p.cat)} in all stores` : p.sub === 'Eggs' ? 'eggs always get 1' : `only the top 10% of ${esc(p.sub || p.cat)} get 2`}</small></div>`;
+      ${on ? `<div class="sl-best">By sales: <b>${two ? '2 facings' : '1 facing'}</b> <small>${two ? `one of the top 10% of ${esc(kindOf(p))} on these shelves` : p.sub === 'Eggs' ? 'eggs always get 1' : `only the top 10% of ${esc(kindOf(p))} on these shelves get 2`}</small></div>` : ''}`;
   }
   const y = yearOf(p.plu), m = salesMonths().map(x => monthName(x, 'short'));
   const per = s && s.stores ? m.map((_, i) => Math.round(avgOf(y ? y[4].map(l => l[i]) : []))) : y && y[4][store];

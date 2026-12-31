@@ -157,12 +157,10 @@ export const goodId = plu => 'u' + plu;
 export const avgOf = (units, money) => { const on = units.flatMap((u, i) => (u > 0 ? [money ? money[i] : u] : [])); return on.length ? on.reduce((a, b) => a + b, 0) / on.length : 0; };
 // known: id -> product already offered on planograms, by PLU (they keep their id, photo and size).
 export function toProducts(items, known = () => null) {
-  const rows = items.filter(r => r[0] && r[1] && !HIDE.test(r[2])), brand = brandsOf(rows.map(r => r[1])), alike = {};
-  rows.forEach(r => { const avg = avgOf(r[4], r[5]); if (avg > 0) (alike[r[2] + '|' + r[3]] ||= []).push(avg); });
-  Object.values(alike).forEach(l => l.sort((a, b) => a - b));
+  const rows = items.filter(r => r[0] && r[1] && !HIDE.test(r[2])), brand = brandsOf(rows.map(r => r[1]));
   return rows.map(([plu, name, cat, sub, units, money]) => {
-    const old = known(plu), avg = avgOf(units, money), near = alike[cat + '|' + sub] || [];
-    const sales = { units, avg, top: near.length - near.lastIndexOf(avg) <= Math.ceil(near.length / 10) }; // top: in the best 10% of its subcategory, at least one. These get 2 facings
+    const old = known(plu), avg = avgOf(units, money);
+    const sales = { units, avg };
     if (old) return { id: old.id, cat, sub, ...sales, plu };
     return { id: goodId(plu), plu, name, brand: brand(name), cat, sub, ...sales, ...sizeOf(plu, name, cat, sub) };
   });
