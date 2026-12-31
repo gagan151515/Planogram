@@ -1129,7 +1129,7 @@ h1{font-size:50px;color:var(--acc)}
 .cpy-key{display:inline-block;width:13px;height:13px;border:2px solid var(--red);background:rgba(210,85,46,.16);border-radius:3px;vertical-align:-2px}
 .cpy-r{display:flex;flex-direction:column;gap:12px;min-height:0}.cpy-ns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cpy-n{background:var(--paper);border-radius:12px;padding:9px 12px}.cpy-n span,.cpy-n small{display:block;font-size:12.5px;color:var(--mut)}.cpy-n b{font-size:19px;font-variant-numeric:tabular-nums}.cpy-n i .ic{width:14px;height:14px;color:var(--mut)}
-.cpy-how{font-size:13.5px;line-height:1.45}.cpy-how summary{cursor:pointer;color:var(--acc);font-weight:600}.cpy-how ol{margin:8px 0 6px 20px}.cpy .af-mine{margin:0}
+.cpy-how{font-size:13.5px;line-height:1.45}.cpy-q{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.cpy-q p{margin:0}.cpy-how ol{margin:6px 0 0 20px}.cpy .af-mine{margin:0}
 .cpy-t{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px}.cpy-t>*{flex:none}.cpy-t .seg-tg{align-self:flex-start}
 .cpy table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.cpy th{position:sticky;top:0;background:#fff;z-index:1;text-align:left;color:var(--mut);font-weight:500;padding:4px 6px;border-bottom:1px solid var(--line)}.cpy td{padding:5px 6px;border-bottom:1px solid var(--soft)}.cpy .r{text-align:right;white-space:nowrap}.cpy td i{color:var(--mut);font-style:normal}
 .cpy-i{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--soft)}.cpy-i img{width:34px;height:38px;object-fit:contain;flex:none}.cpy-i b{display:block;font-size:13px;font-weight:600}.cpy-i small{font-size:12.5px;color:var(--mut)}

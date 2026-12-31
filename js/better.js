@@ -99,8 +99,8 @@ const hereOf = (p, s, store) => (carried(p, store) ? `${usd(s.here[store])} here
 const said = (p, s, store) => (s ? `${usd(s.avg)} a week in an average store, ${hereOf(p, s, store)}. No. ${s.no} of ${s.of} in ${esc(p.sub || p.cat)}` : 'No sales in any store in the last 2 months');
 const HOW = () => `<b>How this works</b><p>Items are ranked by <b>sales $ a week in an average store</b>: the ${esc(salesWhen())}, from every store that sold the item, divided by the number of those stores.</p>
   <p>Only items that fit the space, belong on these shelves, sold last month and have no place in this store yet are offered. Seasonal items are left out.</p><p>What a new item will sell in this store is an <b>estimate</b>.</p>`;
-const help = '<button class="bt-q" data-how aria-label="How this works" aria-expanded="false" title="How this works">?</button>';
-const bindHelp = box => $('[data-how]', box).addEventListener('click', e => { const h = $('.bt-how', box); h.hidden = !h.hidden; e.currentTarget.setAttribute('aria-expanded', !h.hidden); });
+export const help = '<button class="bt-q" data-how aria-label="How this works" aria-expanded="false" title="How this works">?</button>';
+export const bindHelp = box => $('[data-how]', box).addEventListener('click', e => { const h = $('.bt-how', box); h.hidden = !h.hidden; e.currentTarget.setAttribute('aria-expanded', !h.hidden); });
 
 let close = () => {};
 // The list beside a product (swap: true) or an empty spot (gone: the product that was just taken off it, if any).

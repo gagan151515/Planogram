@@ -1,6 +1,6 @@
 // Copy to a store: a planogram of one store on the shelves of another. Shows both, the numbers and what stays off, before anything
 // changes. The copy goes on the other shelves unsaved: that screen has Undo, and only its Save button keeps it. The rules are in js/fitplan.js.
-import { findStore, state, widthOf, P, goodsReady, goodsState, yearOf } from './data.js';
+import { findStore, state, widthOf, P, goodsReady, goodsState, yearOf, salesMonths } from './data.js';
 import { partsOf, scalePlan, itemsOn, spaceOf, catOf } from './fitplan.js';
 import { SCOPE_NAME, carried } from './goods.js';
 import { drawShelves } from './placed.js';
@@ -12,6 +12,8 @@ import { esc, $, $$, toast, clone } from './util.js';
 import { icon } from './icons.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
+import { help, bindHelp } from './better.js';
+import { monthName } from './sales.js';
 
 const count = (n, one) => `${n.toLocaleString('en')} ${one}${n === 1 ? '' : 's'}`, money = v => '$' + Math.round(v).toLocaleString('en');
 // Sales $ of 12 months in a store. One that never sold it: the average of the stores that did.
@@ -55,6 +57,9 @@ export function copyScreen(node, route) {
     const lists = { off: had.filter(x => off.has(x.id)).map(x => row(x, WHY[off.get(x.id)](x.id))), less: less.map(x => row(x, `${x.f} facings, now ${r.facings[x.id]}. ${sells(x.id)}`)), alien: kept.filter(x => notHere(x.id)).map(x => row(x, `${to.name} does not carry it yet`)) };
     const bigger = cap[1] >= cap[0], dupes = r.off.filter(x => x.why === 'else').length, now = own.size;
     const secsNow = part.secs.map((s, d) => ({ w: s.w, shelves: s.shelves.map((sh, i) => ({ h: sh.h, w: sh.w, blocks: r.blocks[d][i] })) }));
+    const months = salesMonths(), full = m => `${monthName(m)} ${m.slice(0, 4)}`, rest = had.filter(x => sold(x.id) && !(yearOf(P[x.id].plu)[5][no] > 0)).length, none = had.filter(x => !sold(x.id)).length;
+    const dataUsed = !months.length ? 'the sales did not load, so products are not ranked by sales. Reload the page to try again.' : `sales in dollars at ${esc(to.name)}, ${full(months[0])} to ${full(months.at(-1))}, for ${had.length - rest - none} of the ${count(had.length, 'product')}.${rest ? ` For the ${count(rest, 'product')} it did not sell: the average of the stores that did.` : ''}${none ? ` ${count(none, 'product')} ${none === 1 ? 'has' : 'have'} no sales in any store.` : ''}`;
+    const open = $('.bt-how', card) && !$('.bt-how', card).hidden;
     card.innerHTML = `<div class="cpy-hd"><div><h2>Copy ${esc(from.title)}</h2><div class="mut">Nothing changes until you press Save.</div></div>
         <div class="cpy-to"><div class="seg-tg" role="group" aria-label="Store to copy to">${others.map(s => `<button data-to="${s.id}" class="${s === to ? 'on' : ''}" aria-pressed="${s === to}" ${parts[s.id].length ? '' : `disabled title="No shelves for ${SCOPE_NAME[scope]} yet"`}>${esc(s.name.replace(/^LFM /, ''))}</button>`).join('')}</div>
         <select class="field" data-part aria-label="Shelves to copy to">${parts[to.id].map(p => `<option value="${esc(p.id)}" ${p === part ? 'selected' : ''}>${esc(p.title)} (${size(p)})</option>`).join('')}</select></div></div>
@@ -63,7 +68,8 @@ export function copyScreen(node, route) {
         <section><h3>How it will look in ${esc(to.name)} <span class="mut">${esc(part.title)}, ${size(part)}</span></h3><div class="cpy-v" data-v="b">${drawShelves(lookAt(to, part, secsNow))}</div></section></div>
       <div class="cpy-r"><div class="cpy-ns">${tile('Shelf length', ft(cap[0]), ft(cap[1]), bigger ? 'More room than now' : `${pct(cap[1] / cap[0])} of the room`)}${tile('Products', had.length, kept.length, off.size ? `${off.size} stay off${dupes ? `, ${dupes} already in the store` : ''}` : 'All of them')}${tile('Facings', facings(had.map(x => x.f)), facings(kept.map(x => r.facings[x.id])), less.length ? `${count(less.length, 'product')} with fewer` : 'None fewer')}
           <div class="cpy-n"><span>Sales kept</span><b>${all ? pct(had.filter(x => !off.has(x.id) || off.get(x.id) === 'else').reduce((t, x) => t + sold(x.id), 0) / all) : '–'}</b><small>of the sales of these products in ${esc(to.name)}</small></div></div>
-        <details class="cpy-how"><summary>How is this worked out?</summary><ol><li>Each category keeps its share of the shelf space.</li><li>If a category has too little room, its slower sellers go down to 1 facing. The best-selling third keeps 2.</li><li>If that is not enough, its slowest sellers stay off.</li><li>Everything keeps its order and its height on the shelves as far as it fits.</li></ol><p class="mut">Sales are the 12 months in ${esc(to.name)}. For a product it never sold: the average of the stores that did.</p></details>
+        <div class="cpy-how"><div class="cpy-q"><p><b>Data used:</b> ${dataUsed}</p>${help}</div>
+          <div class="bt-how" ${open ? '' : 'hidden'}><b>How the copy is worked out</b><ol><li>Each category keeps its share of the space. If milk has 60% of the big cooler, it gets about 60% of the small one.</li><li>If a category is short of room, slower sellers go down to 1 facing. The best-selling third keeps 2.</li><li>If that is not enough, the slowest sellers stay off. You see which ones and why in the list below.</li></ol><p>Everything keeps its order and its height on the shelves as far as it fits.</p></div></div>
         ${alien.length ? `<label class="af-mine"><input type="checkbox" data-mine ${mineOnly ? 'checked' : ''}> Leave out the ${count(alien.length, 'product')} ${esc(to.name)} does not carry</label>` : ''}
         <div class="cpy-t"><table><thead><tr><th>Category</th><th class="r">Space</th><th class="r">Products</th><th class="r">Facings</th></tr></thead><tbody>${cats.map(x => `<tr><td>${esc(x.c)}</td><td class="r">${pct(x.wa)} <i>→</i> ${pct(x.wb)}</td><td class="r">${x.a.length} <i>→</i> ${x.b.length}</td><td class="r">${x.fa} <i>→</i> ${x.fb}</td></tr>`).join('')}</tbody></table>
         <div class="seg-tg" role="group" aria-label="What changes">${[['off', 'Stay off'], ['less', 'Fewer facings'], ['alien', 'Not carried']].map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${l} ${lists[k].length}</button>`).join('')}</div>
@@ -77,6 +83,7 @@ export function copyScreen(node, route) {
     $$('[data-to]', card).forEach(b => b.addEventListener('click', () => { to = findStore(b.dataset.to); part = guess(to); draw(`[data-to="${to.id}"]`); }));
     $('[data-part]', card).addEventListener('change', e => { part = parts[to.id].find(p => p.id === e.target.value); draw('[data-part]'); });
     $$('[data-tab]', card).forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; draw(`[data-tab="${tab}"]`); }));
+    bindHelp(card); if (open) $('[data-how]', card).setAttribute('aria-expanded', true);
     if (focus) $(focus, card).focus({ preventScroll: true });
     const m = $('[data-mine]', card), sure = $('[data-sure]', card), ok = $('[data-ok]', card);
     if (m) m.addEventListener('change', () => { mineOnly = m.checked; draw('[data-mine]'); });
