@@ -206,6 +206,13 @@ export function facingsBySales(ids, room, soldOf, most = () => 24) {
     if (next) { f[next]++; left -= P[next].w; } else if (can.length) times++; else return f;
   }
 }
+// With 2 facings at most a category can run out of products: then it gets no more shelves than it can fill, and the others get them.
+// GUESS: shelves of 4 ft.
+export function capped(cats, scope) {
+  const wide = {};
+  PIDS.forEach(id => { if (sold(id) > 0) { const k = keyOf(P[id].cat, P[id].sub, scope); wide[k] = (wide[k] || 0) + P[id].w * most(id); } });
+  return cats.map(c => ({ ...c, max: Math.max(1, Math.min(c.max || Infinity, Math.floor((wide[c.key] || 0) / (121.92 * TARGET)))) }));
+}
 // Fill shelves that each have a category (js/share.js). slots: [{ s: section, sh: shelf, key, lies }], in order. taken: products that
 // already have a place. Only empty shelves are filled, each with its own category: the best sellers that fit, every product in one spot.
 // drinks: keys of drinks from the dry aisles that go along (DRINK_CATS).
@@ -272,10 +279,10 @@ const helpText = () => `<ul>
   <li><b>Which items:</b> everything any of our stores sold (${esc(salesWhen())}) that belongs on these shelves and has no place in this store yet. An item this store doesn't carry can come up too.</li>
   <li><b>Which go first:</b> top sellers of all stores, not of this store or of a brand. For each item: the average sales $ of the stores that sell it.</li>
   <li><b>If not everything fits:</b> the lowest sellers stay off.</li>
-  <li><b>Where:</b> every section gets one category and keeps it. The more a category sells, the more sections it gets, side by side. Small categories share a section. You can change the category of each section first. In a section it goes by brand, tall items low. Every item has one spot.</li>
+  <li><b>Where:</b> every section gets one category and keeps it. The more a category sells, the more sections it gets, side by side. Small categories share a section. In a section it goes by brand, tall items low. Every item has one spot.</li>
   <li><b>Facings:</b> the lowest third of each category gets 1, all others 2. Eggs get 1. Add more by hand.</li>
   <li><b>Drinks:</b> pop, juice and water only go in a cooler when you tick them. On a cooler endcap they are ticked already.</li>
-  <li><b>Shelves by sales:</b> how many shelves a category gets follows this store's own sales $. The items on them are picked as above.</li></ul>`;
+  <li><b>Shelves by sales:</b> how many shelves a category gets follows this store's own sales $, but never more than it has items for. See the percentages, give a category more or fewer shelves and move the blocks under "See or change the shelves". The items on them are picked as above.</li></ul>`;
 export const autoFillHelp = () => dialog(`<h2>How does Auto-fill decide?</h2><div class="af-help">${helpText()}</div><div class="foot"><span></span><button class="pill ac" data-x>OK</button></div>`, (d, close) => $('[data-x]', d).addEventListener('click', close));
 
 export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, defCats, scope, store }) {
@@ -308,10 +315,9 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
     <div class="af-mode">
       <label><input type="radio" name="afs" value="retail" checked> <b>Retail rules</b> <span class="mut">· brand blocks down the shelves, tall items low, fills empty sections</span></label>
       <label><input type="radio" name="afs" value="simple"> Simple fill <span class="mut">· shelf by shelf, left to right</span></label>
-      ${shared ? `<label><input type="radio" name="afs" value="sales"> Shelves by sales <span class="mut">· each category gets shelves by its share of this store's sales, only ${SCOPES[part].toLowerCase()} items</span></label>
-      <a class="af-plan" href="#/store/${esc(st.id)}/sales/${part}/${esc(location.hash.split('/').slice(3).join('/'))}" data-plan>See or change the shelves</a>` : ''}
+      ${shared ? `<label><input type="radio" name="afs" value="sales"> Shelves by sales <span class="mut">· each category gets shelves by its share of this store's sales, only ${SCOPES[part].toLowerCase()} items</span></label>` : ''}
     </div>
-    <div data-secs hidden><b style="font-size:14px">Which category in which section?</b><div class="af-secs"></div><div class="mut af-none"></div></div>
+    ${shared ? `<div><a class="pill soft af-plan" href="#/store/${esc(st.id)}/sales/${part}/${esc(location.hash.split('/').slice(3).join('/'))}" data-plan>See or change the shelves</a> <span class="mut" style="font-size:14px">Percentages, plus and minus, blocks to move</span></div>` : ''}
     <b style="font-size:14px">Shelves</b>
     <div class="af-mode">
       <label><input type="radio" name="afm" value="keep" ${empty ? '' : 'checked'}> Keep what's there, fill the empty space</label>
@@ -322,7 +328,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
     // one category to a section. Not on an endcap or an island: that is one section with everything
     const ticked = () => $$('[data-cat]:checked', d).map(x => x.dataset.cat), apart = flow != null && secs.length > 1;
     let sets = [], split = []; // the categories to share out, and what each section gets: keys, or null = more of what is on it
-    const setOf = id => (sets.find(c => c.has(P[id])) || { key: kindOf(P[id]) }).key, nameOf = k => sets.find(c => c.key === k).label;
+    const setOf = id => (sets.find(c => c.has(P[id])) || { key: kindOf(P[id]) }).key;
     const share = () => {
       const ks = ticked(), subs = ks.length === 1 ? choices(offered, part, ks[0]).filter(c => c.sub) : []; // one main category: by its subcategories
       sets = subs.length ? subs : ks.map(k => C[k]);
@@ -330,19 +336,9 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       const list = sets.map(c => { const l = offered.filter(p => c.has(p) && may(p) && !taken.has(p.id)); return { key: c.key, cat: (l[0] || {}).cat, sales: l.reduce((t, p) => t + (p.avg || .001), 0), max: Math.max(1, Math.floor(l.reduce((t, p) => t + p.w * most(p.id), 0) / room)) }; }).filter(c => c.sales);
       const open = secs.map(s => over || s.shelves.every(sh => !sh.blocks.length)), plan = list.length ? sectionsFor(list, open.filter(Boolean).length) : [];
       split = open.map(o => (o ? plan.shift() || [] : null));
-      drawSecs();
-    };
-    const drawSecs = () => {
-      $('[data-secs]', d).hidden = !apart || bySales() || !sets.length;
-      if (!apart) return;
-      $('.af-secs', d).innerHTML = split.map((keys, i) => { const one = keys && keys.length === 1 && keys[0], own = keys ? keys.map(nameOf).join(', ') : 'More of what is on it';
-        return `<label title="${esc(own)}"><b>${esc(secs[i].name || i + 1)}</b><select data-sec="${i}" aria-label="Category of section ${i + 1}">${one ? '' : `<option value="">${esc(own || 'Nothing')}</option>`}${sets.map(c => `<option value="${esc(c.key)}"${c.key === one ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>`; }).join('');
-      const on = new Set(split.flatMap(k => k || [])), no = split.every(k => !k) ? [] : sets.filter(c => !on.has(c.key));
-      $('.af-none', d).textContent = no.length ? `No section for: ${no.map(c => c.label).join(', ')}` : '';
-      $$('[data-sec]', d).forEach(x => x.addEventListener('change', () => { if (x.value) split[x.dataset.sec] = [x.value]; drawSecs(); $(`[data-sec="${x.dataset.sec}"]`, d).focus(); }));
     };
     const sum = () => {
-      $('[data-which]', d).hidden = bySales(); share();
+      $('[data-which]', d).hidden = bySales();
       if (bySales()) { $('[data-afsum]', d).textContent = $('[name=afm]:checked', d).value === 'clear' ? 'Empties these shelves first' : 'Only the empty shelves are filled'; $('[data-ok]', d).disabled = false; return; }
       const ks = ticked();
       const n = ks.reduce((t, k) => t + free(k).length, 0);
@@ -359,7 +355,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
     $('[data-x]', d).addEventListener('click', close);
     $('[data-ok]', d).addEventListener('click', () => {
       if (bySales()) {
-        const more = drinks(), rows = salesOf(salesRows(), store, part, more), plan = planOf(st, part, rows);
+        const more = drinks(), rows = capped(salesOf(salesRows(), store, part, more), part), plan = planOf(st, part, rows);
         const here = secs.flatMap(s => s.shelves.map(sh => ({ s, sh }))), at = new Map(plan.slots.map((x, i) => [x.sh, plan.tiles[i]]));
         // shelves that don't take part in the store's plan are shared out on their own, and so are shelves that get drinks too: the plan has none
         const own = !more.length && here.every(x => at.has(x.sh)) ? null : tilesFor(rows, here.length);
@@ -379,6 +375,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       const pool = clear ? elsewhere : placed;
       const all = ks.flatMap(k => offered.filter(p => C[k].has(p) && may(p) && !pool.has(p.id)).map(p => p.id)
         .sort((a, b) => (P[a].brand || '').localeCompare(P[b].brand || '') || P[a].name.localeCompare(P[b].name)));
+      if (apart) share();
       hist.push();
       const old = new Set(clear ? [] : secs.flatMap(sec => sec.shelves.flatMap(sh => sh.blocks)));
       if (clear) secs.forEach(sec => sec.shelves.forEach(sh => { sh.blocks = []; }));
@@ -396,6 +393,8 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
           const list = at.map(i => secs[i]), used = new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))));
           const keys = split[at[0]] || [...new Set(list.flatMap(s => s.shelves.flatMap(sh => sh.blocks.filter(b => P[b.id]).map(b => setOf(b.id)))))];
           go(list, all.filter(id => !used.has(id) && keys.includes(setOf(id))));
+          // small categories that share a section: each in one piece on every shelf
+          if (keys.length > 1) list.forEach(s => s.shelves.forEach(sh => { if (bare.has(sh)) sh.blocks.sort((a, b) => keys.indexOf(setOf(a.id)) - keys.indexOf(setOf(b.id))); }));
         });
         if (flow) keepApart(secs, setOf);
       }

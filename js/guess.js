@@ -7,7 +7,6 @@ const valOf = (o, f) => f === 'W' ? o.w : f === 'D' ? o.d : f === 'len' ? runLen
 export const NAMES = { len: 'length', dep: 'depth', n: 'number of sections', secW: 'section width', shelves: 'shelves', shelfH: 'shelf gap', a: 'one end', b: 'other end', W: 'width', D: 'depth', dryL: 'dry on top length', dryD: 'dry on top depth', dryN: 'dry shelves', dryH: 'dry shelf gap' };
 
 function fieldsOf(it) {
-  if (it.kind === 'coldcap') return []; // from the maker's catalogue
   if (it.kind === 'entrance') return ['len'];
   if (isBend(it)) return ['len', 'dep', 'a', 'b', 'shelves', 'shelfH'];
   if (it.kind === 'corner') return ['len', 'dep', 'shelves'];
@@ -18,6 +17,7 @@ function fieldsOf(it) {
 function known(st, it) {
   const id = st && st.id;
   if (hasDry(it) && it.sure) return { dryN: it.sure.shelves - 1, dryH: it.sure.shelfH }; // checked before the dry shelves had their own sizes
+  if (it.kind === 'coldcap') return { len: 4 * FT };
   if (it.kind === 'aisle') return ['s3', 's4', 's5'].includes(id) && !isBend(it) && lookOf(it) !== 'freezer' ? { secW: 4 * FT } : {};
   if (id === 's4' && it.kind === 'cooler') return { secW: 2.5 * FT };
   if (id === 's3' && lookOf(it) === 'case') return { n: 9, secW: 4 * FT };

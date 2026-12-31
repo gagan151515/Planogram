@@ -1,8 +1,9 @@
 // Shelves by sales, one page per store with Cooler, Dry and Frozen apart: how many shelves each category gets from the
 // store's sales, and a tile for every shelf that can be dragged, swapped, changed or taken off. The rules are in js/share.js.
-import { findStore, state, persist, widthOf, goodsReady, goodsState, yearRows } from './data.js';
-import { SCOPES, salesOf, planOf, countOf, oneMore, oneLess, shareOut, openAfter } from './share.js';
-import { fillByPlan } from './autofill.js';
+import { P, findStore, state, persist, widthOf, goodsReady, goodsState, yearRows } from './data.js';
+import { SCOPES, keyOf, salesOf, planOf, countOf, oneMore, oneLess, shareOut, openAfter } from './share.js';
+import { short } from './goods.js';
+import { fillByPlan, keepApart, capped } from './autofill.js';
 import { placedIn } from './fixtures.js';
 import { saveArchive } from './storage.js';
 import { editorBase } from './editors.js';
@@ -13,8 +14,6 @@ import { nav } from './app.js';
 
 // Two shades each and the ink on them. The name is on every tile, so a colour may come back.
 const HUES = [['#c5d5df', '#dfe8ee', '#2c4657'], ['#d0dbbb', '#e6ecd9', '#3f5426'], ['#eed39c', '#f8e6c4', '#6b4a0c'], ['#e6c1b8', '#f3dcd6', '#6b1f1f'], ['#d8cbe3', '#ebe3f1', '#4b3563'], ['#bfdcd6', '#dceeea', '#1f5049']];
-const SHORT = { 'Milk & Cream': 'Milk', 'Yogurt & Yogurt Drinks': 'Yogurt', 'Dip, Spread & Sauce': 'Dips', 'Dairy Alternatives': 'Dairy alt.', 'Meat Alternatives & Tofu': 'Tofu', 'Pasta & Noodles & Wraps': 'Noodles', 'Prepared Meal': 'Meals', 'Other Chilled Dairy': 'Other dairy', 'Chilled drinks': 'Drinks', 'Vegetable & Fruit': 'Veg & fruit', 'Baked Goods & Waffles': 'Waffles', 'Canned, Dried & Pickled': 'Canned', 'Pasta, Noodles & Grains': 'Pasta', 'Oil, Vinegar & Cooking Wine': 'Oil', 'Snacks Plain & Salty': 'Salty', 'Snacks Sweet': 'Sweets' };
-const short = n => SHORT[n] || n;
 const filled = {}; // store and part -> what a fill took off, for Undo fill until the page is closed
 
 export function salesScreen(node, route) {
@@ -24,7 +23,7 @@ export function salesScreen(node, route) {
   let cats = [], plan = null, look = {};
   const base = editorBase(node, st, 'the shelves by sales', () => st.salesPlan || {}, v => { if (Object.keys(v).length) st.salesPlan = v; else delete st.salesPlan; });
   node.innerHTML = topbar([['Home page', '#/'], [st.name, `#/store/${st.id}`], ['Shelves by sales']], `<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
-  <div class="card sbs"><div class="sbs-hd"><div><h2>Shelves by sales</h2><div class="mut">${esc(st.name)}, ${what} items only. Share of 12 months of sales = share of the shelves.</div></div>
+  <div class="card sbs"><div class="sbs-hd"><div><h2>Shelves by sales</h2><div class="mut">${esc(st.name)}, ${what} items only. Share of 12 months of sales = share of the shelves. A category without enough items for its share gets fewer.</div></div>
     <div class="sbs-ctl"><div class="seg-tg" role="group" aria-label="Part of the store">${Object.entries(SCOPES).map(([k, l]) => `<button data-scope="${k}" class="${k === scope ? 'on' : ''}" aria-pressed="${k === scope}">${l}</button>`).join('')}</div><span>Shelves to share out <b class="sbs-n" data-n></b></span></div></div>
     <div class="sbs-body mut">Loading the sales…</div></div>`;
   bindNav(node, nav);
@@ -115,6 +114,7 @@ export function salesScreen(node, route) {
         const was = slots.map(x => [x.sh, x.sh.blocks]);
         slots.forEach(x => { x.sh.blocks = []; });
         const r = fillByPlan(slots.map((x, i) => ({ s: x.s.src, sh: x.sh, key: tiles[i], lies: x.u.lies })), scope, placedIn(st, widthOf));
+        picked.forEach(u => keepApart(u.secs, id => keyOf(P[id].cat, P[id].sub, scope)));
         const put = JSON.stringify(slots.map(x => x.sh.blocks)), live = () => new Set(planOf(st, scope, cats).units.flatMap(u => u.secs.flatMap(s => s.shelves)));
         const can = () => { const now = live(); return was.every(([sh]) => now.has(sh)) && JSON.stringify(was.map(([sh]) => sh.blocks)) === put; }; // changed since: too late to undo
         filled[memo] = { can, undo: () => can() && (was.forEach(([sh, b]) => { sh.blocks = b; }), true) };
@@ -144,7 +144,7 @@ export function salesScreen(node, route) {
   addEventListener('keydown', base.key);
   goodsReady.then(() => {
     if (!node.isConnected) return;
-    cats = salesOf(yearRows(), no, scope);
+    cats = capped(salesOf(yearRows(), no, scope), scope);
     if (!cats.length) { $('.sbs-body', node).textContent = goodsState === 'error' ? 'The sales could not be loaded. Check your internet and reload the page.' : `There are no ${what} sales for this store in the products list yet.`; return; }
     // Coolers and freezers: one colour per main category, in two shades. Dry: every category its own.
     const mains = [...new Set(cats.map(c => c.cat))], nth = {};

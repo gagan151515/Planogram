@@ -15,6 +15,7 @@ import { adviceScreen } from './advice.js';
 import { topScreen } from './topsell.js';
 import { layoutScreen } from './layout.js';
 import { salesScreen } from './bysales.js';
+import { copyScreen } from './copyplan.js';
 import { pricesScreen } from './prices.js';
 import { addRail, markRail } from './rail.js';
 
@@ -42,6 +43,7 @@ function parse() {
     if (parts[2] === 'cooler') return { name: 'cooler', store: parts[1], no: +parts[3] || 0 };
     if (parts[2] === 'multideck') return { name: 'multideck', store: parts[1], no: +parts[3] || 0 };
     if (parts[2] === 'sales') return { name: 'sales', store: parts[1], scope: parts[3] || 'cooler', from: parts.slice(4).join('/') }; // from: the shelves it was opened from
+    if (parts[2] === 'copy') return { name: 'copy', store: parts[1], scope: parts[3] || '', from: parts.slice(4).join('/') };
     if (parts[2] === 'layout') {
       // #/store/s3/layout/open/<layout>: a layout sent as a link. Shorten the address, so a reload does not open it again.
       // .../layout/photos/<set>.<key> adds a set of store photos and leaves the layout alone.
@@ -62,7 +64,7 @@ function parse() {
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen };
+const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen };
 
 // Back goes one page up, as the path at the top shows it: not to the side, door or aisle that was open before. Only
 // Products or the promo endcap, opened from inside a store, go back to that spot in the store (kept for a reload).

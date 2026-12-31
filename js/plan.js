@@ -31,7 +31,7 @@ export const KINDS = {
   cooler: { label: 'Cooler', unit: 'Door', n: 5, secW: 2.5 * FT, dep: 3 * FT, shelves: 5, shelfH: 40.1, v: false },
   multideck: { label: 'Multideck', unit: 'Bay', n: 1, secW: 8 * FT, dep: 3 * FT, shelves: 5, shelfH: 27.9, v: true },
   endcap: { label: 'Endcap', len: 4 * FT, dep: 2 * FT, v: false },
-  coldcap: { label: 'Cooler endcap', len: 187.5, dep: 91, v: false, face: 'b' }, // HALO LF18HS-M01 spec sheet: 1875 x 910 x 2060 mm
+  coldcap: { label: 'Cooler endcap', len: 4 * FT, dep: 91, v: false, face: 'b' }, // 4 ft is what the stores asked for; the depth is from a larger HALO model until theirs is known
   checkout: { label: 'Checkout', len: 6 * FT, dep: 3 * FT, v: true },
   entrance: { label: 'Entrance', len: 8 * FT, dep: 1 * FT, v: false },
   corner: { label: 'Corner shelf', len: 4 * FT, dep: 4 * FT, v: false, shelves: 5, at: 'tl', front: 'straight' },
@@ -510,7 +510,10 @@ export function buildStore(st, src) {
   run('cooler', st.cooler.doors, doors, { zone: 'Chilled' });
   run('multideck', st.multideck.sides.A, bays);
   const before = st.plan ? endcapsOf(st.plan) : [];
-  const ends = endcapsOf(plan).map(it => (st.ends || [])[before.findIndex(o => o.id === it.id)] || null);
+  const ends = endcapsOf(plan).map(it => {
+    const rec = (st.ends || [])[before.findIndex(o => o.id === it.id)] || null;
+    return rec && it.kind === 'coldcap' ? { ...rec, sides: { A: rec.sides.A.map(s => ({ ...s, w: it.len })) } } : rec; // its shelves are as wide as it is on the layout
+  });
   const islands = Object.fromEntries(Object.entries(st.islands || {}).filter(([id]) => plan.items.some(it => it.id === id && it.kind === 'box')));
   return { plan, aisles, doors, bays, ends, islands };
 }
@@ -519,6 +522,17 @@ const countBlocks = secs => secs.reduce((t, s) => t + s.shelves.reduce((u, sh) =
 // Shelves with more than fits. Products may cross sections on an aisle or a fridge, not between doors or on an endcap.
 const countOver = (aisles, doors, bays, ends, widthOf) => [...aisles.flatMap(a => [a.sides.A, a.sides.B, ...Object.values(a.ends || {}).map(e => e.sides.A)]), ...doors.map(d => [d]), bays, ...(ends || []).map(e => e ? e.sides.A : [])].reduce((t, l) => t + overRows(l, widthOf), 0);
 const onIslands = l => countBlocks(Object.values(l || {}).flatMap(r => Object.values(r.sides).flat()));
+// Cooler endcaps were 187.5 cm (a HALO model) until the stores asked for 4 ft. One nobody confirmed at the old size gets
+// narrower around its middle. Its products all stay, also the ones that are too many now.
+export function narrowCoolers(st) {
+  let changed = false;
+  [st.plan, st.planDraft].forEach(p => p && p.items.forEach(it => {
+    if (it.kind !== 'coldcap' || !near(it.len, 187.5) || it.sure && it.sure.len) return;
+    it[it.v ? 'y' : 'x'] += (it.len - KINDS.coldcap.len) / 2; it.len = KINDS.coldcap.len; changed = true;
+  }));
+  if (changed && st.plan) endcapsOf(st.plan).forEach((it, i) => { const rec = it.kind === 'coldcap' && (st.ends || [])[i]; if (rec) rec.sides.A[0].w = it.len; });
+  return changed;
+}
 // What making this layout final would do to the planograms.
 export function changes(st, plan, widthOf) {
   const b = buildStore(st, plan), now = allSecs(st.aisles, st.cooler.doors, st.multideck.sides.A, st.ends), next = allSecs(b.aisles, b.doors, b.bays, b.ends);

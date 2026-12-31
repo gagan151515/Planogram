@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf, openAfter, sectionsFor } from '../js/share.js';
 import { runsOf, placeRow } from '../js/flow.js';
-import { keepApart, fillByPlan, facingsBySales, fillBare, stackOf, fillSecs, fillRetail, pickForShelves } from '../js/autofill.js';
+import { keepApart, fillByPlan, facingsBySales, fillBare, stackOf, fillSecs, fillRetail, pickForShelves, capped } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
 const row = (cat, sub, sales) => ['1', 'x', cat, sub, [1, 0], sales, 1];
@@ -127,4 +127,10 @@ test('after a fill the shelves it was for open: where it was started from, or th
   assert.equal(openAfter([aisle, wall]), '');
   assert.equal(openAfter([aisle]), 'aisle/1/B');
   assert.equal(openAfter([wall], 'aisle/3'), 'multideck/2');
+});
+
+test('a category gets no more shelves than it has products for', () => {
+  for (let i = 0; i < 12; i++) { P['cp' + i] = { id: 'cp' + i, name: 'cp' + i, cat: 'Cap', sub: 'c', w: 10, h: 20, avg: 5 }; PIDS.push('cp' + i); }
+  const cats = [{ key: 'Cap|c', cat: 'Cap', sales: 900 }, { key: 'Cap|none', cat: 'Cap', sales: 100 }];
+  assert.deepEqual(capped(cats, 'cooler').map(c => c.max), [2, 1]);
 });

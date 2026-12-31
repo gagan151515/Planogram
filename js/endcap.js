@@ -6,8 +6,9 @@ import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
 import { loadLibrary, saveSize } from './products.js';
-import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay, flowZoom, wheelZoom, setUndo, sendOff, showBar } from './util.js';
+import { esc, $, $$, toast, history, clone, dialog, drag, makeGhost, el, localDay, setUndo, sendOff, showBar } from './util.js';
 import { topbar, bindNav } from './ui.js';
+import { capZoom, zoomCtl } from './capzoom.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
 import { photoOf, photoAspect, ensurePhotos } from './photos.js';
@@ -45,7 +46,6 @@ export function endcapScreen(node) {
   }
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
   const sent = new Set();  // History entries sent just now: Undo after sending brings the endcap back as a new one, the sent one stays as it is
-  let zoom = null;         // px width of one endcap; null = fit to screen
   const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { if (sent.has(v.endcap.archId)) delete v.endcap.archId; S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) setUndo(u, hist.size); });
   let unsaved = false;      // changed since the last Save (shown on the Save button)
   const drawSave = () => {
@@ -63,10 +63,10 @@ export function endcapScreen(node) {
   <div class="card ec-main">
     <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><button class="pill sm" data-clear title="Take everything off and start with an empty endcap">${icon('trash-2')} Clear</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
-      <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
+      <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('')}</div></div>
       <div class="ec-missing card" hidden></div>
     </div>
-    <div class="zoom-ctl"><button data-z="-1" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">${icon('minus')}</button><button data-zfit title="Fit both endcaps on screen">Fit</button><button data-z="1" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">${icon('plus')}</button></div>
+    ${zoomCtl()}
   </div>
   <div class="tb-handle" aria-hidden="true"></div>
   <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-spread2 title="Spread items evenly so no shelf hangs over">${icon('move-horizontal')} Spread evenly</button></div>`;
@@ -287,7 +287,7 @@ export function endcapScreen(node) {
     const was = !box.hidden;
     box.hidden = !miss.length;
     $('.ec-main', node).classList.toggle('has-miss', !!miss.length);
-    if (was !== !box.hidden) requestAnimationFrame(() => { if (zoom == null || Math.abs(zoom - fitW()) < 40) fit(); });
+    if (was !== !box.hidden) requestAnimationFrame(zoomer.refit);
     if (!miss.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<div class="mh"><b>Not on the endcap</b><span class="tag">${miss.length}</span></div><div class="mut" style="font-size:12px;margin:2px 0 8px">${miss.every(isSign) ? 'Drag the sign holder onto a shelf, or press +.' : 'Marked End Cap in the form, and the sign holders. Drag onto a shelf, or press +.'}</div>
       <div class="ml">${miss.map(it => { const s = srcOf(it); return `<div class="mi${isSign(it) ? ' misign' : ''}" data-key="${esc(it.key)}" title="${esc(it.name)}">${isSign(it) ? '<span class="ph sgn"></span>' : s ? `<img src="${s}" alt="">` : '<span class="ph"></span>'}<span class="nm">${esc(it.name)}<small class="mut">${esc(it.size || '')}</small></span><button data-add aria-label="Add ${esc(it.name)}" title="Put on the shelf with the most room">${icon('plus')}</button></div>`; }).join('')}</div>`;
@@ -366,11 +366,6 @@ export function endcapScreen(node) {
 
   // ---------- keyboard ----------
   const onKey = e => {
-    if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '_', '0'].includes(e.key)) {
-      e.preventDefault(); // like Google Slides: zoom the endcaps, not the page
-      if (e.key === '0') toFit(); else zoomBy(e.key === '-' || e.key === '_' ? 1 / 1.4 : 1.4);
-      return;
-    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return; }
     if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable=true]')) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); removeSel(); }
@@ -434,54 +429,8 @@ export function endcapScreen(node) {
   };
   addEventListener('mousemove', onMouse, { passive: true });
 
-  // ---------- zoom (Ctrl + scroll, like Google Slides), scroll, and drag to move around ----------
-  // Sizes inside an endcap are in cqw (% of its width), so zooming just changes the endcap's width.
-  const GAP = .3; // gap between the two endcaps, as a share of one endcap's width
-  const fitW = () => Math.max(120, Math.min((stage.clientWidth - 48) / (2 + GAP), (stage.clientHeight - 40 - 98 - ec.shelves.length * 12) / (ec.shelves.length * ecShelfH() / ec.w)));
-  function applyZoom(u, cx, cy) {
-    // keep the point under the mouse (or the middle of the view) in place while zooming
-    const sr = stage.getBoundingClientRect();
-    if (cx == null) { cx = sr.left + stage.clientWidth / 2; cy = sr.top + stage.clientHeight / 2; }
-    const u0 = $('.ec-unit', node), r0 = u0.getBoundingClientRect();
-    const fx = (cx - r0.left) / (r0.width || 1), fy = (cy - r0.top) / (r0.height || 1);
-    zoom = u;
-    $$('.selbar').forEach(x => x.remove());
-    $$('.ec-unit', node).forEach(n => { n.style.width = u + 'px'; });
-    $('.ec-gap', node).style.width = (u * GAP) + 'px';
-    const r1 = u0.getBoundingClientRect();
-    stage.scrollLeft += r1.left + fx * r1.width - cx;
-    stage.scrollTop += r1.top + fy * r1.height - cy;
-    $('[data-zfit]', node).textContent = Math.abs(u - fitW()) < 1 ? 'Fit' : Math.round(u / fitW() * 100) + '%';
-  }
-  const clampZ = u => Math.max(fitW() * .5, Math.min(fitW() * 6, u));
-  const zoomer = flowZoom((f, cx, cy) => { const u = zoom * f; applyZoom(clampZ(u), cx, cy); if (clampZ(u) !== u) return 0; });
-  const zoomBy = zoomer.by;
-  const fit = () => { zoomer.stop(); applyZoom(fitW()); };
-  const toFit = () => { zoomer.stop(); zoomBy(fitW() / zoom); };
-  stage.addEventListener('scroll', () => $$('.selbar').forEach(x => x.remove()), { passive: true });
-  // Ctrl + scroll (and trackpad pinch, which the browser sends as Ctrl + scroll) zooms; plain scroll scrolls.
-  const onWheel = e => {
-    if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault(); // stop the browser zooming the whole page
-    const sr = stage.getBoundingClientRect();
-    const inside = e.clientX >= sr.left && e.clientX <= sr.right && e.clientY >= sr.top && e.clientY <= sr.bottom;
-    zoomBy(wheelZoom(e), inside ? e.clientX : null, inside ? e.clientY : null);
-  };
-  addEventListener('wheel', onWheel, { passive: false });
-  $$('[data-z]', node).forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.z > 0 ? 1.4 : 1 / 1.4)));
-  $('[data-zfit]', node).addEventListener('click', toFit);
-  // hold and drag anywhere that is not a product to move around (also with the middle mouse button)
-  stage.addEventListener('pointerdown', e => {
-    if ((e.button !== 0 && e.button !== 1) || e.target.closest('.it,.ec-sign,.hd')) return;
-    if (e.button === 1) e.preventDefault();
-    const x0 = e.clientX, y0 = e.clientY, l0 = stage.scrollLeft, t0 = stage.scrollTop;
-    let moved = false;
-    const mv = ev => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) { moved = true; stage.classList.add('panning'); } stage.scrollLeft = l0 - (ev.clientX - x0); stage.scrollTop = t0 - (ev.clientY - y0); };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); stage.classList.remove('panning'); if (!moved && sel) { sel = null; draw(); } };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  });
-  const onResize = () => { if (zoom == null || Math.abs(zoom - fitW()) < 2) fit(); };
-  addEventListener('resize', onResize);
+  const zoomer = capZoom(node, () => ec, { skip: '.it,.ec-sign,.hd', onMove: () => $$('.selbar').forEach(x => x.remove()), onTap: () => { if (sel) { sel = null; draw(); } } });
+  const { fit } = zoomer;
 
   // double-click a sign holder to type on it (on the stage, since a click redraws the items)
   let lastTap = { key: null, t: 0 };
@@ -814,5 +763,5 @@ export function endcapScreen(node) {
     toast([add && `${add} added`, gone && `${gone} taken off`, upd && `${upd} updated`].filter(Boolean).join(' · ') || 'Nothing changed');
   }
 
-  return { leave() { zoomer.stop(); const sm = $('.sheet-menu'); if (sm) sm.remove(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); removeEventListener('wheel', onWheel); removeEventListener('mousemove', onMouse); $$('.selbar').forEach(x => x.remove()); } };
+  return { leave() { zoomer.leave(); const sm = $('.sheet-menu'); if (sm) sm.remove(); removeEventListener('keydown', onKey); removeEventListener('mousemove', onMouse); $$('.selbar').forEach(x => x.remove()); } };
 }
