@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { state, persist } from './data.js';
 import { esc, $, $$, toast, dialog, localDay } from './util.js';
 import { loadPics, picUrl, ownCode } from './sitepics.js';
-import { topbar, bindNav } from './ui.js';
+import { topbar, bindNav, askSave } from './ui.js';
 import { nav } from './app.js';
 
 const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return localDay(d); };
@@ -105,12 +105,12 @@ export function ideasScreen(node, route = {}) {
       });
     });
   };
-  $('.id-add', node).addEventListener('submit', e => {
-    e.preventDefault();
+  const add = () => {
     const t = $('[data-t]', node).value.trim(); if (!t) return;
     ideas().unshift({ id: 'i' + Date.now(), title: t, note: '', remind: $('[data-d]', node).value || '', done: false, added: localDay() });
     $('[data-t]', node).value = ''; save(); draw();
-  });
+  };
+  $('.id-add', node).addEventListener('submit', e => { e.preventDefault(); add(); });
   draw();
   if (route.pics) loadPics(route.pics).then(([{ idea }]) => {
     const x = ideas().find(i => i.id === idea);
@@ -123,5 +123,15 @@ export function ideasScreen(node, route = {}) {
     const x = ideas().find(i => i.id === id);
     if (x && !x.pics) ownCode(set).then(code => { if (code) { x.pics = code; save(); draw(); } });
   }
-  return {};
+  const typing = () => { const a = document.activeElement, x = a.dataset.ed && ideas().find(i => i.id === a.closest('.id-row').dataset.id); return !!x && a.textContent.trim() !== (x[a.dataset.ed] || ''); };
+  const fresh = () => !!$('[data-t]', node).value.trim();
+  return {
+    dirty: () => fresh() || typing(),
+    guard(go) {
+      if (typing()) document.activeElement.blur(); // saves it
+      if (!fresh()) return true;
+      askSave('your new idea', add, () => { $('[data-t]', node).value = ''; }, go);
+      return false;
+    },
+  };
 }
