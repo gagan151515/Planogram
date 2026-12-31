@@ -8,7 +8,7 @@ import { topbar, bindNav } from './ui.js';
 import { editorBase } from './editors.js';
 import { nav } from './app.js';
 import { planSvg, fitPlan } from './planmap.js';
-import { loadPics, picsStrip } from './sitepics.js';
+import { loadPics, picsStrip, ownCode } from './sitepics.js';
 import { loadItemPics } from './itempics.js';
 import { DRAW_KINDS, DRAW_TYPES, cornersOf, boxOf, shapeIn, outlinePath, changeCorner, bulge, drawPath, drawLen, drawPoints, thin } from './shapes.js';
 import { emptyShelves } from './placed.js';
@@ -18,6 +18,9 @@ import { KINDS, LOOKS, OPEN_TOP, openTop, lookOf, runOf, isBend, hasDry, dryLen,
 
 const UKEY = 'planogram.unit', NKEY = 'planogram.comments';
 const PAD = 26;
+
+// Photo sets that come on by themselves for signed-in staff, without a link (ownCode in js/sitepics.js).
+const SETS = { s1: 'pics4' };
 
 export function layoutScreen(node, route) {
   const st = findStore(route.store);
@@ -864,7 +867,7 @@ export function layoutScreen(node, route) {
     try { next = readPlan(await linkText(code), st); }
     catch (e) { toast('That link does not hold a store layout', 'ac'); return; }
     if (!node.isConnected) return;
-    const use = () => { open(next); base.save(true); toast('The new draft is in. Move things around, then press Save draft.'); };
+    const use = () => { open(next); base.save(true); if (st.photos) usePics(st.photos); /* the photos go by fixture, so match them again */ toast('The new draft is in. Move things around, then press Save draft.'); };
     if (!st.planDraft && !st.plan) { use(); return; }
     dialog(`<h2>Replace the layout you have now?</h2><div class="mut" style="margin:6px 0 10px">${esc(st.name)} already has ${st.planDraft ? 'a saved draft' : 'a final layout'}. ${st.planDraft ? 'The layout from the link would take its place.' : 'The layout from the link would open as a new draft. The store map stays as it is.'}</div>
       <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Keep mine</button><button class="pill ac" data-ok>${icon('check')} Use the new one</button></span></div>`, (d, close) => {
@@ -950,6 +953,7 @@ export function layoutScreen(node, route) {
   base.leave = () => { zoomer.stop(); gliding = 0; removeEventListener('wheel', onWheel); if (writing) writing.finish(); ro.disconnect(); if (pics) pics.destroy(); if (itemPics) itemPics.destroy(); leave0(); };
   drawNotes(); panel();
   if (route.photos || st.photos) usePics(route.photos || st.photos, !!route.photos);
+  else if (SETS[st.id]) ownCode(SETS[st.id]).then(code => { if (code && node.isConnected && !st.photos) { st.photos = code; persist(); usePics(code); } });
   if (route.open) setTimeout(() => openLink(route.open));
   return base;
 }

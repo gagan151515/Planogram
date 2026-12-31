@@ -19,7 +19,7 @@ export function photoBytes(code, file) {
   return m ? fetchLocked(m[1], file, m[2]) : Promise.reject(new Error('not a photo link'));
 }
 
-// The code of a set that holds sales figures, without a link: it is in the set too, locked with the key of a store's photos,
+// The code of a set (sales figures, or a store's photos), without a link: it is in the set too, locked with the key of a store's photos,
 // which only signed-in staff have. '' when no store has photos.
 export async function ownCode(name) {
   for (const { photos } of state().stores) {
