@@ -58,7 +58,7 @@ export function endcapScreen(node) {
   const commit = () => { persist(); unsaved = true; drawSave(); };
   const srcOf = it => (P[it.id] && P[it.id].src) || photoOf(it);
 
-  node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
+  node.innerHTML = topbar([['Home page', '#/'], ['Endcap']],
     `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
     <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><button class="pill sm" data-clear title="Take everything off and start with an empty endcap">${icon('trash-2')} Clear</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>

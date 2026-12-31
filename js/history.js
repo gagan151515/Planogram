@@ -36,7 +36,7 @@ export function historyScreen(node) {
   const S = state();
   let tab = 'endcap', list = null, openId = null, zoomer = null;
   const dropZoom = () => { if (zoomer) zoomer.leave(); zoomer = null; };
-  node.innerHTML = topbar([['Planogram', '#/'], ['History']], '') + `
+  node.innerHTML = topbar([['Home page', '#/'], ['History']], '') + `
   <div class="card hist">
     <div class="hist-l"><h2 class="hist-t">Sent endcaps</h2><div class="hist-list"><div class="mut">Loading…</div></div></div>
     <div class="hist-r"><div class="mut hist-empty">Pick one on the left to see it.</div></div>

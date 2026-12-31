@@ -40,7 +40,7 @@ export function layoutScreen(node, route) {
   base.save = quiet => { st.planDraft = clone(plan); saveBase(true); if (!quiet) toast('Draft saved ✓'); status(); };
   base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; if (!line()) dsel = null; if (shaping && shaping !== 'store' && shaping !== sel) shaping = null; corner = 0; drawNotes(); draw(); panel(); }, () => base.markDirty());
 
-  node.innerHTML = topbar([['Home page', '#/'], [st.name, `#/store/${st.id}`], ['Layout']],
+  node.innerHTML = topbar([['Planogram', '#/plans'], [st.name, `#/store/${st.id}`], ['Layout']],
     `<button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><label class="pill lay-open">${icon('download')} Open layout file<input type="file" accept=".json,application/json" data-open></label><button class="pill" data-copy title="Copies every measurement and note, to paste in a message to Claude">${icon('copy')} Copy for Claude</button><button class="pill" data-save>${icon('save')} Save draft <span class="dirty dirty-dot" style="display:none"></span></button><button class="pill dk" data-final>${icon('check')} Make final</button>`) + `
   <div class="card map-card lay-card">
     <div class="lay-add"><span class="mut">Add</span>${ADD.map(([k, l]) => `<button class="chip" data-add="${k}" aria-label="Add ${l.toLowerCase()}" aria-describedby="lay-prev">${l}</button>`).join('')}</div>

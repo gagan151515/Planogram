@@ -74,7 +74,7 @@ async function showPics(box, code) {
 }
 
 export function ideasScreen(node, route = {}) {
-  node.innerHTML = topbar([['Planogram', '#/'], ['Future ideas']], '') + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Future ideas']], '') + `
   <div class="card ideas">
     <div class="id-head"><div><h2>Future ideas</h2><div class="mut">Things we agreed to bring in later. Set a date and it comes back to remind you.</div></div></div>
     <form class="id-add"><label class="t">New idea<input class="field" data-t autocomplete="off" maxlength="200"></label><label>Remind me on<input class="field" type="date" data-d></label><button class="pill ac">${icon('plus')} Add</button></form>
