@@ -103,6 +103,9 @@ export const help = '<button class="bt-q" data-how aria-label="How this works" a
 export const bindHelp = box => $('[data-how]', box).addEventListener('click', e => { const h = $('.bt-how', box); h.hidden = !h.hidden; e.currentTarget.setAttribute('aria-expanded', !h.hidden); });
 
 let close = () => {};
+// How the list is ranked. The choice stays until the page is loaded again.
+const RANKS = { like: 'Most alike', cat: 'Best in category', any: 'Best of all that fit' };
+let picked = 'like';
 // The list beside a product (swap: true) or an empty spot (gone: the product that was just taken off it, if any).
 export function showBetter(ed, cfg, at, { swap, gone } = {}) {
   close();
@@ -113,15 +116,18 @@ export function showBetter(ed, cfg, at, { swap, gone } = {}) {
   const taken = c.placed(); if (gone) taken.add(gone.id);
   const kinds = like ? new Set([kindOf(like)]) : kindsAt(sec, at.i), ok = pool(c.scope(at.i), taken).filter(o => fitsOn(o.p, sh, room, lies));
   const first = o => (like && nounOf(o.p) === nounOf(like) ? 2 : 0) + (o.s.stores >= PROVEN); // yogurt for yogurt, then what sells in more than one store
-  const near = ok.filter(o => kinds.has(kindOf(o.p))).sort((a, b) => first(b) - first(a)), other = ok.filter(o => !kinds.has(kindOf(o.p))), name = [...kinds].map(k => k.split('|').pop()).join(', ');
+  const mine = ok.filter(o => kinds.has(kindOf(o.p))), other = ok.filter(o => !kinds.has(kindOf(o.p))), alike = mine.slice().sort((a, b) => first(b) - first(a)), name = [...kinds].map(k => k.split('|').pop()).join(', ');
+  const ranks = Object.keys(RANKS).filter(k => (k !== 'like' || like) && (k !== 'cat' || kinds.size)), rank = () => (ranks.includes(picked) ? picked : ranks[0]);
   let n = 5;
   const box = el(`<div class="card bt" role="dialog" aria-label="${old ? 'Exchange ' + esc(old.name) : 'What fits here'}"><div class="sl-hd"><b>${old ? 'Exchange' : gone ? 'Fill the empty space' : 'What fits here'}</b><span>${help}<button data-x aria-label="Close">${icon('x')}</button></span></div>
     <div class="bt-how" hidden>${HOW()}</div>
     ${like ? `<div class="bt-now">${pic(like)}<div><small>${old ? 'On the shelf now' : 'Taken off'}</small><b>${esc(like.name)}</b><span>${said(like, s0, store)}</span></div></div>` : ''}
-    <div class="mut">${Math.floor(room)} cm of space. Best sellers that fit, ${like ? 'the most alike first' : name ? `${esc(name)} first` : 'any kind'}:</div>${old && s0 && ok.length && !ok.some(o => o.s.avg > s0.avg) ? '<div class="sl-best">Keep it: nothing that fits here sells more.</div>' : ''}<div class="bt-list"></div></div>`);
+    <div class="mut">${Math.floor(room)} cm of space. <span data-say></span></div>${ranks.length > 1 ? `<div class="seg-tg bt-rank" role="group" aria-label="How to rank">${ranks.map(k => `<button data-rank="${k}">${RANKS[k]}</button>`).join('')}</div>` : ''}${old && s0 && ok.length && !ok.some(o => o.s.avg > s0.avg) ? '<div class="sl-best">Keep it: nothing that fits here sells more.</div>' : ''}<div class="bt-list"></div></div>`);
   const row = o => { const d = o.s.avg - (s0 ? s0.avg : 0), f = blockOf(o.p, sh, room, lies).f; return `<div class="bt-row">${pic(o.p)}<div><b>${esc(o.p.name)}</b><span>${hereOf(o.p, o.s, store)} · No. ${o.s.no} of ${o.s.of} in ${esc(o.p.sub || o.p.cat)}</span>${listed(o.p, store)}</div><div class="bt-n"><b>${usd(o.s.avg)}</b><small>a week, average</small>${like ? `<em class="${d < 0 ? 'dn' : 'up'}">${d < 0 ? '−' : '+'}${usd(Math.abs(d))}</em>` : ''}</div><button class="pill sm" data-put="${o.p.id}" title="Goes on with ${f} facing${f > 1 ? 's' : ''}">${old ? 'Exchange' : 'Add'}</button></div>`; };
   const draw = () => {
-    const list = $('.bt-list', box), a = near.slice(0, n), r = other.slice(0, Math.max(0, n - a.length));
+    const k = rank(), list = $('.bt-list', box), a = (k === 'any' ? ok : k === 'cat' ? mine : alike).slice(0, n), r = k === 'any' ? [] : other.slice(0, Math.max(0, n - a.length));
+    $('[data-say]', box).textContent = k === 'like' ? 'The same type of item first, then by sales:' : k === 'cat' ? `Best sellers in ${name}:` : 'Best sellers of every kind that fits:';
+    $$('[data-rank]', box).forEach(x => { const on = x.dataset.rank === k; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
     list.innerHTML = (a.map(row).join('') + (r.length ? `<h4>${a.length ? 'Other kinds that fit' : 'Nothing of the same kind is left. Other kinds that fit'}</h4>` + r.map(row).join('') : '') || '<p class="mut">Nothing that fits is left to place.</p>') + (ok.length > n ? '<button class="pill sm" data-more>Show more</button>' : '');
   };
   draw(); bindHelp(box);
@@ -130,13 +136,15 @@ export function showBetter(ed, cfg, at, { swap, gone } = {}) {
   const spot = $(old ? `.blk[data-key="${at.si}:${at.i}:${at.bi}"]` : `.shf[data-loc="${at.si}:${at.i}"]`, cfg.root), r = spot.getBoundingClientRect(), w = box.offsetWidth;
   if (old) spot.classList.add('hint');
   box.style.left = Math.max(80, r.right + 14 + w < innerWidth ? r.right + 14 : r.left - w - 14) + 'px';
-  box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, r.top - 60)) + 'px';
+  const settle = () => { box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, r.top - 60)) + 'px'; }; // again when it gets longer, or its end is below the screen
+  settle(); $('[data-how]', box).addEventListener('click', settle);
   const off = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target)) close(); }, evs = ['pointerdown', 'keydown', 'wheel', 'hashchange'];
   close = () => { box.remove(); spot.classList.remove('hint'); evs.forEach(k => removeEventListener(k, off, true)); close = () => {}; };
   evs.forEach(k => addEventListener(k, off, true));
   box.addEventListener('click', e => {
     if (e.target.closest('[data-x]')) return close();
-    if (e.target.closest('[data-more]')) { n += 15; return draw(); }
+    if (e.target.closest('[data-more]')) { n += 15; draw(); return settle(); }
+    const by = e.target.closest('[data-rank]'); if (by) { picked = by.dataset.rank; n = 5; draw(); $('.bt-list', box).scrollTop = 0; return settle(); }
     const go = e.target.closest('[data-put]'); if (!go) return;
     const p = P[go.dataset.put]; close();
     exchange(ed, c, at, old, blockOf(p, sh, room, lies), gone);
