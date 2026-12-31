@@ -11,6 +11,7 @@ test('only real sends without an entry count as lost', () => {
   assert.deepEqual(lostSends(mails, [entry(1, T + 60e3)]).map(m => m.id), [`outbox:${T + 18 * 60e3}`]);
   assert.equal(lostSends(mails, [entry(T, T), entry(T + 18 * 60e3, T + 18 * 60e3, { hidden: true })]).length, 0, 'a deleted one does not come back');
   assert.equal(lostSends([mail(T)], [entry(1, T, { status: 'draft' })]).length, 1);
+  assert.equal(lostSends([mail(T, { kind: 'planogram' })], []).length, 0, 'a store planogram is not an endcap');
 });
 
 test('an endcap is rebuilt as the email listed it, with the sign in its place', () => {
