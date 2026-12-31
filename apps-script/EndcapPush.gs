@@ -36,7 +36,7 @@ const EMAILS = {
 };
 
 function setup() {
-  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'push').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('push').timeBased().everyMinutes(1).create();
   push(true);
 }

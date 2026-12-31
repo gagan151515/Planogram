@@ -11,7 +11,6 @@
  *     name it Products, and paste this whole file over the sample code. Save. (It uses the secret from the other file.)
  *  3. At the top pick the function "setupProducts" and click Run. It takes a minute or two.
  * After that it looks at the report every morning. Click Run on "pushProducts" any time to send straight away.
- * If you ever run "setup" in the other file again, run "setupProducts" again too, because "setup" clears all timers.
  */
 const REPORT_ID = 'PASTE_LBOSS_WEEKLY_REPORT_ID';
 const REPORT_NAMES_TAB = 'LFM Grocery PLU by Store Report (LBoss Data)'; // A description, B PLU, from row 7
