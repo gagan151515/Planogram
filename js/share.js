@@ -50,6 +50,7 @@ export function sectionsFor(cats, n) {
   let m; // sections for the small ones
   for (;;) {
     m = !big.length ? n : small.length ? Math.max(1, Math.round(small.reduce((t, c) => t + c.sales, 0) / T * n)) : 0;
+    if (small.length) m = Math.max(m, n - big.reduce((t, c) => t + (c.max || n), 0)); // the big ones can't fill the rest
     if (big.length <= n - m) break;
     small.unshift(big.pop());
   }

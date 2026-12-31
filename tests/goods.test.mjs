@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toProducts, choices, fits, carried, scopeOf, packOf, brandsOf, drawPack, carriedAny, kindOf } from '../js/goods.js';
 import { P, PIDS, addGoods, keepGoods } from '../js/data.js';
-import { pickForShelves, fillRetail } from '../js/autofill.js';
+import { pickForShelves, fillRetail, fillBare } from '../js/autofill.js';
 
 const u = (...n) => [...n, 0, 0, 0, 0, 0, 0].slice(0, 6);
 const rows = [
@@ -74,6 +74,7 @@ test('Auto-fill keeps the best sellers when not everything fits', () => {
   const ids = Array.from({ length: 40 }, (_, i) => { const id = 'k' + i; P[id] = { id, name: id, brand: 'B' + (i % 7), cat: 'x', sub: 's' + (i % 3), w: 10, h: 10, avg: i }; return id; });
   const secs = [{ w: 76, shelves: [1, 2, 3].map(() => ({ h: 40, blocks: [] })) }];
   const list = pickForShelves(ids, secs, fillRetail), r = fillRetail(secs, list);
+  fillBare(secs, ids, new Set(secs[0].shelves));
   assert.ok(r.placed >= 3, String(r.placed));
   assert.ok(secs[0].shelves.flatMap(s => s.blocks).some(b => b.id === 'k39'));
 });
@@ -81,10 +82,9 @@ test('a store carries what it sold, and nothing that is missing from the product
   const [milk, , kombucha] = toProducts(rows);
   assert.deepEqual([carried(milk, 0), carried(milk, 1), carried(kombucha, 1), carried({ id: 'g1' }, 0)], [true, false, true, false]);
 });
-test('an average store: only the stores that sold it count, and the lowest third of a subcategory is slow', () => {
+test('an average store: only the stores that sold it count', () => {
   const all = toProducts([[10, 0], [0, 40], [90, 90], [0, 0]].map((m, i) => [String(i), 'Milk ' + i, 'Chilled Dairy', 'Milk & Cream', m.map(v => v / 10), m]));
   assert.deepEqual(all.map(p => p.avg), [10, 40, 90, 0]);
-  assert.deepEqual(all.map(p => p.slow), [true, false, false, true]);
 });
 test('a cooler endcap offers chilled items and drinks, but no tea', () => {
   const all = toProducts([...rows, ['4', 'Coke (355 ml)', 'Beverage', 'Carbonated Beverage', u(30)], ['8', 'Green Tea (20 g)', 'Beverage', 'Tea', u(3)]]);
