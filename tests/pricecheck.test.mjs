@@ -90,3 +90,9 @@ test('Too few credits: nothing is asked of a store; stopped: it stops', async ()
   const v = world([item(1)], () => { v.check.status = 'stopped'; return { Status: 'queued' }; });
   assert.equal(await v.go(), 'stopped'); assert.equal(v.saved.length, 0);
 });
+
+test('The unit beside a price: LFM\'s own, est. through an average weight, unsure when a pack hides the count', async () => {
+  const { per } = await import('../js/pricecalc.js'), lb = { size: 1, unit: 'lb' };
+  assert.deepEqual([per(lb), per({ size: 170, unit: 'g' }), per({ size: 1, unit: 'each' }), per({ size: 3, unit: 'ct' })], ['/lb', '/170 g', ' each', '/3 ct']);
+  assert.deepEqual([per(lb, { unit: 'g' }), per(lb, { unit: 'each' }), per({ size: 4, unit: 'ct' }, { unit: 'pack' }), per({ size: 1, unit: 'pack' }, { unit: 'pack' })], ['/lb', '/lb est.', ' unit unsure', '/pack']);
+});
