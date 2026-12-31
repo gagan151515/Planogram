@@ -10,6 +10,7 @@ import { libFor, factsOf, typedSize } from './products.js';
 import { esc, $, $$, dialog, sendOff, plain, wordsOf } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
+import { q as ask } from './planhelp.js';
 
 // Row: see js/suggest.js. Figures are lists in store order (s1…s6).
 const PLU = 0, NAME = 1, CAT = 2, SUB = 3, UNITS = 4, TIP = 9;
@@ -64,7 +65,7 @@ export function itemsScreen(node) {
     <div class="it-bar">${itemTabs('list')}
       <label class="it-find">${icon('search')}<input id="it-q" type="search" placeholder="Search name or PLU" aria-label="Search name or PLU" value="${esc(view.q)}"></label>
       <button class="pill flat" data-h="yes" aria-haspopup="dialog"></button>
-      <button class="pill flat" data-h="no" aria-haspopup="dialog"></button>
+      <button class="pill flat" data-h="no" aria-haspopup="dialog"></button>${ask('pl-items')}
       <div class="it-sum"></div>
     </div>
     <div class="it-chips" role="group" aria-label="Filters and sorting that are on" hidden></div>

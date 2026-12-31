@@ -12,6 +12,7 @@ import { RUN, LIP } from './placed.js';
 import { autoFillDialog, autoFillHelp } from './autofill.js';
 import { sendPlanDialog } from './plansend.js';
 import { nav } from './app.js';
+import { q } from './planhelp.js';
 import { findEnd, setShelves, COLD } from './ends.js';
 import { findFixture, placedIn, aisleItem, setAbove } from './fixtures.js';
 import { spotsOf } from './finder.js';
@@ -163,7 +164,7 @@ export function aisleScreen(node, route, ctx = {}) { // ctx.find: a product to p
   const clrWhat = () => (dry ? 'the dry shelves' : isle ? 'the cooler' : 'the freezers');
   const partTabs = split ? `<div class="seg-tg part-tg" role="group" aria-label="Which shelves"><button data-part="" class="${dry ? '' : 'on'}" aria-pressed="${!dry}">${icon('snowflake')} ${ice ? 'Freezer <span data-kindpct="0"></span>' : 'Cheese'}</button><button data-part="dry" class="${dry ? 'on' : ''}" aria-pressed="${dry}">${ice ? icon('shopping-bag') + ' Dry <span data-kindpct="1"></span>' : 'Dry on top'}</button></div>` : '';
   const sideTabs = isle || cold || iceEnd ? '' : one ? promoTabs(false) : isMd || isCool || !a.sides.B.length ? '' : `<div class="seg-tg" role="group" aria-label="Side of the aisle">${['A', 'B'].map(s => `<button data-side="${s}" class="${s === side ? 'on' : ''}" aria-pressed="${s === side}">${icon(s === 'A' ? 'panel-left' : 'panel-right')} Side ${s}</button>`).join('')}</div>`;
-  const switches = `<span class="marks"><button class="sw-row" role="switch" data-mark="kinds" title="Name the category under the products, on the edge of every shelf"><i class="sw-tg"></i>Categories</button><button class="sw-row" role="switch" data-mark="no" title="Highlight the products on these shelves that this store doesn't carry" hidden><i class="sw-tg"></i>Not carried here <b></b></button></span>`;
+  const switches = `<span class="marks"><button class="sw-row" role="switch" data-mark="kinds" title="Name the category under the products, on the edge of every shelf"><i class="sw-tg"></i>Categories</button><button class="sw-row" role="switch" data-mark="no" title="Highlight the products on these shelves that this store doesn't carry" hidden><i class="sw-tg"></i>Not carried here <b></b></button>${q('pl-marks')}</span>`;
   node.innerHTML = topbar([['Planogram', '#/plans'], [st.name, `#/store/${st.id}`], [title]],
     `${partTabs}${sideTabs}<button class="pill" data-better aria-pressed="false" title="What a planogram designer would change here, by sales">${icon('lightbulb')} Suggestions</button><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-send title="See the PDF the store will get, then email it" aria-label="Preview and send">${icon('send')}<span> Preview &amp; send</span></button><button class="pill dk" data-save>${icon('save')} Save <span class="dirty dirty-dot" style="display:none"></span></button>`) + `
   <div class="card ed-card">

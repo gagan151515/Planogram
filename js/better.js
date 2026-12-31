@@ -120,7 +120,7 @@ export function showBetter(ed, cfg, at, { swap, gone } = {}) {
   if (goodsState !== 'ready' || !salesRows().length) { if (!gone) toast('The sales have not loaded yet. Try again in a moment', 'ac'); return; }
   if (!old && room < 4) { if (!gone) toast('This shelf is full. Click a product to exchange it'); return; }
   const taken = c.placed(); if (gone) taken.add(gone.id);
-  const kinds = like ? new Set([kindOf(like)]) : kindsAt(sec, at.i), ok = pool(c.scope(at.i), taken).filter(o => fitsOn(o.p, sh, room, lies));
+  const kinds = like ? new Set([kindOf(like)]) : kindsAt(sec, at.i), sc = c.scope(at.i), ok = pool(like && sc === 'cooler' && fits(like, 'drinks') ? 'drinks' : sc, taken).filter(o => fitsOn(o.p, sh, room, lies));
   const first = o => (like && nounOf(o.p) === nounOf(like) ? 2 : 0) + (o.s.stores >= PROVEN); // yogurt for yogurt, then what sells in more than one store
   const mine = kinds.size ? ok.filter(o => kinds.has(kindOf(o.p))) : ok, alike = mine.slice().sort((a, b) => first(b) - first(a)), name = [...kinds].map(k => k.split('|').pop()).join(', ');
   const rank = () => (like ? picked : 'cat');

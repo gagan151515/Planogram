@@ -7,6 +7,7 @@ import { loadSales, monthName } from './sales.js';
 import { esc, $, $$, plain, wordsOf, bars } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
+import { q as ask } from './planhelp.js';
 
 const PAGE = 50, sum = l => l.reduce((a, b) => a + b, 0);
 const many = v => Math.round(v).toLocaleString('en');
@@ -21,7 +22,7 @@ export function topScreen(node) {
     </div>
     <div class="it-bar ad-kinds"><span class="mut">Rank by</span>
       <div class="seg-tg" role="group" aria-label="Rank by"><button data-by="units">Units sold</button><button data-by="money">Sales $</button></div>
-      <button class="pill flat" data-steady>${icon('check')} Steady sellers only</button>
+      <button class="pill flat" data-steady>${icon('check')} Steady sellers only</button>${ask('pl-top')}
     </div>
     <div class="ad-say"></div>
     <div class="it-wrap fix ad tps"><table><thead><tr><th class="tp-no">Rank</th><th class="pic">Picture</th><th>Description</th><th class="ad-n">Units a month<small>average</small></th><th class="ad-n">Sales a month<small>average</small></th><th class="ad-n">Units in 12 months</th><th class="ad-n">Sales in 12 months</th><th class="ad-n">Average price<small>on the shelf</small></th><th class="ad-m">Sold each month<div></div></th><th class="tp-do">Volume deal?</th></tr></thead><tbody></tbody></table>

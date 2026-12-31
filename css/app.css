@@ -324,11 +324,8 @@ h1{font-size:50px;color:var(--acc)}
 .ec-shelf{gap:0}
 .it .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
 .it .col img,.it .col .ph{width:100%;min-height:0;flex:0 1 auto;object-fit:contain;object-position:bottom}
-.selbar{position:fixed;z-index:60;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:14px;font-size:13px;white-space:nowrap;animation:pop .16s var(--out) both}
-.selbar .nm{max-width:200px;overflow:hidden;text-overflow:ellipsis;font-weight:600;padding:0 4px}
+.selbar{position:fixed;z-index:60;padding:8px 10px;border-radius:14px;font-size:13px;white-space:nowrap;animation:pop .16s var(--out) both}
 .selbar .grp{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:10px;padding:2px}
-.selbar .grp b{font-weight:500;padding:0 4px;min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
-.selbar .nm + .grp b{min-width:80px} /* room for "12 facings", so the buttons beside it never move */
 .selbar button{width:28px;height:28px;border-radius:8px;display:grid;place-items:center}
 .selbar button:hover{background:#fff}
 .selbar button[disabled]{opacity:.35;pointer-events:none}
@@ -407,7 +404,6 @@ h1{font-size:50px;color:var(--acc)}
 .ec-missing .mi button:hover{background:var(--acc);color:#fff}
 .top .badge{margin-left:4px;background:var(--acc);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;font-weight:600}
 .top .badge[hidden]{display:none}
-.selbar .szb{width:auto;padding:0 8px;font-family:'Geist Mono',monospace;font-size:12px;background:var(--soft)}
 .linkbtn{color:var(--acc);text-decoration:underline;font-size:13px;padding:0}
 .tag.dk-new{background:#e3ecdc;color:#3f5e33}.tag.dk-gone{background:var(--acc-soft);color:var(--acc)}.tag.dk-changed{background:#f6ead2;color:#8a6420}
 
@@ -826,7 +822,6 @@ h1{font-size:50px;color:var(--acc)}
 .pd-img{display:grid;place-items:center;gap:10px;min-height:340px;border-radius:14px;background:var(--paper);padding:18px}.pd-img img{max-width:280px;max-height:320px;width:auto;height:auto;object-fit:contain}
 .pd h2{margin:0 0 6px}.pd dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:18px 0 8px;font-size:15px}.pd dt{color:#6f645e}.pd dd{margin:0;font-weight:600}
 .pd-how{font-size:13px;color:#3f6b30}.pd-how.est{color:#8a5a00}.pd a{text-decoration:underline}.pd-st{margin-top:16px;font-size:14px}.pd-by{margin-top:14px;font-size:12px}
-.selbar .holds{padding:0 8px;color:#6f645e}.selbar .holds b{display:inline-block;min-width:4ch;font-weight:inherit;font-variant-numeric:tabular-nums}
 .it-wrap .c1{font-weight:500}.it-wrap .c0{width:132px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .it-wrap .c2{width:102px}.it-wrap .c3{width:122px}.it-wrap tbody{overflow-wrap:break-word}
 .it-wrap td.c2,.it-wrap td.c3{color:#6f645e}
@@ -1003,8 +998,6 @@ h1{font-size:50px;color:var(--acc)}
 @container (max-width:20px){.kindbar b{display:none}}
 .show-no .blk.newp{background:#ffe27a}
 .show-no .blk.newp::after{content:'';position:absolute;inset:0;border:calc(1.5px*var(--shade,1)) solid #c2410c;border-radius:4px;pointer-events:none;z-index:4}
-.selbar{flex-wrap:wrap}
-.selbar .why{flex:1 0 100%;contain:inline-size;white-space:normal;padding:4px 6px 2px;color:#6f645e}
 /* The arrow on the products: they slide down and the shelves take the whole screen (js/editors.js). */
 .ed-card{bottom:calc(252px - 230px*var(--down,0))}
 .tray-arrow{position:absolute;left:50%;bottom:215px;width:64px;height:32px;margin-left:-32px;border-radius:99px;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px rgba(42,31,28,.28);z-index:20}
@@ -1080,7 +1073,7 @@ h1{font-size:50px;color:var(--acc)}
 .it-wrap.tps table{min-width:1160px}.it-wrap.tps th{padding:12px}.it-wrap.tps th:nth-child(3){width:auto}.it-wrap.tps th:nth-child(6){width:92px}.it-wrap.tps .ad-n{width:92px}.it-wrap.tps th.ad-m{width:190px}.it-wrap.tps th.tp-do{width:175px}
 .it-wrap.tps .tp-no{width:62px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}.it-wrap.tps .tp-by{font-weight:700;color:var(--acc)}
 /* right-click a product: its sales in this store */
-.sl{position:fixed;z-index:80;width:290px;padding:14px 16px 16px;border-radius:16px;font-size:14px;animation:pop .16s var(--out) both}
+.sl{position:fixed;z-index:80;width:290px;max-height:calc(100vh - 16px);overflow:auto;padding:14px 16px 16px;border-radius:16px;font-size:14px;animation:pop .16s var(--out) both}
 .sl-hd{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;line-height:1.3}
 .sl-hd button{width:28px;height:28px;margin:-4px -6px 0 0;border-radius:8px;display:grid;place-items:center;flex:none}.sl-hd button:hover{background:var(--soft)}
 .sl .mut{font-size:13px;margin-top:2px}.sl p{margin-top:12px;line-height:1.4}
@@ -1272,3 +1265,20 @@ h1{font-size:50px;color:var(--acc)}
 .pr-add [hidden]{display:none}.pr-end{position:sticky;bottom:-26px;background:#fff;margin:14px -8px 0;padding:10px 8px}.pr-end .foot{margin-top:0}.pr-add .pr-err{color:var(--red);margin:0}.pr-err:not(:empty){padding-bottom:10px}
 @media (max-width:600px){.pr-new{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.screen:has(.prices) .top .actions{gap:4px}.screen:has(.prices) .top .actions .pill{padding:0 11px;min-height:36px;font-size:0;gap:0}.screen:has(.prices) .top :is(.crumb,.actions .pr-q){display:none}}
+
+/* the small box of a clicked item: name, facings and stacking, size */
+.selbar .nm{display:flex;align-items:center;gap:8px;width:0;min-width:100%;font-weight:600}.selbar .nm span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.selbar .ctl{display:flex;align-items:center;gap:6px;margin:7px 0 4px}
+.selbar .grp b{min-width:42px;text-align:center;font-size:15px;line-height:1.05;font-variant-numeric:tabular-nums}.selbar .grp small{display:block;font-size:11px;font-weight:400;color:#6f645e}
+.selbar .sub{display:flex;justify-content:space-between;align-items:center;gap:14px;line-height:1.35;font-size:12px;color:#6f645e}.selbar .sub .szb{width:auto;height:auto;display:block;padding:0;text-decoration:underline dotted;text-underline-offset:3px}
+.selbar [data-a=del]{margin-left:auto}
+.selbar .bt-q.pr-q{width:20px;height:20px;border-radius:50%}
+/* question marks on the planogram screens */
+.af-row{display:flex;align-items:center;gap:8px;margin:-4px 0 16px}.af-row .af-mine{margin:0}
+.sbs-hd h2 .pr-q{margin-left:4px;vertical-align:4px}
+.sbs th{white-space:nowrap}
+.sbs-dry{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;flex:none}.sbs-dry .af-cat{padding:5px 11px;font-size:13px}
+.marks .pr-q,.tray .pr-q,.sbs-pick .pr-q{align-self:center}
+.tray-placed[hidden]{display:none}
+.sl-avg>div{display:flex;justify-content:space-between;align-items:center}.sl-avg ul{margin:6px 0 0;padding:0;list-style:none}.sl-avg li{display:flex;justify-content:space-between;gap:10px}.sl-avg li b{display:inline;white-space:nowrap;font-weight:600}
+.sl-list{margin-top:12px;font-size:13px;line-height:1.4}.sl-list>span{display:block;color:var(--mut);margin-bottom:2px}

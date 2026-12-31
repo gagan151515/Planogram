@@ -1,12 +1,12 @@
 // Shelves by sales: every category gets the share of the shelves that it has of the store's sales.
 // Cooler, dry and frozen are worked out apart, each from its own items. No DOM here.
-// The plan of a store is st.salesPlan[scope] = { pick, tiles }. pick: ids of the shelves that take part (unitsOf), tiles: the
+// The plan of a store is st.salesPlan[scope] = { pick, tiles, drinks }. drinks: keys of dry drinks picked for the cooler. pick: ids of the shelves that take part (unitsOf), tiles: the
 // category of every shelf in order, only once someone changed one by hand. Without them the sales decide.
 import { fixturesOf, aisleItem } from './fixtures.js';
 import { endsOf } from './ends.js';
 import { islandsOf, STEPS } from './islands.js';
 import { lookOf } from './plan.js';
-import { fits, scopeOf, HIDE } from './goods.js';
+import { fits, scopeOf, HIDE, DRINK_CATS } from './goods.js';
 
 export const SCOPES = { cooler: 'Cooler', dry: 'Dry', frozen: 'Frozen' };
 // A cooler or freezer is split by subcategory, dry shelves by main category: there are too many subcategories to give each a shelf.
@@ -18,7 +18,7 @@ export function salesOf(rows, store, scope, drinks = []) {
   const m = new Map();
   rows.forEach(r => {
     if (HIDE.test(r[2]) || !(fits({ cat: r[2] }, scope) || drinks.includes(keyOf(r[2], r[3], scope))) || !(r[5][store] > 0)) return;
-    const key = keyOf(r[2], r[3], scope), e = m.get(key) || { key, cat: r[2], name: scope === 'dry' ? r[2] : r[3] === 'Beverage' ? 'Chilled drinks' : r[3] || r[2], sales: 0 };
+    const key = keyOf(r[2], r[3], scope), e = m.get(key) || { key, cat: r[2], name: scope === 'dry' ? r[2] : drinks.includes(key) ? DRINK_CATS.find(d => d.key === key).label : r[3] === 'Beverage' ? 'Chilled drinks' : r[3] || r[2], sales: 0 };
     e.sales += r[5][store]; m.set(key, e);
     if (r[3] === 'Eggs' && scope !== 'dry') { e.items = (e.items || 0) + 1; e.max = Math.ceil(e.items / 4); } // eggs get one facing each. GUESS: 4 cartons side by side on a 4 ft shelf
   });
@@ -99,6 +99,8 @@ export function planOf(st, scope, cats) {
   return { units, picked, slots, byHand, tiles: byHand ? p.tiles.map(k => (known.has(k) ? k : '')) : tilesFor(cats, slots.length) };
 }
 export const countOf = (tiles, key) => tiles.reduce((t, k) => t + (k === key), 0);
+
+export const drinksOf = (st, scope) => (scope === 'cooler' && st.salesPlan && st.salesPlan.cooler && st.salesPlan.cooler.drinks) || [];
 
 // One shelf more for a category: an empty one if there is any, else one of the category that is furthest over its share.
 // The one closest to its other shelves changes. Returns the new tiles, or null when there is nothing to take.

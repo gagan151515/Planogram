@@ -8,6 +8,7 @@ import { adviceOf } from './advise.js';
 import { esc, $, $$, plain, wordsOf, bars, sendOff } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
+import { q as ask } from './planhelp.js';
 
 const PAGE = 60, NOWHERE = 'None in the last 2 months';
 const HEAD = [['pic', 'pic', 'Picture'], ['name', '', 'Description'], ['do', '', 'What to do'], ['month', 'ad-m', 'Sold each month'], ['sales', 'ad-n', 'Sales in 12 months'], ['st', '', 'Which stores']];
@@ -35,7 +36,7 @@ export function adviceScreen(node) {
       <select class="pill flat" data-store aria-label="Store"><option value="">All stores</option>${names.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select>
       <button class="pill flat on" data-clear hidden>${icon('x')} Clear filters</button>
     </div>
-    <div class="it-bar ad-kinds">${KINDS.map(([k, l]) => `<button class="pill flat" data-kind="${k}">${l} <span></span></button>`).join('')}</div>
+    <div class="it-bar ad-kinds">${KINDS.map(([k, l]) => `<button class="pill flat" data-kind="${k}">${l} <span></span></button>`).join('')}${ask('pl-advice')}</div>
     <div class="ad-say"></div>
     <div class="it-wrap fix ad"><table><thead><tr>${HEAD.map(([k, cls, l]) => `<th class="${cls}"><button data-h="${k}" aria-haspopup="dialog"><span>${l}</span><i class="it-dir"></i>${icon('list-filter')}${k === 'month' ? '<div></div>' : ''}</button></th>`).join('')}</tr></thead><tbody></tbody></table><div class="it-none mut">Loading the sales…</div><div class="ad-more" hidden><button class="pill flat" data-more>Show ${PAGE} more</button></div></div>
     <div class="mut fix-note"><span data-from></span> You decide, nothing changes by itself.</div>

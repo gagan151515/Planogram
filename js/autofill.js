@@ -2,10 +2,11 @@
 // best sellers of all stores first, grouped by category then brand, with 1 facing each, the top sellers 2.
 // The result is a starting point: everything stays editable, and Undo goes back in one step.
 import { icon } from './icons.js';
-import { P, PIDS, shelfUsed, salesRows, salesWhen, state } from './data.js';
-import { SCOPES, keyOf, salesOf, tilesFor, planOf, unitsOf, sectionsFor } from './share.js';
+import { P, PIDS, shelfUsed, salesWhen, state, yearRows } from './data.js';
+import { SCOPES, keyOf, salesOf, tilesFor, planOf, unitsOf, sectionsFor, drinksOf } from './share.js';
 import { choices, fits, DRINK_CATS, kindOf as categoryOf } from './goods.js';
 import { esc, $, $$, dialog, toast } from './util.js';
+import { q } from './planhelp.js';
 import { stackFits } from './shelves.js';
 import { trimRows, cutRows, idsOn, wideOf } from './flow.js';
 
@@ -305,7 +306,7 @@ const helpText = () => `<ul>
   <li><b>Where:</b> every section gets one category and keeps it. The more a category sells, the more sections it gets, side by side. Small categories share a section. In a section it goes by brand, tall items low. Every item has one spot.</li>
   <li><b>Facings:</b> every item gets 1. Of each category on these shelves, only the top 10% gets 2, by the same average sales. Eggs always get 1. Add more by hand.</li>
   <li><b>Drinks:</b> pop, juice and water only go in a cooler when you tick them. On a cooler endcap they are ticked already.</li>
-  <li><b>Shelves by sales:</b> how many shelves a category gets follows this store's own sales $, but never more than it has items for. See the percentages, give a category more or fewer shelves and move the blocks under "See or change the shelves". The items on them are picked as above.</li></ul>`;
+  <li><b>Shelves by sales:</b> how many shelves a category gets follows this store's own sales $ of 12 months, but never more than it has items for. See the percentages, give a category more or fewer shelves and move the blocks under "See or change the shelves". The items on them are picked as above.</li></ul>`;
 export const autoFillHelp = () => dialog(`<h2>How does Auto-fill decide?</h2><div class="af-help">${helpText()}</div><div class="foot"><span></span><button class="pill ac" data-x>OK</button></div>`, (d, close) => $('[data-x]', d).addEventListener('click', close));
 
 export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, defCats, scope, store }) {
@@ -321,27 +322,28 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
   const may = p => !listed || p.avg > 0; // sold in any of the stores
   const free = k => offered.filter(p => C[k].has(p) && may(p) && !(over ? elsewhere : placed).has(p.id));
   const onAisle = new Set([holder, ...others].flatMap(h => [...placedOn(h, flow)]).map(id => P[id] && P[id].cat).filter(Boolean));
-  const first = k => (defCats ? defCats.includes(k) : onAisle.has(k)); // ticked to begin with
+  const st = state().stores[store], kept = st ? drinksOf(st, part) : []; // dry drinks picked for this cooler on Shelves by sales
+  const first = k => kept.includes(k) || (defCats ? defCats.includes(k) : onAisle.has(k)); // ticked to begin with
   const empty = secs.every(sec => sec.shelves.every(sh => !(sh.blocks || []).length));
   let over = empty;
-  const st = state().stores[store], shared = listed && !!st && !!SCOPES[part];
+  const shared = listed && !!st && !!SCOPES[part];
   const flat = new Set(st && SCOPES[part] ? unitsOf(st, part).flatMap(u => (u.lies ? u.secs.flatMap(s => s.shelves) : [])) : []); // where things lie
   const chip = ({ key: k, icon: ic, label: l }) => { const n = free(k).length; return `<label class="af-cat${n ? '' : ' off'}"><input type="checkbox" data-cat="${esc(k)}" ${n && first(k) ? 'checked' : ''} ${n ? '' : 'disabled'}>${ic ? icon(ic) : ''} ${esc(l)} <span class="tag">${n}</span></label>`; };
   dialog(`<h2>${icon('wand-sparkles')} Auto-fill ${esc(label || 'Side ' + side)}</h2>
     <div class="mut" style="margin:6px 0 12px;font-size:14px">Puts the best sellers of all stores that aren't on a shelf in this store yet onto the shelves, by category and brand. You can change anything afterwards, and Undo puts it back.</div>
     <details class="af-help"><summary>${icon('circle-help')} How does it decide?</summary>${helpText()}</details>
-    <div data-which><b style="font-size:14px">Which products?</b>
+    <div data-which><b style="font-size:14px">Which products?</b> ${q('pl-which')}
     <div class="af-cats">${cats.map(chip).join('')}</div></div>
-    ${wet ? `<label class="af-mine"><input type="checkbox" data-drinks ${DRINK_CATS.some(c => first(c.key)) ? 'checked' : ''}> Add drinks that don't need a cooler <span class="mut">· pop, juice, water</span></label>
+    ${wet ? `<div class="af-row"><label class="af-mine"><input type="checkbox" data-drinks ${DRINK_CATS.some(c => first(c.key)) ? 'checked' : ''}> Add drinks that don't need a cooler <span class="mut">· pop, juice, water</span></label>${q('pl-drinks')}</div>
     <div class="af-cats" data-wet>${DRINK_CATS.map(chip).join('')}</div>` : ''}
-    <b style="font-size:14px">Layout</b>
+    <b style="font-size:14px">Layout</b> ${q('pl-layout')}
     <div class="af-mode">
       <label><input type="radio" name="afs" value="retail" checked> <b>Retail rules</b> <span class="mut">· brand blocks down the shelves, tall items low, fills empty sections</span></label>
       <label><input type="radio" name="afs" value="simple"> Simple fill <span class="mut">· shelf by shelf, left to right</span></label>
       ${shared ? `<label><input type="radio" name="afs" value="sales"> Shelves by sales <span class="mut">· each category gets shelves by its share of this store's sales, only ${SCOPES[part].toLowerCase()} items</span></label>` : ''}
     </div>
-    ${shared ? `<div><a class="pill soft af-plan" href="#/store/${esc(st.id)}/sales/${part}/${esc(location.hash.split('/').slice(3).join('/'))}" data-plan>See or change the shelves</a> <span class="mut" style="font-size:14px">Percentages, plus and minus, blocks to move</span></div>` : ''}
-    <b style="font-size:14px">Shelves</b>
+    ${shared ? `<div><a class="pill soft af-plan" href="#/store/${esc(st.id)}/sales/${part}/${esc(location.hash.split('/').slice(3).join('/'))}" data-plan>See or change the shelves</a> ${q('pl-two')} <span class="mut" style="font-size:14px">Percentages, plus and minus, blocks to move</span></div>` : ''}
+    <b style="font-size:14px">Shelves</b> ${q('pl-keep')}
     <div class="af-mode">
       <label><input type="radio" name="afm" value="keep" ${empty ? '' : 'checked'}> Keep what's there, fill the empty space</label>
       <label><input type="radio" name="afm" value="clear" ${empty ? 'checked' : ''}> Start ${label ? esc(label) : 'this side'} over</label>
@@ -378,10 +380,10 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
     $('[data-x]', d).addEventListener('click', close);
     $('[data-ok]', d).addEventListener('click', () => {
       if (bySales()) {
-        const more = drinks(), rows = capped(salesOf(salesRows(), store, part, more), part), plan = planOf(st, part, rows);
+        const more = drinks(), rows = capped(salesOf(yearRows(), store, part, more), part), plan = planOf(st, part, rows);
         const here = secs.flatMap(s => s.shelves.map(sh => ({ s, sh }))), at = new Map(plan.slots.map((x, i) => [x.sh, plan.tiles[i]]));
-        // shelves that don't take part in the store's plan are shared out on their own, and so are shelves that get drinks too: the plan has none
-        const own = !more.length && here.every(x => at.has(x.sh)) ? null : tilesFor(rows, here.length);
+        // shelves that don't take part in the store's plan are shared out on their own, and so are shelves with other drinks than the plan has
+        const own = more.slice().sort().join() === kept.slice().sort().join() && here.every(x => at.has(x.sh)) ? null : tilesFor(rows, here.length);
         const slots = here.map((x, i) => ({ ...x, key: own ? own[i] : at.get(x.sh), lies: flat.has(x.sh) }));
         hist.push();
         const pool = over ? elsewhere : placed;
