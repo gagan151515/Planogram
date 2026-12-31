@@ -35,7 +35,8 @@ const TAG = 13, GUT = 30, PAD = 24; // px on the screen: the number tags and the
 // browser can draw at any size. { cover, pages: [{ from, to, pic }] }: the whole fixture, then the sections close up.
 export async function drawPlan({ secsEl, rows, P, names, isNew }) {
   const c = secsEl.cloneNode(true), holder = document.createElement('div'), byKey = new Map(rows.map(r => [r.key, r]));
-  c.querySelectorAll('button,input,.gauge,.hd,.ht,.ins').forEach(x => x.remove());
+  c.querySelectorAll('button,input,.gauge,.hd,.ht,.ins,.kindbar').forEach(x => x.remove());
+  c.classList.remove('show-no'); c.style.setProperty('--lip-h', getComputedStyle(secsEl).getPropertyValue('--lip-h')); // the switches over the shelves are for the screen only
   c.querySelectorAll('.sel,.found,.hint').forEach(x => x.classList.remove('sel', 'found', 'hint'));
   c.querySelectorAll('.sec .h').forEach(x => { x.style.visibility = 'hidden'; });
   c.style.cssText += `;width:${secsEl.scrollWidth}px;height:${secsEl.scrollHeight}px;overflow:visible;flex:none;margin:0`;
