@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runsOf, placeRow, rowUsed, coverOf, overRows, trimRows, flowFill, cutRows, idsOn, holdRow } from '../js/flow.js';
+import { runsOf, placeRow, rowUsed, coverOf, overRows, trimRows, flowFill, cutRows, idsOn, holdRow, kindRows } from '../js/flow.js';
 
 const W = { a: 10, b: 20 }, width = id => W[id];
 const sec = (blocks, h = 34) => ({ w: 100, shelves: [{ h, blocks: blocks.map(([id, f]) => ({ id, f })) }] });
@@ -93,4 +93,11 @@ test('dry shelves over a freezer have their own length: products and percentages
   assert.equal(placeRow(s, [0, 1], 0, width)[1].x, 50);
   assert.equal(placeRow(s, [0, 1], 1, width)[1].x, 100);
   assert.deepEqual(coverOf(s, width), [0, 67]); // 50 of 50 and 50 of 100 cm
+});
+
+test('products of one category next to each other are one bar, cut off at the end of the shelf', () => {
+  const kind = id => ({ a: 'Milk', b: 'Cheese' })[id], rows = (secs, run) => kindRows(secs, run, 0, width, kind).map(r => [r.key, r.si, r.x, r.w]);
+  assert.deepEqual(rows([sec([['a', 9]]), sec([['a', 2], ['b', 1]])], [0, 1]), [['Milk', 0, 0, 110], ['Cheese', 1, 10, 20]]);
+  assert.deepEqual(rows([sec([['a', 3]]), sec([['a', 1]])], [0, 1]), [['Milk', 0, 0, 30], ['Milk', 1, 0, 10]]); // empty space between them
+  assert.deepEqual(rows([sec([['b', 1], ['a', 9]])], [0]), [['Cheese', 0, 0, 20], ['Milk', 0, 20, 80]]);
 });

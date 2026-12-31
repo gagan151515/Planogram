@@ -49,6 +49,20 @@ export function placeRow(secs, run, i, widthOf, k = 1) {
   return out;
 }
 
+// The kinds of products next to each other on shelf i: [{ key, si, x, w }], x and w in cm, x from the left edge of section si.
+// Empty space ends one, and so does another key.
+export function kindRows(secs, run, i, widthOf, keyOf, k = 1) {
+  const out = [], cap = rowCap(secs, run, i), at = placeRow(secs, run, i, widthOf, k);
+  let end = 0;
+  run.forEach(si => secs[si].shelves[i].blocks.forEach((b, n) => {
+    const key = keyOf(b.id), last = out[out.length - 1], x = at[si].xs[n], to = Math.min(cap, x + at[si].ws[n]);
+    if (!key || to <= x) return;
+    if (last && last.key === key && x - end < 1) last.w = to - last.from; else out.push({ key, si, from: x, x: x - at[si].sec, w: to - x });
+    end = to;
+  }));
+  return out;
+}
+
 // Call before a change on shelf i, and what it returns after: every section keeps its place, whatever happens to the sections next to it.
 // A section that loses a product closes up to its own left edge. It never moves into the section before it.
 export function holdRow(secs, run, i, widthOf, k = 1) {
