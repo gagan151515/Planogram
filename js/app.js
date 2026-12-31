@@ -1,6 +1,6 @@
 // Router and screen transitions.
 import { boot, persist, findStore } from './data.js';
-import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale } from './storage.js';
+import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale, unsaved } from './storage.js';
 import { icon } from './icons.js';
 import { $, el, esc, dialog, animate, reduced, MOVE } from './util.js';
 import { homeScreen } from './home.js';
@@ -227,9 +227,14 @@ function askClash() {
 }
 // Back on a tab that was left open: load what others saved meanwhile, unless something is being edited here.
 const editing = () => $('.ov') || (current && current.api.dirty && current.api.dirty()) || document.activeElement.matches('input,textarea,[contenteditable=true]');
+// Also load a newer version of the website itself. Every publish gives index.html a new date.
+const published = () => fetch('index.html', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? r.headers.get('last-modified') : null, () => null);
+const opened = published();
+const isOld = async () => { const [was, now] = await Promise.all([opened, published()]); return !!was && !!now && was !== now && !unsaved(); };
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'visible' && current && !editing() && await isStale() && !editing()) location.reload();
+  if (document.visibilityState === 'visible' && current && !editing() && (await isStale() || await isOld()) && !editing()) location.reload();
 });
+if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {}); // sw.js: a refresh always gets the newest files
 
 (async () => {
   let msg = $('.loading');
