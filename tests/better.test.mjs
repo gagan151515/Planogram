@@ -27,8 +27,8 @@ test('heavy packs', () => {
   assert.deepEqual(['Milk (4 L)', 'Milk (1 L)', 'Yogurt (1.75 kg)', 'Yogurt (650 g)', 'Water (500 ml x 12 ct)', 'Eggs (12 ct)', 'Plain'].map(heavy), [true, false, true, false, true, false, false]);
 });
 test('facings: 2 for a top seller, 1 for all others', () => {
-  const add = (id, top) => { P[id] = { id, plu: id, name: id, cat: 'Dairy', sub: 'Milk', w: 10, h: 10, top }; };
-  add('t1', true); add('t2', true); add('n1', false); add('n2', false);
+  const add = (id, sub, avg) => { P[id] = { id, plu: id, name: id, cat: 'Chilled Dairy', sub, w: 10, h: 10, avg }; };
+  add('t1', 'Milk & Cream', 9); add('n1', 'Milk & Cream', 1); add('t2', 'Butter', 9); add('n2', 'Butter', 1);
   const secs = [{ w: 100, shelves: [{ h: 30, blocks: [{ id: 't1', f: 1 }, { id: 't2', f: 3 }, { id: 'n1', f: 2 }, { id: 'n2', f: 1 }] }] }];
   const r = gap => reviewOf(secs, { scope: () => 'cooler', lies: () => false, placed: new Set(['t1', 't2', 'n1', 'n2']), store: 0, eye: () => [], gap: () => gap }), ids = l => l.map(x => x.p.id);
   assert.deepEqual([ids(r(20).more), ids(r(20).less)], [['t1'], ['t2', 'n1']]);
