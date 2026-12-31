@@ -81,10 +81,12 @@ test('a store carries what it sold, and nothing that is missing from the product
   const [milk, , kombucha] = toProducts(rows);
   assert.deepEqual([carried(milk, 0), carried(milk, 1), carried(kombucha, 1), carried({ id: 'g1' }, 0)], [true, false, true, false]);
 });
-test('an average store: only the stores that sold it count, and the lowest third of a subcategory is slow', () => {
+test('an average store: only the stores that sold it count, and the best 10% of a subcategory is top', () => {
   const all = toProducts([[10, 0], [0, 40], [90, 90], [0, 0]].map((m, i) => [String(i), 'Milk ' + i, 'Chilled Dairy', 'Milk & Cream', m.map(v => v / 10), m]));
   assert.deepEqual(all.map(p => p.avg), [10, 40, 90, 0]);
-  assert.deepEqual(all.map(p => p.slow), [true, false, false, true]);
+  assert.deepEqual(all.map(p => p.top), [false, false, true, false]);
+  const many = toProducts(Array.from({ length: 21 }, (_, i) => [String(i), 'Tea ' + i, 'Tea', 'Tea', [1], [i + 1]]));
+  assert.deepEqual(many.filter(p => p.top).map(p => p.avg), [19, 20, 21]); // 10% of 21, rounded up
 });
 test('a cooler endcap offers chilled items and drinks, but no tea', () => {
   const all = toProducts([...rows, ['4', 'Coke (355 ml)', 'Beverage', 'Carbonated Beverage', u(30)], ['8', 'Green Tea (20 g)', 'Beverage', 'Tea', u(3)]]);

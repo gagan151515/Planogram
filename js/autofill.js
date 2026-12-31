@@ -1,5 +1,5 @@
 // Auto-fill for aisle planograms: put the products that aren't on the aisle yet onto the shelves,
-// best sellers of all stores first, grouped by category then brand, with 1 or 2 facings each.
+// best sellers of all stores first, grouped by category then brand, with 1 facing each, the top sellers 2.
 // The result is a starting point: everything stays editable, and Undo goes back in one step.
 import { icon } from './icons.js';
 import { P, PIDS, shelfUsed, salesRows, salesWhen, state } from './data.js';
@@ -15,8 +15,8 @@ export const kindOf = p => p.sub ? `${p.cat}|${p.sub}` : p.cat;
 // What an item sells in an average store (js/goods.js). The same for every store.
 const sold = id => P[id].avg || 0;
 export const single = id => !!P[id] && P[id].sub === 'Eggs'; // eggs always get one facing, stacked. More only by hand
-// Facings: slow sellers 1, everything else 2. More only by hand.
-export const most = id => (single(id) || P[id].slow ? 1 : 2);
+// Facings: the top 10% of a subcategory 2, everything else 1. More only by hand.
+export const most = id => (P[id].top && !single(id) ? 2 : 1);
 // More facings up to that, best sellers first, as long as there is room.
 function widen(sh, room) {
   for (const b of sh.blocks.filter(x => P[x.id]).sort((p, q) => sold(q.id) - sold(p.id))) if (b.f < most(b.id) && shelfUsed(sh) + P[b.id].w <= room) b.f++;
@@ -60,6 +60,21 @@ function topUp(secs, ids) {
   return n;
 }
 
+// A product makes way for a better seller of its own kind that has no place yet and fits there: brand blocks and tall items leave some out.
+function upgrade(secs, ids, shelves) {
+  const on = new Set(secs.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id)))), free = ids.filter(id => !on.has(id));
+  for (let again = true; again;) {
+    again = false; free.sort((a, b) => sold(b) - sold(a));
+    secs.flatMap(s => s.shelves.filter(sh => shelves.has(sh)).flatMap(sh => sh.blocks.filter(b => P[b.id]).map(b => ({ s, sh, b })))).sort((x, y) => sold(x.b.id) - sold(y.b.id)).forEach(({ s, sh, b }) => {
+      const old = P[b.id], room = Math.max(wideOf(s, sh) * TARGET - shelfUsed(sh), 0) + old.w * b.f;
+      const i = free.findIndex(id => sold(id) > sold(b.id) && kindOf(P[id]) === kindOf(old) && P[id].w * most(id) <= room && stackFits(P[id], sh, 1)); if (i < 0) return;
+      const [id] = free.splice(i, 1, b.id), at = sh.blocks.indexOf(b); sh.blocks.splice(at, 1);
+      const pal = sh.blocks.findLastIndex(x => P[x.id] && P[x.id].brand === P[id].brand && kindOf(P[x.id]) === kindOf(old));
+      sh.blocks.splice(pal < 0 ? at : pal + 1, 0, { id, f: most(id) }); again = true;
+    });
+  }
+}
+
 const wide = id => P[id] ? P[id].w : 10;
 // flow: the sections are one connected shelf. false: doors, each on its own. Not given: an endcap, everything on it counts.
 const placedOn = (holder, flow) => new Set(Object.values(holder.sides).flatMap(ss => flow == null ? ss.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (flow ? [ss] : ss.map(s => [s])).flatMap(l => idsOn(l, wide))));
@@ -99,7 +114,7 @@ export function fillSecs(secs, ids, { clear = false } = {}) {
 //  2. Each brand gets a VERTICAL block: a column running down several shelves, so every brand
 //     gets some eye-level space and shoppers see the brand at a glance.
 //  3. Inside a block, the tallest and heaviest items go at the bottom, the smallest at the top.
-//  4. 2 facings per item, slow sellers 1.
+//  4. 1 facing per item, top sellers 2.
 // Sections that already have products are left as they are.
 export function fillRetail(secs, ids, { clear = false } = {}) {
   if (clear) secs.forEach(sec => sec.shelves.forEach(sh => { sh.blocks = []; }));
@@ -189,24 +204,14 @@ export function fillBare(secs, ids, shelves, flat = new Set()) {
     });
   });
   secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => widen(sh, wideOf(s, sh) * TARGET)));
-  placed += topUp(secs, free);
+  placed += topUp(secs, free); upgrade(secs, free, shelves); placed += topUp(secs, free);
   const high = (b, sh) => (flat.has(sh) ? 1 : stackOf(P[b.id], sh));
   secs.forEach(s => s.shelves.filter(sh => shelves.has(sh)).forEach(sh => {
     sh.blocks.forEach(b => { const n = high(b, sh); if (n > 1) b.s = n; else delete b.s; });
   }));
   return { facings: count() - was, placed };
 }
-// Facings by sales: every item gets one, the rest go to the item that sells the most units per facing it has. So an item that
-// sells twice as much gets about twice the facings, and a slow one stays at 1 or 2. room: cm of shelf. Returns { id: facings }.
-export function facingsBySales(ids, room, soldOf, most = () => 24) {
-  const f = {}; let left = room;
-  ids.forEach(id => { f[id] = 1; left -= P[id].w; });
-  for (let times = 1; ;) { // first no item gets more than one full shelf. Is there room after that, they get another
-    const can = ids.filter(id => !single(id) && P[id].w <= left), next = can.filter(id => f[id] < most(id) * times).sort((a, b) => soldOf(b) / f[b] - soldOf(a) / f[a])[0];
-    if (next) { f[next]++; left -= P[next].w; } else if (can.length) times++; else return f;
-  }
-}
-// With 2 facings at most a category can run out of products: then it gets no more shelves than it can fill, and the others get them.
+// With so few facings a category can run out of products: then it gets no more shelves than it can fill, and the others get them.
 // GUESS: shelves of 4 ft.
 export function capped(cats, scope) {
   const wide = {};
@@ -280,7 +285,7 @@ const helpText = () => `<ul>
   <li><b>Which go first:</b> top sellers of all stores, not of this store or of a brand. For each item: the average sales $ of the stores that sell it.</li>
   <li><b>If not everything fits:</b> the lowest sellers stay off.</li>
   <li><b>Where:</b> every section gets one category and keeps it. The more a category sells, the more sections it gets, side by side. Small categories share a section. In a section it goes by brand, tall items low. Every item has one spot.</li>
-  <li><b>Facings:</b> the lowest third of each category gets 1, all others 2. Eggs get 1. Add more by hand.</li>
+  <li><b>Facings:</b> every item gets 1. Only the top 10% of its category gets 2, by the same average sales. Eggs always get 1. Add more by hand.</li>
   <li><b>Drinks:</b> pop, juice and water only go in a cooler when you tick them. On a cooler endcap they are ticked already.</li>
   <li><b>Shelves by sales:</b> how many shelves a category gets follows this store's own sales $, but never more than it has items for. See the percentages, give a category more or fewer shelves and move the blocks under "See or change the shelves". The items on them are picked as above.</li></ul>`;
 export const autoFillHelp = () => dialog(`<h2>How does Auto-fill decide?</h2><div class="af-help">${helpText()}</div><div class="foot"><span></span><button class="pill ac" data-x>OK</button></div>`, (d, close) => $('[data-x]', d).addEventListener('click', close));
@@ -333,7 +338,7 @@ export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [
       const ks = ticked(), subs = ks.length === 1 ? choices(offered, part, ks[0]).filter(c => c.sub) : []; // one main category: by its subcategories
       sets = subs.length ? subs : ks.map(k => C[k]);
       const taken = over ? elsewhere : placed, room = secs.reduce((t, s) => t + s.shelves.reduce((u, sh) => u + wideOf(s, sh), 0), 0) / secs.length * TARGET;
-      const list = sets.map(c => { const l = offered.filter(p => c.has(p) && may(p) && !taken.has(p.id)); return { key: c.key, cat: (l[0] || {}).cat, sales: l.reduce((t, p) => t + (p.avg || .001), 0), max: Math.max(1, Math.floor(l.reduce((t, p) => t + p.w * most(p.id), 0) / room)) }; }).filter(c => c.sales);
+      const list = sets.map(c => { const l = offered.filter(p => c.has(p) && may(p) && !taken.has(p.id)); return { key: c.key, cat: (l[0] || {}).cat, sales: l.reduce((t, p) => t + (p.avg || .001), 0), max: Math.max(1, Math.floor(l.reduce((t, p) => t + p.w * most(p.id), 0) / room + .25)) }; }).filter(c => c.sales);
       const open = secs.map(s => over || s.shelves.every(sh => !sh.blocks.length)), plan = list.length ? sectionsFor(list, open.filter(Boolean).length) : [];
       split = open.map(o => (o ? plan.shift() || [] : null));
     };

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf, openAfter, sectionsFor } from '../js/share.js';
 import { runsOf, placeRow } from '../js/flow.js';
-import { keepApart, fillByPlan, facingsBySales, fillBare, stackOf, fillSecs, fillRetail, pickForShelves, capped } from '../js/autofill.js';
+import { keepApart, fillByPlan, fillBare, stackOf, fillSecs, fillRetail, pickForShelves, capped } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
 
 const row = (cat, sub, sales) => ['1', 'x', cat, sub, [1, 0], sales, 1];
@@ -44,14 +44,8 @@ test('filling keeps every shelf to its own category and within its width', () =>
   s.shelves.forEach((sh, i) => { if (i !== 1) assert.ok(sh.blocks.reduce((t, b) => t + P[b.id].w * b.f, 0) <= 100); });
   assert.equal(r.bare, 1);
 });
-test('facings follow the sales: twice the units is about twice the facings, slow items stay at 1', () => {
-  [['x', 20], ['y', 10], ['z', 1]].forEach(([id]) => { P[id] = { id, name: id, w: 10, h: 20 }; });
-  const sold = { x: 200, y: 100, z: 5 };
-  assert.deepEqual(facingsBySales(['x', 'y', 'z'], 130, id => sold[id]), { x: 8, y: 4, z: 1 });
-  assert.deepEqual(facingsBySales(['x', 'y'], 60, id => sold[id], () => 2), { x: 4, y: 2 }); // over one shelf each, only because there is room
-});
 test('no product stands in two places: an empty shelf gets products without a place, else half of a fuller shelf', () => {
-  const item = (id, cat, u) => { P[id] = { id, name: id, cat, w: 10, h: 20, avg: u }; };
+  const item = (id, cat, u) => { P[id] = { id, name: id, cat, w: 10, h: 20, avg: u, top: true }; };
   item('m1', 'Milk', 50); item('m2', 'Milk', 10); item('m3', 'Milk', 5); item('j1', 'Juice', 900);
   const sh = (...ids) => ({ h: 34, blocks: ids.map(id => ({ id, f: 1 })) }), ids = x => x.blocks.map(b => b.id).join();
   const own = sh('m2'), a = sh(), b = sh(), s = { w: 100, shelves: [own, a, b] };
@@ -63,7 +57,7 @@ test('no product stands in two places: an empty shelf gets products without a pl
   assert.deepEqual([full, bare].map(ids), ['m1,m2', 'm3']);
 });
 test('flat things are stacked, up to 4 high and with room for a hand', () => {
-  const butter = { id: 'bu', name: 'Butter (454 g)', w: 12, h: 6.5, kind: 'block', cat: 'Milk', avg: 100 }, milk = { id: 'mi', name: 'Milk (1 L)', w: 12, h: 23, kind: 'carton', cat: 'Milk', avg: 100 };
+  const butter = { id: 'bu', name: 'Butter (454 g)', w: 12, h: 6.5, kind: 'block', cat: 'Milk', avg: 100, top: true }, milk = { id: 'mi', name: 'Milk (1 L)', w: 12, h: 23, kind: 'carton', cat: 'Milk', avg: 100, top: true };
   P.bu = butter; P.mi = milk;
   assert.deepEqual([stackOf(butter, { h: 34 }), stackOf(butter, { h: 18 }), stackOf(butter, { h: 8 }), stackOf({ ...butter, sub: 'Eggs' }, { h: 34 }), stackOf(milk, { h: 60 }), stackOf(butter, { h: 999 })], [4, 2, 1, 3, 1, 1]);
   const yog = { name: 'Plain Greek Yogurt (650 g)', w: 9.2, h: 11.1, kind: 'tub' };
@@ -74,24 +68,22 @@ test('flat things are stacked, up to 4 high and with room for a hand', () => {
   assert.deepEqual(sh.blocks.map(b => b.f), [2, 2]);
 });
 test('eggs always get one facing, stacked, and the rest of their shelf gets other products', () => {
-  const mk = (id, sub, w, sold) => { P[id] = { id, name: id, w, h: 7, kind: 'block', cat: 'Milk', sub, brand: id, avg: sold }; return id; };
+  const mk = (id, sub, w, sold) => { P[id] = { id, name: id, w, h: 7, kind: 'block', cat: 'Milk', sub, brand: id, avg: sold, top: true }; return id; };
   const eggs = [mk('e1', 'Eggs', 30, 900), mk('e2', 'Eggs', 30, 500)], other = mk('ot', 'Cheese', 10, 5);
-  assert.deepEqual(facingsBySales([...eggs, other], 120, id => P[id].avg), { e1: 1, e2: 1, ot: 6 });
-  assert.deepEqual(facingsBySales(eggs, 300, id => P[id].avg), { e1: 1, e2: 1 });
   const sh = { h: 34, blocks: eggs.map(id => ({ id, f: 1 })) };
   fillBare([{ w: 120, shelves: [sh] }], [other], new Set([sh]));
   assert.deepEqual(sh.blocks.map(b => [b.id, b.f, b.s]), [['e1', 1, 3], ['e2', 1, 3], ['ot', 2, 4]]);
   for (const fill of [fillSecs, fillRetail]) { const x = { h: 34, blocks: [] }; fill([{ w: 120, shelves: [x] }], [...eggs, other]); assert.ok(x.blocks.length === 3 && x.blocks.every(b => b.f === 1 || b.id === 'ot'), fill.name); }
 });
 
-test('never more than 2 facings, slow sellers get 1, and the room goes to more products, best sellers first', () => {
-  const ids = Array.from({ length: 60 }, (_, i) => { const id = 'q' + i; P[id] = { id, name: id, brand: 'B' + i % 4, cat: 'q', w: 8, h: 20, avg: 100 - i, slow: i >= 12 }; return id; });
+test('top sellers get 2 facings, all others 1, and the room goes to more products, best sellers first', () => {
+  const ids = Array.from({ length: 60 }, (_, i) => { const id = 'q' + i; P[id] = { id, name: id, brand: 'B' + i % 4, cat: 'q', w: 8, h: 20, avg: 100 - i, top: i < 6 }; return id; });
   const secs = () => [1, 2].map(() => ({ w: 120, shelves: [1, 2].map(() => ({ h: 34, blocks: [] })) }));
   for (const fill of [fillSecs, fillRetail]) {
     const s = secs(); fill(s, pickForShelves(ids, s, fill)); fillBare(s, ids, new Set(s.flatMap(x => x.shelves)));
     const on = s.flatMap(x => x.shelves.flatMap(sh => sh.blocks));
-    assert.ok(on.every(b => b.f <= (P[b.id].slow ? 1 : 2)), fill.name);
-    assert.ok(on.some(b => b.id === 'q0' && b.f === 2) && on.some(b => P[b.id].slow), fill.name);
+    assert.ok(on.every(b => b.f <= (P[b.id].top ? 2 : 1)), fill.name);
+    assert.ok(on.some(b => b.id === 'q0' && b.f === 2) && on.some(b => !P[b.id].top), fill.name);
     assert.equal(new Set(on.map(b => b.id)).size, on.length);
     s.forEach(x => x.shelves.forEach(sh => { const w = sh.blocks.reduce((t, b) => t + 8 * b.f, 0); assert.ok(w > 90 && w <= 120, `${fill.name} ${w}`); }));
   }
@@ -130,7 +122,15 @@ test('after a fill the shelves it was for open: where it was started from, or th
 });
 
 test('a category gets no more shelves than it has products for', () => {
-  for (let i = 0; i < 12; i++) { P['cp' + i] = { id: 'cp' + i, name: 'cp' + i, cat: 'Cap', sub: 'c', w: 10, h: 20, avg: 5 }; PIDS.push('cp' + i); }
+  for (let i = 0; i < 12; i++) { P['cp' + i] = { id: 'cp' + i, name: 'cp' + i, cat: 'Cap', sub: 'c', w: 10, h: 20, avg: 5, top: true }; PIDS.push('cp' + i); }
   const cats = [{ key: 'Cap|c', cat: 'Cap', sales: 900 }, { key: 'Cap|none', cat: 'Cap', sales: 100 }];
   assert.deepEqual(capped(cats, 'cooler').map(c => c.max), [2, 1]);
+});
+
+test('a better seller that fits takes the place of a weaker one of its kind', () => {
+  const mk = (id, avg, w, sub = 'u') => { P[id] = { id, name: id, brand: id, cat: 'Up', sub, w, h: 20, avg }; return id; };
+  const ids = [mk('up1', 90, 30), mk('up2', 50, 30), mk('up3', 10, 30), mk('up4', 99, 200), mk('up5', 95, 30, 'other')];
+  const sh = { h: 34, blocks: [{ id: 'up3', f: 1 }, { id: 'up2', f: 1 }] };
+  fillBare([{ w: 65, shelves: [sh] }], ids, new Set([sh]));
+  assert.deepEqual(sh.blocks.map(b => b.id).sort(), ['up1', 'up2']); // not the wide one, not another kind
 });
