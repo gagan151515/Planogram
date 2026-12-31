@@ -1,5 +1,5 @@
 // Icons: Lucide v1.94.0 (ISC license, https://lucide.dev/license), the set used on the
-// "Icons in motion" page. Shapes are unchanged; light hover motion is in css/app.css.
+// "Icons in motion" page. Shapes are unchanged, except endcaps and apple-tag, drawn for this site; light hover motion is in css/app.css.
 const I = {
 "move-diagonal": "<path d=\"M11 19H5v-6\"/> <path d=\"M13 5h6v6\"/> <path d=\"M19 5 5 19\"/>",
 "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>",
@@ -14,6 +14,7 @@ const I = {
 "endcaps": "<g stroke-width=\"1.4\"><rect x=\"1.1\" y=\"1.5\" width=\"9.4\" height=\"21\" rx=\"1.6\"/><rect class=\"sg\" x=\"3\" y=\"3.9\" width=\"5.6\" height=\"2.6\" rx=\".7\" stroke=\"none\"/><path d=\"M3.1 11.6h5.4M3.1 15.4h5.4M3.1 19.2h5.4\"/><rect x=\"13.5\" y=\"1.5\" width=\"9.4\" height=\"21\" rx=\"1.6\"/><rect class=\"sg\" x=\"15.4\" y=\"3.9\" width=\"5.6\" height=\"2.6\" rx=\".7\" stroke=\"none\"/><path d=\"M15.5 11.6h5.4M15.5 15.4h5.4M15.5 19.2h5.4\"/></g>",
 "map": "<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/>",
 "snowflake": "<path d=\"m10 20-1.25-2.5L6 18\"/> <path d=\"M10 4 8.75 6.5 6 6\"/> <path d=\"m14 20 1.25-2.5L18 18\"/> <path d=\"m14 4 1.25 2.5L18 6\"/> <path d=\"m17 21-3-6h-4\"/> <path d=\"m17 3-3 6 1.5 3\"/> <path d=\"M2 12h6.5L10 9\"/> <path d=\"m20 10-1.5 2 1.5 2\"/> <path d=\"M22 12h-6.5L14 15\"/> <path d=\"m4 10 1.5 2L4 14\"/> <path d=\"m7 21 3-6-1.5-3\"/> <path d=\"m7 3 3 6h4\"/>",
+"apple-tag": "<path d=\"M10.5 7C8 5.2 2.5 5.8 2.5 11.8c0 4.7 3 9.2 5.7 9.2 1 0 1.5-.6 2.3-.6\"/> <path d=\"M10.5 7c2-1.4 5.6-1.3 7 1.5\"/> <path d=\"M10.5 7c0-2.2.9-3.9 2.7-5\"/> <path d=\"M12.5 12h4.3l4.9 4.9-4.9 4.9-4.3-4.3z\"/> <circle cx=\"15\" cy=\"14.5\" r=\".5\" fill=\"currentColor\"/>",
 "tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\"/> <circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>",
 "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"M9 3v18\"/>",
 "panel-right": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"M15 3v18\"/>",
