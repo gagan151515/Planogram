@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { remote, queueMail, mailStatus } from './storage.js';
 import { ecViewHTML, ecViewImage, isSign } from './ecview.js';
 import { state } from './data.js';
+import { fetchFeed, vendorsOf, keyOf } from './formsheet.js';
 import { esc, $, $$, toast, dialog, localDay } from './util.js';
 
 const fmtDate = d => { if (!d) return ''; const t = new Date(d + 'T12:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -35,9 +36,10 @@ export function sendEndcapDialog(ec, opts = {}) {
     const dates = () => { const from = $('[data-from]', d).value, to = $('[data-to]', d).value; if (!from || !to) { toast('Pick both dates first.'); return null; } if (to < localDay()) { toast('The end date has already passed.'); return null; } if (to < from) { toast('The end date is before the start date.'); return null; } return { from, to }; };
     let tried = {}; // pressing Send again after a lost connection uses the same id, so the email is queued once
     async function mail(to, test, dt) {
+      const V = vendorsOf(await fetchFeed(), ec.feed && ec.feed.id); // read now, so endcaps made before this column get it too
       const img = await ecViewImage(ec);
       const K = Object.fromEntries(ec.items.map(i => [i.key, i]));
-      const items = [ec.shelves, ec.shelves2].flatMap((rows, c) => (rows || []).flatMap((row, ri) => row.filter(k => K[k] && !isSign(K[k])).map(k => { const it = K[k]; return { endcap: c + 1, shelf: ri + 1, brand: it.brand || '', name: it.name || '', size: it.size || '', plu: it.plu || '', f: it.f || 1, s: it.s || 1 }; })));
+      const items = [ec.shelves, ec.shelves2].flatMap((rows, c) => (rows || []).flatMap((row, ri) => row.filter(k => K[k] && !isSign(K[k])).map(k => { const it = K[k]; return { endcap: c + 1, shelf: ri + 1, brand: it.brand || '', name: it.name || '', size: it.size || '', plu: it.plu || '', vendor: V[k] || V[keyOf({ plu: it.plu, brand: it.brand, desc: it.name })] || '', f: it.f || 1, s: it.s || 1 }; })));
       const what = JSON.stringify([to, test, dt]);
       if (tried.what !== what) tried = { what, id: `outbox:${Date.now()}` };
       const id = tried.id;
