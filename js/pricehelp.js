@@ -40,7 +40,7 @@ if (globalThis.document?.addEventListener) {
     if (!box) { document.body.append(box = el('<div class="pr-why" popover role="dialog" tabindex="-1"></div>')); box.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); }); addEventListener('scroll', e => { if (!box.contains(e.target)) box.hidePopover(); }, true); }
     if (again) { box.hidePopover(); return; }
     const [title, text] = HELP[b.dataset.q], r = b.getBoundingClientRect();
-    box.from = b; box.setAttribute('aria-label', title); box.innerHTML = `<h3>${title}</h3>${text}`;
+    box.from = b; box.setAttribute('aria-label', title); box.innerHTML = `<h3>${title}</h3>${typeof text === 'function' ? text() : text}`;
     box.showPopover(); box.scrollTop = 0;
     const below = innerHeight - r.bottom - 14, h = box.offsetHeight;
     box.style.left = `${Math.max(8, Math.min(r.left - 12, innerWidth - box.offsetWidth - 8))}px`;

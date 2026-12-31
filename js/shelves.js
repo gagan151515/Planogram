@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // Shelf rendering and drag-and-drop editing, shared by the aisle, multideck and cooler editors.
 import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts, adviceFor } from './data.js';
-import { choices, fits, unitsDeep, carried, carriedAny, kindOf, short } from './goods.js';
+import { choices, fits, DRINK_CATS, unitsDeep, carried, carriedAny, kindOf, short } from './goods.js';
 import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
 import { runAt, placeRow, holdRow, rowCap, rowUsed, wideOf, gapIn, kindRows } from './flow.js';
@@ -9,6 +9,7 @@ import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog, showBar
 import { SCOPE_NAME } from './goods.js';
 import { showSales } from './itemsales.js';
 import { showBetter } from './better.js';
+import { q as ask } from './planhelp.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
@@ -236,13 +237,10 @@ export function shelfEditor(cfg) {
     const [si, i, bi] = selected.split(':').map(Number);
     const sh = cfg.getSecs()[si].shelves[i], b = sh.blocks[bi], p = P[b.id], st = b.s || 1;
     const up = stackFits(p, sh, st + 1), deep = unitsDeep(p, cfg.depth(i));
-    const bar = el(`<div class="selbar card"><span class="nm">${esc(p.name)}</span>
-      <span class="grp"><button data-a="f-1" aria-label="One less facing" ${b.f < 2 ? 'disabled' : ''}>${icon('minus')}</button><b>${b.f} facing${b.f > 1 ? 's' : ''}</b><button data-a="f1" aria-label="One more facing">${icon('plus')}</button></span>
-      <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b title="Stacked ${st} high">${st > 1 ? st : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
-      <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)}${p.d ? ` × ${cmOf(p.d)}` : ''} cm</button>
-      ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth(i))} cm deep">Holds ${p.est ? 'about ' : ''}<b>${b.f * st * deep}</b></span>` : ''}
-      ${cfg.better ? `<button class="swb" data-a="swap" title="See what sells better and fits here">${icon('arrow-left-right')} Exchange</button>` : ''}
-      <button data-a="del" aria-label="Delete">${icon('trash-2')}</button>${notHere(p) ? `<div class="why"><b>Not carried here.</b> ${sayHTML(adviceFor(p, cfg.store))}</div>` : ''}</div>`);
+    const step = (a, n, word, less, more) => `<span class="grp"><button data-a="${a}-1" aria-label="${a === 'f' ? 'One less facing' : 'Stack one lower'}" ${less ? '' : 'disabled'}>${icon('minus')}</button><b>${n}<small>${word}</small></b><button data-a="${a}1" aria-label="${a === 'f' ? 'One more facing' : 'Stack one higher'}" ${more ? '' : 'disabled'}>${icon('plus')}</button></span>`;
+    const bar = el(`<div class="selbar card"><div class="nm"><span title="${esc(p.name)}">${esc(p.name)}</span>${ask('pl-item')}</div>
+      <div class="ctl">${step('f', b.f, b.f > 1 ? 'facings' : 'facing', b.f > 1, true)}${up || st > 1 ? step('s', st, 'high', st > 1, up) : ''}<button data-a="del" title="Take off the shelf" aria-label="Delete">${icon('trash-2')}</button></div>
+      <div class="sub"><div><button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)}${p.d ? ` × ${cmOf(p.d)}` : ''} cm</button>${deep ? `<span title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth(i))} cm deep">Holds ${p.est ? 'about ' : ''}${b.f * st * deep}</span>` : ''}</div>${cfg.better ? `<button class="swb" data-a="swap" title="See what sells better and fits here">${icon('arrow-left-right')} Exchange</button>` : ''}</div></div>`);
     showBar(bar, node, 8);
     $$('[data-a]', bar).forEach(x => x.addEventListener('click', () => {
       const a = x.dataset.a;
@@ -321,7 +319,7 @@ export function shelfEditor(cfg) {
 const INKS = ['#2b5f8a', '#a34a12', '#3f6b30', '#5b3e77', '#8a2a2a', '#1b6b70', '#7a5b00', '#9c2f6b', '#4b5563', '#2f4fa3', '#6b4a2b', '#56650f'];
 
 const SAY = [YES, MAYBE, NO];
-const sayHTML = t => (t ? `<b class="say${SAY.indexOf(t.say)}">${t.say}</b>: ${esc(t.why)}` : 'Not in the products list');
+export const sayHTML = t => (t ? `<b class="say${SAY.indexOf(t.say)}">${t.say}</b>: ${esc(t.why)}` : 'Not in the products list');
 const cmOf = v => Math.round(v * 10) / 10;
 function sizeDialog(p, done) {
   dialog(`<h2>Size on the shelf</h2><div class="mut" style="margin-top:4px">${esc(p.name)}${p.est ? '<br>Worked out from the pack size. Type the real size if you know it.' : ''}<br>The new size is used on every planogram and endcap.</div>
@@ -351,19 +349,21 @@ function sizeDialog(p, done) {
 // opts.find: (id) => points out a placed product that is clicked, '' when it is clicked again or the search changes.
 const PAGE = 60;
 export function tray(node, onDrag, opts = {}) {
-  let q = '', cat = 'all', showPlaced = false, wide = false, show = 'here', one = '', ids = [], drawn = 0, list = [], sets = [];
-  const scope = () => (wide || !opts.scope ? undefined : opts.scope());
+  let q = '', cat = 'all', showPlaced = false, wide = false, dry = false, show = 'here', one = '', ids = [], drawn = 0, list = [], sets = [];
+  // dry: a cooler also offers the drinks of the dry shelves, for who wants an exception
+  const cooler = () => !!opts.scope && opts.scope() === 'cooler', scope = () => (wide || !opts.scope ? undefined : dry && cooler() ? 'drinks' : opts.scope());
   const sold = p => (p.units && opts.store != null ? p.units[opts.store] : 0);
   // Without the products list nobody knows what a store carries: then everything is offered.
   const split = () => opts.store != null && goodsState === 'ready';
   const each = p => p.units.reduce((t, n) => t + n, 0) / p.units.filter(n => n > 0).length; // what a store that carries it sells
   const OF = { all: carriedAny, here: p => carried(p, opts.store), not: p => !carried(p, opts.store) };
   const mine = p => !split() || OF[show](p);
-  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="all" title="Every product that any of the stores carries">All stores <em></em></button><button data-carry="here">Carried here <em></em></button><button data-carry="not">Not carried <em></em></button></div>${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}${opts.placed ? `<label class="tray-placed" title="Products already on a shelf in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
+  node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="all" title="Every product that any of the stores carries">All stores <em></em></button><button data-carry="here">Carried here <em></em></button><button data-carry="not">Not carried <em></em></button></div>${opts.store != null ? ask('pl-tray') : ''}${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}<label class="tray-placed" data-drywrap title="${DRINK_CATS.map(c => c.label).join(', ')}: they don't need a cooler, but you can put them in one" hidden><input type="checkbox" data-dry> Add dry drinks</label>${opts.placed ? `<label class="tray-placed" title="Products already on a shelf in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
   const items = $('.items', node), chips = $('.chips', node);
   // the products and choices for this fixture: again when the list arrives or the fixture's temperature changes
   const setup = () => {
     const all = PIDS.map(id => P[id]);
+    $('[data-drywrap]', node).hidden = !cooler();
     const here = all.filter(p => fits(p, scope()));
     $('.tray-carry', node).hidden = !split();
     $$('[data-carry]', node).forEach(b => {
@@ -445,6 +445,7 @@ export function tray(node, onDrag, opts = {}) {
   items.addEventListener('click', e => { const b = e.target.closest('[data-flip]'); if (b) { cat = 'all'; swap(b.dataset.flip); } });
   items.addEventListener('click', e => { if (e.target.closest('[data-wide]')) { wide = true; cat = 'all'; setup(); draw(); } });
   $('.search', node).addEventListener('input', e => { q = e.target.value; if (one) pick(''); if (wide && !q.trim()) { wide = false; cat = 'all'; setup(); } draw(); });
+  $('[data-dry]', node).addEventListener('change', e => { dry = e.target.checked; e.target.blur(); cat = 'all'; setup(); draw(); });
   const sp = $('[data-showplaced]', node); if (sp) sp.addEventListener('change', () => { showPlaced = sp.checked; sp.blur(); if (one) pick(''); draw(); });
   chips.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) { pickCat(c.dataset.cat === cat ? 'all' : c.dataset.cat); draw(); } });
   setup();

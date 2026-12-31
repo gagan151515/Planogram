@@ -1,10 +1,12 @@
 // Right-click a product while planning: what it sells in this store, to decide on its facings.
-import { P, salesRows, salesWeeks, salesWhen, salesMonths, state, yearOf } from './data.js';
+import { P, salesRows, salesWeeks, salesWhen, salesMonths, state, yearOf, adviceFor } from './data.js';
 import { topOf } from './autofill.js';
 import { avgOf, kindOf } from './goods.js';
 import { el, esc, $, bars } from './util.js';
 import { icon } from './icons.js';
 import { monthName } from './sales.js';
+import { sayHTML } from './shelves.js';
+import { q } from './planhelp.js';
 
 // Not sold in this store: the same for an average store, over the stores that sell it, with stores: how many those are.
 // { units, money (a week), rank, of (items this store sells in the subcategory), share (of its sales $), group } or null: not in the list.
@@ -25,26 +27,27 @@ let close = () => {};
 export function showSales(p, store, at, on) {
   close();
   const s = itemSales(salesRows(), salesWeeks(), p.plu, store), n = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en');
-  const row = (k, v, more = '') => `<div class="sl-r"><span>${k}</span><b>${v}</b>${more ? `<small>${more}</small>` : ''}</div>`;
+  const all = state().stores, row = (k, v, more = '', ask = '') => `<div class="sl-r"><span>${k}${ask ? ' ' + q(ask) : ''}</span><b>${v}</b>${more ? `<small>${more}</small>` : ''}</div>`;
   let body = `<p>${salesRows().length ? 'This item is not in the products list, so there are no sales for it.' : 'The sales have not loaded yet. Try again in a moment.'}</p>`;
   if (s && !s.rank) body = `<p>No sales in any store lately (${salesWhen()}).</p>`;
   else if (s) {
     const two = on && topOf(on.ids).has(p.id), days = on && on.holds ? on.holds / s.units * 7 : 0;
-    body = `${s.stores ? `<div class="sl-avg"><b>Average store</b> This store doesn't sell it. These are the ${s.stores === 1 ? 'sales of the one store that does' : `average sales of the ${s.stores} stores that do`}.</div>` : ''}<div class="sl-big"><div><b>${n(s.units)}</b><span>sold a week</span></div><div><b>$${n(s.money)}</b><span>a week</span></div></div>
-      ${row('Sales rank', `No. ${s.rank} of ${s.of}`, `in ${esc(s.group)}`)}
+    body = `${s.stores ? `<div class="sl-avg"><div><b>Not carried here</b>${q('pl-avg')}</div>${s.stores === 1 ? `Only 1 of ${all.length} stores sells it, so these are the sales of that store` : `Average of the ${s.stores} stores that sell it, out of ${all.length}`}:<ul>${all.map((x, i) => (p.units[i] > 0 ? `<li>${esc(x.name.replace(/^LFM\s+/, ''))} <b>${n(p.units[i] / salesWeeks())} a week</b></li>` : '')).join('')}</ul></div>` : ''}<div class="sl-big"><div><b>${n(s.units)}</b><span>sold a week${s.stores > 1 ? ', average' : ''}</span></div><div><b>$${n(s.money)}</b><span>a week${s.stores > 1 ? ', average' : ''}</span></div></div>
+      ${row('Sales rank', `No. ${s.rank} of ${s.of}`, `in ${esc(s.group)}`, s.stores ? '' : 'pl-here')}
       ${row('Share of sales', `${(s.share * 100).toFixed(1)}%`, `of ${esc(s.group)}`)}
       ${on ? row('On this shelf now', `${on.block.f} facing${on.block.f > 1 ? 's' : ''}`, days ? `lasts about ${days >= 14 ? `${Math.round(days / 7)} weeks` : `${Math.max(1, Math.round(days))} day${days >= 1.5 ? 's' : ''}`}` : '') : ''}
-      ${on ? `<div class="sl-best">By sales: <b>${two ? '2 facings' : '1 facing'}</b> <small>${two ? `one of the top 10% of ${esc(kindOf(p))} on these shelves` : p.sub === 'Eggs' ? 'eggs always get 1' : `only the top 10% of ${esc(kindOf(p))} on these shelves get 2`}</small></div>` : ''}`;
+      ${on ? `<div class="sl-best">By sales: <b>${two ? '2 facings' : '1 facing'}</b> <small>${two ? `one of the top 10% of ${esc(kindOf(p))} on these shelves` : p.sub === 'Eggs' ? 'eggs always get 1' : `only the top 10% of ${esc(kindOf(p))} on these shelves get 2`} ${q('pl-face')}</small></div>` : ''}`;
   }
+  if (p.units && !(p.units[store] > 0)) body += `<div class="sl-list"><span>List it in this store? ${q('pl-list')}</span>${sayHTML(adviceFor(p, store))}</div>`;
   const y = yearOf(p.plu), m = salesMonths().map(x => monthName(x, 'short'));
   const per = s && s.stores ? m.map((_, i) => Math.round(avgOf(y ? y[4].map(l => l[i]) : []))) : y && y[4][store];
-  if (y) body += `<div class="sl-y"><span>Sold each month in ${s && s.stores ? 'an average store' : 'this store'}</span>${bars(per, m)}<div class="sl-m">${m.map(x => `<i>${x[0]}</i>`).join('')}</div></div>`;
+  if (y) body += `<div class="sl-y"><span>Sold each month in ${s && s.stores ? 'an average store' : 'this store'} ${q('pl-month')}</span>${bars(per, m)}<div class="sl-m">${m.map(x => `<i>${x[0]}</i>`).join('')}</div></div>`;
   const box = el(`<div class="card sl" role="dialog" aria-label="Sales of ${esc(p.name)}"><div class="sl-hd"><b>${esc(p.name)}</b><button data-x aria-label="Close">${icon('x')}</button></div>
     <div class="mut">${s && s.stores ? 'All stores' : esc(state().stores[store].name)}, ${salesWhen()}</div>${body}</div>`);
   document.body.appendChild(box);
   box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, at.clientX + 12)) + 'px';
   box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, at.clientY + 12)) + 'px';
-  const off = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target)) close(); };
+  const off = e => { if (e.target.closest?.('.pr-why')) return; if (e.type === 'keydown' ? e.key === 'Escape' : !box.contains(e.target)) close(); };
   const evs = ['pointerdown', 'keydown', 'wheel', 'hashchange'];
   close = () => { box.remove(); evs.forEach(k => removeEventListener(k, off, true)); close = () => {}; };
   evs.forEach(k => addEventListener(k, off, true));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf, openAfter, sectionsFor } from '../js/share.js';
+import { shareOut, tilesFor, salesOf, oneMore, oneLess, countOf, openAfter, sectionsFor, drinksOf } from '../js/share.js';
 import { runsOf, placeRow } from '../js/flow.js';
 import { keepApart, fillByPlan, fillBare, stackOf, fillSecs, fillRetail, pickForShelves, capped, topOf } from '../js/autofill.js';
 import { P, PIDS } from '../js/data.js';
@@ -134,4 +134,9 @@ test('a better seller that fits takes the place of a weaker one of its kind', ()
   const sh = { h: 34, blocks: [{ id: 'up3', f: 1 }, { id: 'up2', f: 1 }] };
   fillBare([{ w: 100, shelves: [sh] }], ids, new Set([sh]));
   assert.deepEqual(sh.blocks.map(b => b.id).sort(), ['up1', 'up2']); // not the wide one, not another kind
+});
+test('dry drinks picked for the cooler join it under their own name, with this store\'s own sales', () => {
+  const rows = [row('Chilled Dairy', 'Butter', [10, 99]), row('Beverage', 'Water', [30, 1])], st = { salesPlan: { cooler: { drinks: ['Beverage|Water'] } } };
+  assert.deepEqual(salesOf(rows, 0, 'cooler', drinksOf(st, 'cooler')).map(c => [c.name, c.sales]), [['Water', 30], ['Butter', 10]]);
+  assert.deepEqual([drinksOf(st, 'dry'), drinksOf({}, 'cooler')], [[], []]);
 });
