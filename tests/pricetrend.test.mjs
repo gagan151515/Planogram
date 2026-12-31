@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.document ??= {}; globalThis.matchMedia ??= () => ({ matches: false });
-const { points, moves, versus, ticks } = await import('../js/pricetrend.js');
+const { points, average, current, start, moves, versus, ticks } = await import('../js/pricetrend.js');
 const it = { plu: '1', name: 'A', ours: 2, size: 1, unit: 'lb', stores: { ss: { price: 1, size: 1, unit: 'lb' }, tt: { price: 2, size: 1, unit: 'lb' } } };
 const p = (d, price, more) => ({ d, price, size: 1, unit: 'lb', ...more });
 
@@ -22,4 +22,18 @@ test('against one store: counts and the middle gap', () => {
 });
 test('the price axis holds every price, in round steps', () => {
   for (const [a, b] of [[1.99, 1.99], [.33, .4], [2, 4.99], [12, 38]]) { const t = ticks(a, b); assert.ok(t[0] <= a && t.at(-1) >= b && t.length >= 3 && t.length <= 8, `${a} ${b} ${t}`); }
+});
+test('weekly and monthly points are averages, weeks start on Monday', () => {
+  assert.deepEqual([start('2027-01-03', 'week'), start('2027-01-04', 'week'), start('2027-01-31', 'month'), start('2027-01-03', '')], ['2026-12-28', '2027-01-04', '2027-01-01', '2027-01-03']);
+  const l = points(it, [p('2027-01-04', 2), p('2027-01-08', 3, { sale: true }), p('2027-01-11', 4)]);
+  assert.deepEqual(average(l, 'week').map(x => [x.d, x.v, x.p.sale]), [['2027-01-04', 2.5, true], ['2027-01-11', 4, false]]);
+  assert.deepEqual(average(l, 'month').map(x => [x.d, x.v]), [['2027-01-01', 3]]);
+});
+test('prices from the store locations of before are not in the trends', () => {
+  assert.deepEqual(current({ ss: [p('a', 1, { store: 'Langley' }), p('b', 2)], ours: [{ d: 'a', price: 1 }] }), { ss: [p('b', 2)], ours: [{ d: 'a', price: 1 }] });
+});
+test('every question mark on the page has a text', async () => {
+  const { HELP } = await import('../js/pricehelp.js'), { readFileSync } = await import('node:fs');
+  const ids = ['prices', 'pricetrend'].flatMap(f => [...readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8').matchAll(/\bq\('(\w+)'\)/g)].map(m => m[1])).concat('ours', 'store', 'gap', 'flag');
+  ids.forEach(i => assert.equal(HELP[i]?.length, 2, i));
 });

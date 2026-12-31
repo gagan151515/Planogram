@@ -7,11 +7,13 @@ import { nav } from './app.js';
 import { ST, BRANCH, U, calc, calcLb, m, near, per, converted } from './pricecalc.js';
 import { newItem, readLink, fits, isOn } from './priceitem.js';
 import { summary, pickTrend } from './pricetrend.js';
+import { q } from './pricehelp.js';
 import { loadPrices, loadRecent, loadStart, saveItem, addItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
 
 const NAME = { item: 'Item', ours: 'LFM price', ...Object.fromEntries(ST) };
 const FLAGS = [['', 'Items'], ['Cheapest', "We're cheapest"], ['Undercut', 'Undercut'], ['Tied', 'Tied'], ['Not found', 'Not found'], ['No LFM price', 'No LFM price']];
 const HEAD = [['plu', 'PLU'], ['name', 'Item'], ['ours', 'LFM'], ...ST, ['gap', 'Gap vs lowest'], ['flag', 'Flag']];
+const WHY = { ours: 'ours', ...Object.fromEntries(ST.map(([k]) => [k, 'store'])), gap: 'gap', flag: 'flag' }; // the question marks in the column titles
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 // Kept while the site is open: coming back shows the same list. A check runs in Supabase, also when the site is closed.
@@ -33,7 +35,7 @@ const lastHand = (it, f) => (it.log || []).find(e => e.f === f && !e.link && e.v
 const byLine = e => (e ? `<small>${esc(nameOf(e.by))}, ${esc(day(localDay(new Date(e.at))))}</small>` : '');
 const figures = it => (view.lb ? calcLb(it) : calc(it));
 const listed = () => [...items.values()].filter(it => !view.lb || converted(it)).map(it => ({ it, r: figures(it) }));
-const weighBox = it => `<small><label>Weight of one <input class="pr-w" data-w="${esc(it.plu)}" inputmode="decimal" value="${it.lbOne || ''}" aria-label="Weight of one ${esc(it.name)} in lb"> lb</label></small>`;
+const weighBox = it => `<small><label>Weight of one <input class="pr-w" data-w="${esc(it.plu)}" inputmode="decimal" value="${it.lbOne || ''}" aria-label="Weight of one ${esc(it.name)} in lb"> lb</label> ${q('weight')}</small>`;
 const pct = g => (g == null ? '' : `${g > 0 ? '+' : ''}${(g * 100).toFixed(1)}%`);
 const say = t => { said = t; if (node) $('.pr-say', node).textContent = t; };
 
@@ -207,7 +209,7 @@ function openMenu(btn) {
   if (again) return;
   const f = view.col[k] ||= {}, name = HEAD.find(h => h[0] === k)[1], text = k === 'plu' || k === 'name', flag = k === 'flag';
   const word = flag || k === 'name' ? ['A to Z', 'Z to A'] : ['Lowest first', 'Highest first'], unit = k === 'gap' ? '%' : '$';
-  const box = el(`<div class="card pr-pop pr-menu" role="dialog" aria-label="Filter and sort ${esc(name)}"><h3>${esc(name)}</h3>
+  const box = el(`<div class="card pr-pop pr-menu" role="dialog" aria-label="Filter and sort ${esc(name)}"><h3>${esc(name)} ${q('filter')}</h3>
     <div class="seg-tg" role="group" aria-label="Sort">${word.map((w, i) => `<button data-dir="${i ? -1 : 1}">${w}</button>`).join('')}</div>
     ${text ? `<label>Contains<input class="field" data-f="q" type="search" value="${esc(f.q || '')}"${k === 'plu' ? ' inputmode="numeric"' : ''}></label>`
     : flag ? FLAGS.slice(1).map(([v]) => `<label class="pr-any"><input type="checkbox" value="${v}"${f.any?.includes(v) ? ' checked' : ''}> ${v}</label>`).join('')
@@ -242,7 +244,7 @@ function clearFilters() {
 // ---- a new item ----
 function askItem() {
   const f = (id, l, input, small = '') => `<label class="pr-f" for="ni-${id}"><span>${l}</span>${input}${small ? `<small>${small}</small>` : ''}</label>`, box = (id, more = '') => `<input class="field" id="ni-${id}" autocomplete="off" ${more}>`;
-  dialog(`<h2>Add item</h2><p class="mut">The item goes on the price list for everyone.</p><form novalidate>
+  dialog(`<h2>Add item ${q('add')}</h2><p class="mut">The item goes on the price list for everyone.</p><form novalidate>
     <div class="pr-new">${f('plu', 'PLU', box('plu', 'inputmode="numeric" maxlength="14"'))}${f('name', 'Item name', box('name', 'maxlength="120" placeholder="Dragon Fruit"'))}
     ${f('dept', 'Department', '<select class="field" id="ni-dept"><option value="">Choose</option><option>Fruit</option><option>Vegetable</option></select>')}
     ${f('sold', 'LFM sells it', '<select class="field" id="ni-sold"><option value="">Choose</option><option value="lb">Loose, per lb</option><option value="each">Each</option><option value="bunch">By the bunch</option><option value="pack">In a pack or bag</option></select>')}
@@ -253,7 +255,7 @@ function askItem() {
     <h3>Product pages at the stores (optional)</h3>
     <p class="mut">A price check reads a store only when it knows the product there. Open the product on the store's website and paste the address. It doesn't search for a match by itself. You can also add links later with Add on the item's row.</p>
     <div class="pr-new">${ST.map(([k, n]) => f(k, n, box(k, 'type="url" placeholder="https://"'))).join('')}</div>
-    <p class="pr-err" role="alert"></p><div class="foot"><button type="button" class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>${icon('plus')} Add item</button></div></form>`, (d, close) => {
+    <div class="pr-end"><p class="pr-err" role="alert"></p><div class="foot"><button type="button" class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>${icon('plus')} Add item</button></div></div></form>`, (d, close) => {
     d.classList.add('pr-dlg', 'pr-add');
     const v = id => $('#ni-' + id, d).value, ov = d.parentElement;
     const kind = () => { const p = v('sold') === 'pack'; $('[data-pack]', d).hidden = !p; $('[data-one]', d).hidden = p; };
@@ -272,7 +274,7 @@ function askItem() {
       const it = got.item, n = Object.keys(it.stores).length;
       items.set(it.plu, it); close();
       if (!node) return;
-      clearFilters(); $('#pr-q', node).value = view.q = it.plu; open.add(it.plu);
+      view.sum = false; clearFilters(); $('#pr-q', node).value = view.q = it.plu; open.add(it.plu);
       say(`Added ${it.name}. ${n ? `Press Check now on its row to read its price at ${n} store${n > 1 ? 's' : ''}.` : 'Press Add on a store price to save a product link, so a check can read it.'}`); draw();
     });
     $('#ni-plu', d).focus();
@@ -381,21 +383,21 @@ async function download(btn) {
 
 export function pricesScreen(n) {
   node = n;
-  n.innerHTML = topbar([['Planogram', '#/'], ['Produce Live Price']], `<button class="pill" data-new title="Add item" aria-label="Add item">${icon('plus')}<span class="pr-wide">Add item</span></button><button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>`) + `
+  n.innerHTML = topbar([['Planogram', '#/'], ['Produce Live Price']], `<button class="pill" data-new title="Add item" aria-label="Add item">${icon('plus')}<span class="pr-wide">Add item</span></button><button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>${q('run')}`) + `
   <div class="card items prices">
     <div class="pr-tabs"><div class="seg-tg" role="group" aria-label="View"><button data-sum="">Price list</button><button data-sum="1">Summary and trends</button></div></div>
-    <div class="pr-tiles" role="group" aria-label="Show only"></div>
+    <div class="pr-trow"><div class="pr-tiles" role="group" aria-label="Show only"></div>${q('tiles')}</div>
     <div class="it-bar">
       <label class="it-find">${icon('search')}<input type="search" id="pr-q" placeholder="Search item or PLU" aria-label="Search item or PLU" value="${esc(view.q)}"></label>
       <div class="seg-tg" role="group" aria-label="Department">${[['', 'All'], ['Fruit', 'Fruit'], ['Vegetable', 'Vegetables']].map(([v, l]) => `<button data-dept="${v}" class="${v === view.dept ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <select class="pill flat" id="pr-miss" aria-label="Not found at"><option value="">Not found at: any</option>${ST.map(([k, l]) => `<option value="${k}"${k === view.miss ? ' selected' : ''}>Not found at ${l}</option>`).join('')}</select>
-      <label class="pr-sw" title="Shows only the items converted to a price per lb. Items without a known weight are left out."><input type="checkbox" role="switch" id="pr-lb"${view.lb ? ' checked' : ''}><i></i><span data-lb></span></label>
+      <select class="pill flat" id="pr-miss" aria-label="Not found at"><option value="">Not found at: any</option>${ST.map(([k, l]) => `<option value="${k}"${k === view.miss ? ' selected' : ''}>Not found at ${l}</option>`).join('')}</select>${q('miss')}
+      <label class="pr-sw" title="Shows only the items converted to a price per lb. Items without a known weight are left out."><input type="checkbox" role="switch" id="pr-lb"${view.lb ? ' checked' : ''}><i></i><span data-lb></span></label>${q('lb')}
       <span class="mut pr-count" data-count></span><button class="it-link" data-clear hidden>Clear filters</button>
-      <button class="it-link pr-plan" data-plan title="Change the automatic check"></button>
+      <span class="pr-plan"><button class="it-link" data-plan title="Change the automatic check"></button>${q('plan')}</span>
     </div>
     <div class="pr-prog" aria-hidden="true"><i></i></div>
     <div class="pr-say mut" role="status"></div>
-    <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><div class="pr-h"><button data-sort><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button><button class="pr-fb" data-filter="${k}" aria-label="Filter ${esc(l)}" title="Filter and sort" aria-haspopup="dialog" aria-expanded="false">${icon('list-filter')}</button></div></th>`).join('')}<th><span class="pr-th">Check</span></th></tr></thead><tbody></tbody></table>
+    <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><div class="pr-h"><button data-sort><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button><div class="pr-tool"><button class="pr-fb" data-filter="${k}" aria-label="Filter ${esc(l)}" title="Filter and sort" aria-haspopup="dialog" aria-expanded="false">${icon('list-filter')}</button>${WHY[k] ? q(WHY[k]) : ''}</div></div></th>`).join('')}<th><span class="pr-th">Check</span>${q('run')}</th></tr></thead><tbody></tbody></table>
     <p class="mut pr-help">Click an item to see what it was matched to. Not sold by lb shows only the items converted to a price per lb; an item without a known weight joins them once you click it and type the weight of one. The unit is beside every price: est. means it was worked out with an average weight, unit unsure means the store doesn't say what is in the pack. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
     <div class="ps"></div>
   </div>`;
@@ -443,7 +445,7 @@ export function pricesScreen(n) {
 
   off = new AbortController();
   // Clicking elsewhere closes the small window. With something typed in it, it stays, and a button or link asks first.
-  document.addEventListener('pointerdown', e => { if (menu && !menu.box.contains(e.target) && !menu.btn.contains(e.target)) closeMenu(); }, { signal: off.signal });
+  document.addEventListener('pointerdown', e => { if (menu && !menu.box.contains(e.target) && !e.target.closest('.pr-why') && !menu.btn.contains(e.target)) closeMenu(); }, { signal: off.signal });
   document.addEventListener('pointerdown', e => { if (pop && !pop.box.contains(e.target) && !touched()) closePop(false); }, { signal: off.signal });
   document.addEventListener('click', e => {
     const b = e.target.closest('button,a,input,select,label,[data-nav]');
