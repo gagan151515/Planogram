@@ -168,7 +168,7 @@ function planHtml(m) {
     + '<h2 style="margin:0 0 4px">' + esc(m.title) + '</h2>'
     + '<p style="margin:0 0 14px;color:#6b5f5a">Please set up these shelves as shown' + (m.by ? ' by ' + day(m.by) : '') + '. The attached PDF has every section close up and the item lists.</p>'
     + '<img src="cid:endcap" alt="The planogram" style="max-width:100%;border:1px solid #eee;border-radius:8px">'
-    + '<p><b>' + c.listed + '</b> listed items &nbsp;·&nbsp; <b>' + c.fresh + '</b> new listings &nbsp;·&nbsp; <b>' + c.off + '</b> delisted items</p>'
+    + '<p><b>' + c.listed + '</b> listed items &nbsp;·&nbsp; <b>' + c.fresh + '</b> new listings</p>'
     + '<p style="color:#8a7f7a;font-size:12px;margin-top:16px">Sent from the Planogram site.</p></div>';
 }
 

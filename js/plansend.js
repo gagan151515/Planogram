@@ -2,19 +2,18 @@
 // The site only queues the email; the Google script (apps-script/EndcapPush.gs) sends it.
 import { icon } from './icons.js';
 import { remote, queueMail } from './storage.js';
-import { P, PIDS, state, widthOf, goodsReady, goodsState, salesWhen, salesWeeks } from './data.js';
+import { P, state, widthOf, goodsReady, goodsState, salesWhen } from './data.js';
 import { carried } from './goods.js';
 import { loadLibrary } from './products.js';
-import { placedIn } from './fixtures.js';
-import { itemsOn, offPlan, drawPlan, planPdf } from './planpdf.js';
+import { itemsOn, drawPlan, planPdf } from './planpdf.js';
 import { watchMail } from './send.js';
 import { esc, $, $$, toast, dialog, localDay } from './util.js';
 
 const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
 const base64 = uri => uri.slice(uri.indexOf(',') + 1);
 
-// o: { st, title, secs, flow, names: [section names], save() }
-export async function sendPlanDialog({ st, title, secs, flow, names, save }) {
+// o: { st, title, secs, secsEl: the shelves on the screen, flow, names: [section names], save() }
+export async function sendPlanDialog({ st, title, secs, secsEl, flow, names, save }) {
   const store = state().stores.indexOf(st), rows = itemsOn(secs, flow, widthOf).filter(r => P[r.id]);
   if (!rows.length) { toast('There is nothing on these shelves yet', 'ac'); return; }
   if (goodsState === 'loading') toast('One moment, the products list is still loading');
@@ -22,28 +21,26 @@ export async function sendPlanDialog({ st, title, secs, flow, names, save }) {
   // without the list every item would look like a new listing
   if (goodsState !== 'ready') { toast('The products list did not load, so the PDF can\'t say what is listed. Reload the page and try again.'); return; }
   const lib = Object.fromEntries((await loadLibrary()).map(p => [p.id, p])), pluOf = p => p.plu || lib[p.id] && lib[p.id].plu || '';
-  const isNew = id => !carried(P[id], store), out = offPlan(PIDS.map(id => P[id]), rows.map(r => P[r.id]), placedIn(st, widthOf), store);
-  const all = [{ id: st.id, name: st.name }, { id: 'ho', name: 'Head Office' }], to = new Set(all.map(s => s.id)), off = new Set();
+  const isNew = id => !carried(P[id], store);
+  const all = [{ id: st.id, name: st.name }, { id: 'ho', name: 'Head Office' }], to = new Set(all.map(s => s.id));
   const label = () => all.filter(s => to.has(s.id)).map(s => s.name).join(' + ');
   dialog(`<h2>Preview and send: ${esc(title)}</h2>
     <div class="plan-send"><div class="ps-l">
       <div class="mut">Email it to</div>${all.map(s => `<button class="srow" data-id="${s.id}" aria-pressed="true"><span class="chk on">✓</span><span style="flex:1;font-size:15px">${esc(s.name)}</span></button>`).join('')}
       <label class="ps-by"><span class="mut">Set up by (optional)</span><input class="field" type="date" min="${localDay()}" data-by></label>
-      <div class="ps-off"><b>Delisted items <span data-offn></span></b>${out.length ? `<button class="pill flat" data-alloff>Tick all</button>` : ''}</div>
-      <div class="mut ps-note">${out.length ? `${st.name} sells these now, but they have no place on its planograms. Tick what should come off the shelf. Slowest sellers first.` : `Everything of this kind that ${st.name} sells has a place on its planograms.`}</div>
-      <div class="ps-list">${out.map(p => `<label><input type="checkbox" data-off="${esc(p.id)}"><span>${esc(p.name)}<i class="mut">${(p.units[store] / salesWeeks()).toFixed(1)} a week</i></span></label>`).join('')}</div>
+      <label class="ps-off"><input type="checkbox" disabled><span><b>Delisted items</b><div class="mut">Off for now. Later, the PDF can also tell the store which items are not bought any more.</div></span></label>
     </div><iframe class="ps-pdf" aria-label="The PDF the store will get"></iframe></div>
     <div class="foot"><span class="mut" style="font-size:13px" data-note></span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok disabled>${icon('send')} Send</button></span></div>`, (d, close) => {
     d.classList.add('ps-dlg');
     const ok = $('[data-ok]', d), note = $('[data-note]', d), frame = $('.ps-pdf', d), date = localDay();
     const NOTE = remote ? 'The store gets this PDF and the picture on its first page.' : 'Emails need the shared database. This copy only works in this browser.';
     let art = null, doc = null, url = '', turn = 0, timer = 0, sending = false, tried = { what: '', id: '' };
-    const draw = () => { $('[data-offn]', d).textContent = off.size ? `(${off.size} of ${out.length})` : ''; ok.innerHTML = `${icon('send')} Send${to.size ? ' to ' + esc(label()) : ''}`; ok.disabled = !remote || !doc || !to.size || sending; };
+    const draw = () => { ok.innerHTML = `${icon('send')} Send${to.size ? ' to ' + esc(label()) : ''}`; ok.disabled = !remote || !doc || !to.size || sending; };
     const make = async () => {
       const mine = ++turn; doc = null; draw(); note.textContent = 'Making the PDF…';
       try {
-        art = art || await drawPlan({ secs, rows, P, names, isNew });
-        const by = $('[data-by]', d).value, made = await planPdf({ store: st.name, title, date: fmtDate(date), by: by && fmtDate(by), when: salesWhen(), names, rows, P, pluOf, isNew, off: out.filter(p => off.has(p.id)), art });
+        art = art || await drawPlan({ secsEl, rows, P, names, isNew });
+        const by = $('[data-by]', d).value, made = await planPdf({ store: st.name, title, date: fmtDate(date), by: by && fmtDate(by), when: salesWhen(), names, rows, P, pluOf, isNew, art });
         if (mine !== turn || !d.isConnected) return;
         doc = made; URL.revokeObjectURL(url); url = URL.createObjectURL(doc.output('blob'));
         frame.src = url + '#view=FitH&navpanes=0'; note.textContent = NOTE;
@@ -52,19 +49,16 @@ export async function sendPlanDialog({ st, title, secs, flow, names, save }) {
     };
     const again = () => { doc = null; turn++; draw(); clearTimeout(timer); timer = setTimeout(make, 350); };
     $$('.srow', d).forEach(r => r.addEventListener('click', () => { const id = r.dataset.id, on = !to.has(id); on ? to.add(id) : to.delete(id); r.setAttribute('aria-pressed', on); $('.chk', r).classList.toggle('on', on); $('.chk', r).textContent = on ? '✓' : ''; draw(); }));
-    $$('[data-off]', d).forEach(b => b.addEventListener('change', () => { b.checked ? off.add(b.dataset.off) : off.delete(b.dataset.off); again(); }));
-    const allOff = $('[data-alloff]', d);
-    if (allOff) allOff.addEventListener('click', () => { const on = off.size < out.length; $$('[data-off]', d).forEach(b => { b.checked = on; on ? off.add(b.dataset.off) : off.delete(b.dataset.off); }); again(); });
     $('[data-by]', d).addEventListener('change', again);
     $('[data-x]', d).addEventListener('click', close);
     ok.addEventListener('click', async () => {
       if (!confirm(`Email the ${title} planogram to ${label()} now?`)) return;
       sending = true; draw(); note.textContent = 'Sending…';
       const by = $('[data-by]', d).value, fresh = new Set(rows.filter(r => isNew(r.id)).map(r => r.id)).size;
-      const mail = { status: 'queued', kind: 'planogram', to: [...to], title: `${title}, ${st.name}`, by, counts: { listed: new Set(rows.map(r => r.id)).size - fresh, fresh, off: off.size }, subject: `Planogram: ${title} · ${st.name}`,
+      const mail = { status: 'queued', kind: 'planogram', to: [...to], title: `${title}, ${st.name}`, by, counts: { listed: new Set(rows.map(r => r.id)).size - fresh, fresh }, subject: `Planogram: ${title} · ${st.name}`,
         // both files sit in `image`, the part done_endcap_mail drops once the email went out
         image: { jpg: base64(art.cover.toDataURL('image/jpeg', .88)), pdf: base64(doc.output('datauristring')) } };
-      const what = JSON.stringify([mail.to, by, [...off]]);
+      const what = JSON.stringify([mail.to, by]);
       if (tried.what !== what) tried = { what, id: `outbox:${Date.now()}` }; // pressing Send again after a lost connection queues it once
       try { await queueMail(tried.id, { ...mail, at: new Date().toISOString() }); }
       catch (err) { sending = false; draw(); note.textContent = 'Nothing was sent. Check your internet and press Send again. ' + err.message; return; }
