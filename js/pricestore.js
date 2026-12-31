@@ -29,6 +29,11 @@ export async function loadPast(plu) {
   return h;
 }
 export const saveItem = async (plu, patch, log = []) => { got(await client().rpc('price_save', { changes: [{ plu, patch, log }] })); };
+export async function addItem(it) {
+  const { error } = await table('items').insert({ plu: it.plu, data: it });
+  if (error && error.code === '23505') throw new Error(`Someone else just added PLU ${it.plu}. Open this page again to see it.`);
+  if (error) throw error;
+}
 export const saveComment = async c => { got(await table('comments').insert({ id: c.id, plu: c.plu, field: c.field, text: c.text, by_email: me() })); };
 export const dropComment = async id => { got(await table('comments').delete().eq('id', id)); };
 export const savePlan = async data => { got(await table('settings').upsert({ id: 'plan', data })); };

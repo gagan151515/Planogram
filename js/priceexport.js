@@ -59,12 +59,39 @@ const buildParts = (() => {
     return +m[1];
   }
 
+  // Items added on the website are not in the workbook: give each a copy of its last row, with the item's own details,
+  // and stretch the ranges (counts, colours, dropdowns, the table) over them.
+  function addRows(P, items) {
+    const A = 'xl/worksheets/sheet2.xml', B = 'xl/worksheets/sheet1.xml', T = 'xl/tables/table1.xml';
+    const last = Math.max(...[...P[A].matchAll(/<row r="(\d+)"/g)].map(r => +r[1])), rep = last + 3; // Report starts three rows lower
+    const shared = [...P['xl/sharedStrings.xml'].matchAll(/<si>([\s\S]*?)<\/si>/g)].map(s => s[1].replace(/<[^>]+>/g, ''));
+    const have = new Set([...P[A].matchAll(/<c r="A\d+"([^>]*)>[\s\S]*?<v>([^<]*)<\/v>/g)].map(c => String(+(/ t="s"/.test(c[1]) ? shared[+c[2]] : c[2]))));
+    const more = items.map(x => x.it).filter(it => !have.has(it.plu)).sort((a, b) => +a.plu - +b.plu);
+    if (!more.length) return;
+    const row = (xml, n) => new RegExp(`<row r="${n}"[\\s\\S]*?</row>`).exec(xml)[0], a = row(P[A], last), b = row(P[B], rep);
+    const at = (t, i) => t.replace(new RegExp(`([A-Z]|<row r=")(${last}|${rep})\\b`, 'g'), (_, c, n) => c + (+n + i));
+    const longer = (t, n) => t.replace(new RegExp(`(:\\$?[A-Z]+\\$?)${n}\\b`, 'g'), `$1${n + more.length}`);
+    P[A] = longer(P[A], last).replace('</sheetData>', () => more.map((_, i) => at(a, i + 1)).join('') + '</sheetData>');
+    P[B] = longer(longer(P[B], rep), last).replace('</sheetData>', () => more.map((it, i) => at(b, i + 1).replace(/(<c r="A\d+"[^>]*><v>)[^<]*/, `$1${it.plu}`)).join('') + '</sheetData>');
+    P[T] = longer(P[T], rep);
+    const pc = openSheet(P[A]), rp = openSheet(P[B]);
+    more.forEach((it, i) => {
+      const n = last + 1 + i, R = n + 3, note = it.organic ? 'Yes' : 'No';
+      const own = { A: it.plu.padStart(14, '0'), B: it.name, C: it.dept, D: note, E: it.compareBy, G: it.size, H: it.unit, I: it.estLb, J: null, K: it.estLb && it.unit === 'lb' && it.size === 1 ? 'Yes' : 'No', AN: null, AO: null, AP: null, AQ: null };
+      for (const [c, v] of Object.entries(own)) pc.set(c, n, v);
+      for (const s of STORES) { for (const c of s.c.slice(0, 5)) pc.set(c, n, null); pc.set(s.c[5], n, ''); }
+      rp.set('B', R, it.name); rp.set('C', R, it.compareBy); rp.set('D', R, null);
+    });
+    P[A] = pc.xml(); P[B] = rp.xml();
+  }
+
   // items: [{it, r}] with r = the page's own calculation; opt: {checkedText, comments, stale(date)}
   function buildParts(tpl, items, opt) {
     const P = { ...tpl };
+    addRows(P, items);
     const shared = [...P['xl/sharedStrings.xml'].matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => unx([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t => t[1]).join('')));
     const pc = openSheet(P['xl/worksheets/sheet2.xml']), rp = openSheet(P['xl/worksheets/sheet1.xml']);
-    const text = c => { if (!c) return ''; const v = (/<v>([\s\S]*?)<\/v>/.exec(c.body) || [])[1]; return v == null ? '' : / t="s"/.test(c.attrs) ? shared[+v] : unx(v) };
+    const text = c => { if (!c) return ''; const v = (/<v>([\s\S]*?)<\/v>/.exec(c.body) || /<t[^>]*>([\s\S]*?)<\/t>/.exec(c.body) || [])[1]; return v == null ? '' : / t="s"/.test(c.attrs) ? shared[+v] : unx(v) };
     const rowOf = new Map();
     for (let r = 2; pc.cell('A', r); r++) rowOf.set(String(+text(pc.cell('A', r))), r);
 
@@ -123,7 +150,7 @@ const buildParts = (() => {
       pc.set('AJ', n, r.lo ?? ''); pc.set('AK', n, r.at || ''); pc.set('AL', n, r.gap ?? ''); pc.set('AM', n, r.flag);
       rp.set('I', R, r.flag); rp.set('J', R, r.gap ?? ''); rp.set('K', R, r.at || '');
     }
-    rp.set('C', 2, priced); rp.set('D', 2, count.Cheapest); rp.set('E', 2, count.Undercut); rp.set('F', 2, count.Tied); rp.set('G', 2, count['Not found']);
+    rp.set('B', 2, used.length); rp.set('C', 2, priced); rp.set('D', 2, count.Cheapest); rp.set('E', 2, count.Undercut); rp.set('F', 2, count.Tied); rp.set('G', 2, count['Not found']);
     rp.set('B', 3, `Last checked ${opt.checkedText}. Stores: ${where('; ')}.${older} Blue product names in Price check open the product page.`);
     P['xl/worksheets/sheet1.xml'] = rp.xml();
     let px = pc.xml();
@@ -146,7 +173,7 @@ const buildParts = (() => {
     row(2, 18, [T('A2', "Competitor prices are compared on LFM's basis (per lb, each or pack size). Change LFM prices in the Report sheet and this sheet follows.", ST.sub)]);
     row(3, 20, L.map(c => c === 'A' ? T('A3', where('   |   '), ST.strip) : E(c + 3, ST.strip)));
     row(4, 20, [T('A4', `${used.length} items. Competitor prices last checked ${opt.checkedText}.${older}`, ST.sub)]);
-    const tiles = [['A', 'B', 'Items', 'Report!B2', used.length], ['C', 'C', "We're cheapest", 'Report!D2', count.Cheapest], ['D', 'E', 'Undercut', 'Report!E2', count.Undercut], ['F', 'G', 'Tied', 'Report!F2', count.Tied], ['H', 'I', 'Not found', 'Report!G2', count['Not found']], ['J', 'K', 'No LFM price', 'COUNTIF(Report!I5:I288,"No LFM price")', count['No LFM price']]];
+    const tiles = [['A', 'B', 'Items', 'Report!B2', used.length], ['C', 'C', "We're cheapest", 'Report!D2', count.Cheapest], ['D', 'E', 'Undercut', 'Report!E2', count.Undercut], ['F', 'G', 'Tied', 'Report!F2', count.Tied], ['H', 'I', 'Not found', 'Report!G2', count['Not found']], ['J', 'K', 'No LFM price', `COUNTIF(Report!I5:I${Math.max(...rowOf.values()) + 3},"No LFM price")`, count['No LFM price']]];
     row(5, 28, tiles.flatMap(([a, b, , f, v]) => [F(a + 5, f, v, ST.big), ...(b !== a ? [E(b + 5, ST.big)] : [])]));
     row(6, 18, tiles.flatMap(([a, b, n]) => [T(a + 6, n, ST.small), ...(b !== a ? [E(b + 6, ST.small)] : [])]));
     row(7, 10, []);
