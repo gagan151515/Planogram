@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isFrozen, iceCode, codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, aisleNo, sectionNo, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body } from '../js/plan.js';
+import { isFrozen, iceCode, codeNo, parseLen, fmtLen, defaultPlan, buildStore, applyPlan, changes, newItem, placeFree, placeNext, turnItem, KINDS, problems, renumber, aislesOf, bounds, clampItem, gaps, solveRun, planText, readPlan, packPlan, unpackPlan, lockPlan, unlockPlan, lookOf, cornerPath, joinBend, aisleNo, sectionNo, bendFront, bendLen, turnPlan, entranceDown, caps, spotOf, endcapKey, titleOf, body, narrowCoolers } from '../js/plan.js';
 import { fixturesOf, findFixture, placedIn, spotsIn, clearStore, setAbove } from '../js/fixtures.js';
 import { endsOf, findEnd, setShelves, COLD } from '../js/ends.js';
 import { planSvg } from '../js/planmap.js';
@@ -389,17 +389,17 @@ test('a copy goes right beside its original, on clear floor, turned the same way
   assert.equal(problems(p).overlap.size + problems(p).outside.size, 0);
 });
 
-test('a cooler endcap has the size of the spec sheet, its own number and its own shelves', () => {
+test('a cooler endcap is 4 ft wide, with its own number and its own shelves', () => {
   const st = store(), p = defaultPlan(st);
   const add = (kind, x) => { const it = Object.assign(newItem(p, kind), { x, y: p.d - 120 }); p.items.push(it); return it; };
   const plain = add('endcap', 20), a = add('coldcap', 200), b = add('coldcap', 420);
-  assert.deepEqual([body(a).w, body(a).h, a.face], [187.5, 91, 'b']);
+  assert.deepEqual([body(a).w, body(a).h, a.face], [121.92, 91, 'b']);
   assert.deepEqual([plain, a, b].map(i => endcapKey(p, i)), ['E1', 'CE1', 'CE2']);
   assert.equal(titleOf(p, b), 'Cooler endcap 2');
   applyPlan(st, p);
   const end = findEnd(st, 'CE2'), rec = end.make(), sec = rec.sides.A[0];
   assert.ok(end.cold && !findEnd(st, 'E1').cold);
-  assert.deepEqual([sec.w, sec.shelves.map(s => s.h)], [COLD.w, COLD.spaces]);
+  assert.deepEqual([sec.w, sec.shelves.map(s => s.h)], [121.92, COLD.spaces]);
   assert.ok(COLD.deck + COLD.spaces.reduce((t, h) => t + h, 0) < COLD.h);
   sec.shelves[0].blocks.push({ id: 'cola', f: 2 });
   // taking the first one off the layout keeps the drinks with the second, which is number 1 from then on
@@ -408,6 +408,23 @@ test('a cooler endcap has the size of the spec sheet, its own number and its own
   applyPlan(st, next);
   assert.equal(findEnd(st, 'CE1').rec.sides.A[0].shelves[0].blocks[0].id, 'cola');
   assert.equal(findEnd(st, 'CE2'), undefined);
+});
+
+test('a cooler endcap from before is made 4 ft around its middle and keeps every product', () => {
+  const st = store(), p = defaultPlan(st), at = (x, o) => { const it = Object.assign(newItem(p, 'coldcap'), { x, y: 900, len: 187.5 }, o); p.items.push(it); return it; };
+  at(200); at(500, { v: true }); at(900, { sure: { len: 187.5 } }); applyPlan(st, p);
+  const recs = ['CE1', 'CE2', 'CE3'].map(k => findEnd(st, k).make());
+  assert.equal(recs[0].sides.A[0].w, 187.5);
+  recs[0].sides.A[0].shelves[0].blocks.push({ id: 'cola', f: 25 });
+  assert.equal(narrowCoolers(st), true); assert.equal(narrowCoolers(st), false);
+  const [a, b, c] = st.plan.items.filter(i => i.kind === 'coldcap');
+  assert.deepEqual([a.len, a.x + a.len / 2, b.y + b.len / 2, c.len], [121.92, 200 + 187.5 / 2, 900 + 187.5 / 2, 187.5]);
+  assert.deepEqual(recs.map(r => r.sides.A[0].w), [121.92, 121.92, 187.5]);
+  assert.deepEqual(recs[0].sides.A[0].shelves[0].blocks, [{ id: 'cola', f: 25 }]);
+  // a width typed on the layout goes to its shelves
+  const next = JSON.parse(JSON.stringify(st.plan)); next.items.find(i => i.id === a.id).len = 130; applyPlan(st, next);
+  assert.equal(findEnd(st, 'CE1').rec.sides.A[0].w, 130);
+  assert.equal(findEnd(st, 'CE1').rec.sides.A[0].shelves[0].blocks[0].f, 25);
 });
 
 test('the open side of a cooler endcap turns with it and survives a layout file', () => {

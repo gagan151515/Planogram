@@ -19,7 +19,7 @@ test('what was measured in a store is not a guess', () => {
   const a = add('aisle', { secW: 121.92 });
   assert.ok(!guesses({ id: 's4' }, a).includes('secW'));
   assert.ok(guesses({ id: 's1' }, a).includes('secW'));
-  assert.equal(markOf({ id: 's4' }, add('coldcap')), ''); // its size comes from the catalogue
+  assert.deepEqual(guesses({ id: 's4' }, add('coldcap')), ['dep']); // 4 ft wide is confirmed, the rest is not known yet
   a.secW = 100;
   assert.ok(guesses({ id: 's4' }, a).includes('secW'));
 });
