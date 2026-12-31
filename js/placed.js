@@ -28,10 +28,13 @@ function sideOf(it) {
 // At K px per cm. Same boxes and classes as js/editors.js, without the buttons.
 export function emptyShelves(it) {
   const r = sideOf(it);
-  if (!r) return '';
+  return r ? drawShelves({ ...r, open: openTop(it) }) : '';
+}
+// Shelves with what is on them, only to look at.
+export function drawShelves(r) {
   const { secs, look } = r, n = secs[0].shelves.length, tall = totalH(secs[0]), rowH = K * tall / n + LIP;
   const sum = look ? RUN[look].reduce((t, x) => t + x) * (look === 'case' ? K : 1) : 0;
   const h = r.cold ? (tall + 20 + COLD.deck) * K + LIP * n : rowH * n + (r.own ? 26 : look ? sum : 44);
-  const cls = `secs${look ? ` run look-${look}` : ''}${openTop(it) ? ' open-top' : ''}${r.flow ? ' flow' : ''}${r.one ? ' one' : ''}${r.own ? ' own' : ''}${r.cold ? ' look-cold' : ''}`;
-  return `<div class="lay-real"><div><div class="${cls}" style="--k:${K};--row:${rowH}px;--base:0">${secs.map((s, i) => `<div class="sec" style="flex:0 0 ${s.w * K}px;height:${h}px"><div class="box">${bayHTML(s, i, { own: r.own, flow: r.flow ? secs : null, gauge: false })}</div></div>`).join('')}</div></div></div>`;
+  const cls = `secs${look ? ` run look-${look}` : ''}${r.open ? ' open-top' : ''}${r.flow ? ' flow' : ''}${r.one ? ' one' : ''}${r.own ? ' own' : ''}${r.cold ? ' look-cold' : ''}`;
+  return `<div class="lay-real"><div><div class="${cls}" style="--k:${K};--row:${rowH}px;--base:0">${secs.map((s, i) => `<div class="sec" style="flex:0 0 ${s.w * K}px;height:${h}px"><div class="box">${bayHTML(s, i, { own: r.own, flow: r.flow ? secs : null, gauge: false, nox: true })}</div></div>`).join('')}</div></div></div>`;
 }

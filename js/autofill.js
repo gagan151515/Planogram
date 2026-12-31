@@ -10,7 +10,7 @@ import { stackFits } from './shelves.js';
 import { trimRows, cutRows, idsOn, wideOf } from './flow.js';
 
 const TARGET = .95;
-const kindOf = p => p.sub ? `${p.cat}|${p.sub}` : p.cat;
+export const kindOf = p => p.sub ? `${p.cat}|${p.sub}` : p.cat;
 
 // More products than the shelves can hold: keep the ones this store sells most of, in the given order.
 export function bestThatFit(ids, secs, store, facings = 2, share = .9) {
@@ -36,7 +36,7 @@ export function pickForShelves(ids, secs, store, fill, facings) {
 }
 
 const wide = id => P[id] ? P[id].w : 10;
-const single = id => !!P[id] && P[id].sub === 'Eggs'; // eggs always get one facing, stacked. More only by hand
+export const single = id => !!P[id] && P[id].sub === 'Eggs'; // eggs always get one facing, stacked. More only by hand
 // flow: the sections are one connected shelf. false: doors, each on its own. Not given: an endcap, everything on it counts.
 const placedOn = (holder, flow) => new Set(Object.values(holder.sides).flatMap(ss => flow == null ? ss.flatMap(s => s.shelves.flatMap(sh => sh.blocks.map(b => b.id))) : (flow ? [ss] : ss.map(s => [s])).flatMap(l => idsOn(l, wide))));
 
