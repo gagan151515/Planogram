@@ -3,7 +3,7 @@ import { boot, persist, findStore } from './data.js';
 import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale, unsaved } from './storage.js';
 import { icon } from './icons.js';
 import { $, el, esc, dialog, animate, reduced, MOVE } from './util.js';
-import { homeScreen } from './home.js';
+import { homeScreen, plansScreen } from './home.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, endScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
@@ -61,22 +61,23 @@ function parse() {
   if (parts[0] === 'items') return { name: ['fix', 'advice', 'top'].includes(parts[1]) ? parts[1] : 'items' };
   // #/ideas/pics/<set>.<key>  puts locked pictures under an idea
   if (parts[0] === 'ideas') { if (parts[1]) history.replaceState(null, '', '#/ideas'); return { name: 'ideas', pics: parts[1] === 'pics' ? parts[2] : null }; }
+  if (parts[0] === 'plans') return { name: 'plans' };
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen };
+const SCREENS = { home: homeScreen, plans: plansScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen };
 
 // Back goes one page up, as the path at the top shows it: not to the side, door or aisle that was open before. Only
 // Products or the promo endcap, opened from inside a store, go back to that spot in the store (kept for a reload).
 const FROM = 'planogram.from', inStore = h => h.startsWith('#/store/');
 function track(was) {
   if (inStore(location.hash) || !was || was === location.hash) return;
-  try { if (inStore(was)) sessionStorage.setItem(FROM, was); else if (was === '#/') sessionStorage.removeItem(FROM); } catch (e) { /* private mode */ }
+  try { if (inStore(was)) sessionStorage.setItem(FROM, was); else if (was === '#/' || was === '#/plans') sessionStorage.removeItem(FROM); } catch (e) { /* private mode */ }
 }
 addEventListener('app-back', e => {
   let from = '';
   try { from = sessionStorage.getItem(FROM) || ''; } catch (x) { /* private mode */ }
-  nav(e.detail === '#/' && !inStore(location.hash) && from ? from : e.detail);
+  nav(e.detail === '#/' && !inStore(location.hash) && location.hash !== '#/plans' && from ? from : e.detail);
 });
 
 function render() {
@@ -92,7 +93,7 @@ function render() {
   const node = document.createElement('div');
   node.className = 'screen';
   const api = SCREENS[route.name](node, route, ctx) || {};
-  if (!api.ok && api.redirect) { location.replace('#/'); return; }
+  if (!api.ok && api.redirect) { location.replace('#/plans'); return; }
   app.appendChild(node);
   current = { node, api, route };
   markRail(route.name);

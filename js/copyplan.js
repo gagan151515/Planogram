@@ -35,7 +35,7 @@ export function copyScreen(node, route) {
   // the same kind of shelves in the other store, the largest first
   const guess = s => parts[s.id].slice().sort((a, b) => (kind(b.id) === kind(from.id)) - (kind(a.id) === kind(from.id)) || (b.title === from.title) - (a.title === from.title) || b.on - a.on || spaceOf(b.secs) - spaceOf(a.secs))[0];
   let to = others.find(s => parts[s.id].length), part = to && guess(to), mineOnly = false, r = null, tab = 'off';
-  node.innerHTML = topbar([['Home page', '#/'], [st.name, `#/store/${st.id}`], [from.title, `#/store/${st.id}/${from.id}`], ['Copy to a store']]) + `<div class="card cpy"><div class="mut">Loading the sales…</div></div>`;
+  node.innerHTML = topbar([['Planogram', '#/plans'], [st.name, `#/store/${st.id}`], [from.title, `#/store/${st.id}/${from.id}`], ['Copy to a store']]) + `<div class="card cpy"><div class="mut">Loading the sales…</div></div>`;
   bindNav(node, nav);
   const card = $('.cpy', node), had = itemsOn(from.secs);
   if (!had.length || !to) { card.innerHTML = `<div class="mut">${had.length ? `No other store has shelves for ${SCOPE_NAME[scope]} yet.` : 'There are no products on these shelves to copy yet.'}</div>`; return {}; }

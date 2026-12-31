@@ -383,7 +383,7 @@ async function download(btn) {
 
 export function pricesScreen(n) {
   node = n;
-  n.innerHTML = topbar([['Planogram', '#/'], ['Produce Live Price']], `<button class="pill" data-new title="Add item" aria-label="Add item">${icon('plus')}<span class="pr-wide">Add item</span></button><button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>${q('run')}`) + `
+  n.innerHTML = topbar([['Home page', '#/'], ['Produce Live Price']], `<button class="pill" data-new title="Add item" aria-label="Add item">${icon('plus')}<span class="pr-wide">Add item</span></button><button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>${q('run')}`) + `
   <div class="card items prices">
     <div class="pr-tabs"><div class="seg-tg" role="group" aria-label="View"><button data-sum="">Price list</button><button data-sum="1">Summary and trends</button></div></div>
     <div class="pr-trow"><div class="pr-tiles" role="group" aria-label="Show only"></div>${q('tiles')}</div>

@@ -30,7 +30,7 @@ export function mapScreen(node, route) {
   const every = endsOf(st), ends = every.filter(e => !e.cold && !e.ice), ices = every.filter(e => e.ice).sort((a, b) => a.title.localeCompare(b.title)), colds = every.filter(e => e.cold), endInfo = Object.fromEntries(every.map(e => [e.key, { key: e.key, title: e.title, cold: !!e.cold, ice: !!e.ice, promo: !!(e.rec && e.rec.promo), fill: e.rec ? secsFill(e.rec.sides.A) : 0 }]));
   const special = st.plan ? st.plan.items.filter(canOff) : [];
   const back = cleared[st.id] && cleared[st.id].can();
-  node.innerHTML = topbar([['Home page', '#/'], [st.name]], `<div class="map-find"><label class="it-find">${icon('search')}<input type="search" placeholder="Find an item: name, brand or PLU" aria-label="Find an item in this store by name, brand or PLU" autocomplete="off"></label><div class="card mf-list" hidden></div></div>${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/sales/cooler" title="How many shelves each category gets, from this store's sales">${icon('rows-3')} Shelves by sales</button><button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
+  node.innerHTML = topbar([['Planogram', '#/plans'], [st.name]], `<div class="map-find"><label class="it-find">${icon('search')}<input type="search" placeholder="Find an item: name, brand or PLU" aria-label="Find an item in this store by name, brand or PLU" autocomplete="off"></label><div class="card mf-list" hidden></div></div>${back ? `<button class="pill" data-unclear>${icon('undo-2')} Undo clear store</button>` : spotsIn(st) ? `<button class="pill danger" data-clearstore>${icon('eraser')} Clear store</button>` : ''}<button class="pill" data-nav="#/store/${st.id}/sales/cooler" title="How many shelves each category gets, from this store's sales">${icon('rows-3')} Shelves by sales</button><button class="pill" data-nav="#/store/${st.id}/layout">${icon('pencil')} ${st.planDraft ? 'Continue layout draft' : 'Edit layout'}</button>`) + `
   <div class="card map-card">${floorMap(1200, 725, st, { sideFills, ends: endInfo, mark: it => markOf(st, it) })}</div>
   <div class="card side-panel">
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
@@ -47,7 +47,7 @@ export function mapScreen(node, route) {
     ${colds.length ? `<h3>Cooler endcaps</h3>
     <div class="alist">${colds.map(e => row(`data-end="${e.key}"`, icon('snowflake'), e.title, endInfo[e.key].fill, '', true)).join('')}</div>` : ''}
     ${ends.length ? `<h3>Endcaps</h3>
-    <div class="mut" style="font-size:12px;margin-bottom:6px">Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the home page.</div>
+    <div class="mut" style="font-size:12px;margin-bottom:6px">Each one starts empty and belongs to this store only. Press <b>Promo</b> if one should hold the promo endcap from the Planogram page.</div>
     <div class="alist">${ends.map(e => { const i = endInfo[e.key]; return `<div class="erow"><button class="arow" data-end="${e.key}"><span class="lbl">${esc(e.title)}</span><span class="mut" style="font-size:13px">${i.promo ? '' : i.fill + '%'}</span></button><button class="promo-tg${i.promo ? ' on' : ''}" data-promo="${e.key}" aria-pressed="${i.promo}" title="${i.promo ? 'Promo endcap. Press to plan it yourself' : 'Make this a promo endcap'}">${icon('tag')} Promo</button></div>`; }).join('')}</div>` : ''}
     ${st.plan && st.plan.items.some(it => guesses(st, it).length) ? '<div class="mut guess-key"><i class="gmark">!</i> A size here is still a guess. Press Edit layout to check it. <i class="gmark ok">✓</i> Checked.</div>' : ''}
     <div class="mut" style="font-size:12px;margin-top:18px">${st.plan ? 'Click an aisle to open that side. A is the left or top side, B the right or bottom side.' : 'Click the left half of an aisle for Side A, the right half for Side B. Layout and sizes are samples: press Edit layout to put in the real ones.'}</div>
@@ -218,10 +218,10 @@ export function mapScreen(node, route) {
     if (v && v !== st.name) { st.name = v.slice(0, 40); persist(); toast(`Renamed to ${st.name} ✓`); $('.crumb em', node).textContent = st.name; }
     ttl.textContent = st.name;
   });
-  // back to home: shrink into the store's card
-  $$('[data-nav="#/"]', node).forEach(a => a.addEventListener('click', e => {
+  // back to the Planogram page: shrink into the store's card
+  $$('[data-nav="#/plans"]', node).forEach(a => a.addEventListener('click', e => {
     e.preventDefault(); e.stopImmediatePropagation();
-    nav('#/', { kind: 'store-out', toRect: home => { const t = home.querySelector(`[data-store="${st.id}"] .thumb`); return t && t.getBoundingClientRect(); } });
+    nav('#/plans', { kind: 'store-out', toRect: home => { const t = home.querySelector(`[data-store="${st.id}"] .thumb`); return t && t.getBoundingClientRect(); } });
   }, true));
   keepScroll($('.side-panel', node), 'map:' + st.id);
   return {};

@@ -14,7 +14,7 @@ const many = v => Math.round(v).toLocaleString('en');
 
 export function topScreen(node) {
   let sales = null, by = 'units', cat = '', steady = false, q = '', show = PAGE, list = [];
-  node.innerHTML = topbar([['Planogram', '#/'], ['Products', '#/items'], ['Top sellers']], '') + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Products', '#/items'], ['Top sellers']], '') + `
   <div class="card items">
     <div class="it-bar">${itemTabs('top')}
       <label class="it-find">${icon('search')}<input type="search" placeholder="Search name or PLU" aria-label="Search name or PLU"></label>
