@@ -11,7 +11,6 @@
  *     name it Sales, and paste this whole file over the sample code. Save. (It uses the other two files.)
  *  3. At the top pick the function "setupSales" and click Run. It takes a few minutes.
  * After that it looks at the file every morning and sends it when somebody changed it. Run "pushSales" to send straight away.
- * If you ever run "setup" in the first file again, run "setupSales" again too, because "setup" clears all timers.
  *
  * The Subcategories tab: this script adds new items at the bottom and fills empty subcategories (from the weekly report).
  * Type over any subcategory to correct it, the script keeps what you typed. No other tab is ever changed.

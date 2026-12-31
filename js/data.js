@@ -224,6 +224,8 @@ function migrate(s) {
     changed = true;
   }
   if (!s.settings) s.settings = {};
+  // A sent endcap opened with the old Edit button: from now on it is a copy, so Save can't write over the sent one.
+  if (s.endcap.sentMeta) { delete s.endcap.archId; delete s.endcap.sentMeta; changed = true; }
   // Every layout has the entrance at the bottom. One that is already right is left alone, so this needs no marker.
   s.stores.forEach(st => [st.planDraft, st.plan].forEach(p => { if (p && entranceDown(p)) changed = true; }));
   s.stores.forEach(st => { if (frozenUnits(st, widthOf)) changed = true; if (measureNotes(st)) changed = true; if (glassFreezers(st)) changed = true; if (produceCooler(st)) changed = true; if (islandsOff(st)) changed = true; if (openHeights(st)) changed = true; });

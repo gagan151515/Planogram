@@ -221,6 +221,13 @@ export async function queueMail(id, doc) {
   const { error } = await client().from('planogram_docs').insert({ id, data: { ...doc, by: userEmail() }, updated_at: new Date().toISOString(), updated_by: userEmail() });
   if (error && error.code !== '23505') throw error; // 23505: this id is already queued, only the answer got lost
 }
+// Endcap emails that went out, with their item lists (the script drops the pictures).
+export async function sentMails() {
+  if (!remote) return [];
+  const { data, error } = await client().from('planogram_docs').select('id,data').like('id', 'outbox:%').eq('data->>status', 'sent');
+  if (error) throw error;
+  return data;
+}
 export async function mailStatus(id) {
   if (!remote) return null;
   const { data, error } = await client().from('planogram_docs').select('status:data->>status,note:data->>note').eq('id', id).maybeSingle();
