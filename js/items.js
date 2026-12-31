@@ -59,7 +59,7 @@ export const itemTabs = on => `<div class="seg-tg" role="group" aria-label="Prod
 export function itemsScreen(node) {
   const stores = state().stores, names = stores.map(s => s.name.replace(/^LFM\s+/, ''));
   let rows = [], shown = [], parts = [], menu = null, tips = new Map();
-  node.innerHTML = topbar([['Planogram', '#/'], ['Products']], '') + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Products']], '') + `
   <div class="card items">
     <div class="it-bar">${itemTabs('list')}
       <label class="it-find">${icon('search')}<input id="it-q" type="search" placeholder="Search name or PLU" aria-label="Search name or PLU" value="${esc(view.q)}"></label>

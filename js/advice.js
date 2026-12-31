@@ -28,7 +28,7 @@ export function adviceScreen(node) {
   const names = state().stores.map(s => s.name.replace(/^LFM\s+/, ''));
   let sales = null, months = [], when = '', kind = 'stop', q = '', store = '', show = PAGE, menu = null;
   let pick = {}, text = {}, sort = null; // the filters on the headings. pick: { do: Set of ticked choices }, text: { name, min, max, pic }
-  node.innerHTML = topbar([['Planogram', '#/'], ['Products', '#/items'], ['Sales advice']], '') + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Products', '#/items'], ['Sales advice']], '') + `
   <div class="card items">
     <div class="it-bar">${itemTabs('advice')}
       <label class="it-find">${icon('search')}<input type="search" placeholder="Search name or PLU" aria-label="Search name or PLU"></label>

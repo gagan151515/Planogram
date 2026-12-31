@@ -12,7 +12,7 @@ import { nav } from './app.js';
 export function fixScreen(node) {
   const names = state().stores.map(s => s.name.replace(/^LFM\s+/, ''));
   let list = [], kind = KINDS[0], q = '';
-  node.innerHTML = topbar([['Planogram', '#/'], ['Products', '#/items'], ['Needs fixing']], '') + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Products', '#/items'], ['Needs fixing']], '') + `
   <div class="card items">
     <div class="it-bar">${itemTabs('fix')}
       <label class="it-find">${icon('search')}<input type="search" placeholder="Search name or PLU" aria-label="Search name or PLU"></label>

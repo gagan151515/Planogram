@@ -50,10 +50,25 @@ function endcapDrawing() {
 }
 
 export function homeScreen(node, route = {}) {
+  node.classList.add('home');
+  node.innerHTML = topbar([['Home page']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button><a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('shopping-bag')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
+  bindNav(node, nav);
+  loadItems().then(d => { if (d) $('[data-count]', node).textContent = ` · ${d.items.length.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
+  if (route.photos) addPhotos(route.photos);
+  const so = $('[data-signout]', node);
+  so && so.addEventListener('click', async () => { await flush(); if (unsaved()) { toast('Not signed out: your last change is not saved yet. Check your internet and try again.', 'ac'); return; } await signOut(); location.reload(); });
+
+  $('[data-refresh]', node).addEventListener('click', e => refresh(e.currentTarget));
+
+  return {};
+}
+
+// The stores and the endcap, one card each.
+export function plansScreen(node) {
   const S = state();
   const ec = S.endcap;
   node.classList.add('home');
-  node.innerHTML = topbar([['Planogram']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button><a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('shopping-bag')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`) + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Planogram']]) + `
   <div class="stores">${S.stores.map(st => {
     const f = storeFill(st);
     return `<div class="card store-card" data-store="${st.id}" tabindex="0" role="button" aria-label="Open ${esc(st.name)}">
@@ -71,18 +86,11 @@ export function homeScreen(node, route = {}) {
     </div>
   </div>`;
   bindNav(node, nav);
-  loadItems().then(d => { if (d) $('[data-count]', node).textContent = ` · ${d.items.length.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
   listArchive().then(rows => { // every time an endcap was sent, the newest last
     const sends = rows.filter(r => r.meta && r.meta.kind === 'endcap' && isSent(r)).flatMap(({ meta: m }) => [{ at: m.sentAt || m.at, to: m.sentTo }, ...(m.resent || [])]).sort((a, b) => a.at.localeCompare(b.at));
     const last = sends.pop(), n = last && last.to ? last.to.filter(x => x !== 'Head Office').length : 0, pill = $('[data-sent]', node);
     pill.textContent = last ? `Last sent${n ? ` to ${n} store${n === 1 ? '' : 's'}` : ''} · ${new Date(last.at).toLocaleDateString()}` : 'Not sent yet';
   }).catch(() => { /* the card works without it */ });
-  if (route.photos) addPhotos(route.photos);
-  const so = $('[data-signout]', node);
-  so && so.addEventListener('click', async () => { await flush(); if (unsaved()) { toast('Not signed out: your last change is not saved yet. Check your internet and try again.', 'ac'); return; } await signOut(); location.reload(); });
-
-  $('[data-refresh]', node).addEventListener('click', e => refresh(e.currentTarget));
-
   const open = card => {
     const thumb = $('.thumb', card).getBoundingClientRect();
     nav(`#/store/${card.dataset.store}`, { kind: 'store-in', fromRect: thumb });
