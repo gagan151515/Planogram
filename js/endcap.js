@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // The endcaps (two side by side, set up at the same time), designed here and sent to every store.
 import { remote, saveArchive, listArchive, getArchive, hideArchive } from './storage.js';
-import { isSent } from './history.js';
+import { isSent } from './sends.js';
 import { sendEndcapDialog } from './send.js';
 import { ecViewHTML, isSign, signHTML, SIGN_W, SIGN_H } from './ecview.js';
 import { state, persist, P, itemW, itemH, syncProducts } from './data.js';
@@ -44,9 +44,9 @@ export function endcapScreen(node) {
     return added;
   }
   const without = key => { ec.shelves = ec.shelves.map(r => r.filter(k => k !== key)); ec.shelves2 = ec.shelves2.map(r => r.filter(k => k !== key)); };
-  const sent = {};         // History entry -> how it was sent, so Undo after sending can't turn it back into a draft
+  const sent = new Set();  // History entries sent just now: Undo after sending brings the endcap back as a new one, the sent one stays as it is
   let zoom = null;         // px width of one endcap; null = fit to screen
-  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { if (sent[v.endcap.archId]) v.endcap.sentMeta = sent[v.endcap.archId]; S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) setUndo(u, hist.size); });
+  const hist = history(() => ({ endcap: S.endcap, sizes: S.settings.sizes }), v => { if (sent.has(v.endcap.archId)) delete v.endcap.archId; S.endcap = v.endcap; S.settings.sizes = v.sizes; ec = v.endcap; syncProducts(); draw(); }, () => { const u = $('[data-undo]', node); if (u) setUndo(u, hist.size); });
   let unsaved = false;      // changed since the last Save (shown on the Save button)
   const drawSave = () => {
     const b = $('[data-keep]', node); if (!b) return;
@@ -61,7 +61,7 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
-    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
+    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><button class="pill sm" data-clear title="Take everything off and start with an empty endcap">${icon('trash-2')} Clear</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
       <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
       <div class="ec-missing card" hidden></div>
@@ -414,6 +414,7 @@ export function endcapScreen(node) {
   });
   $('[data-history]', node).addEventListener('click', () => nav('#/history'));
   $('[data-drafts]', node).addEventListener('click', draftsDialog);
+  $('[data-clear]', node).addEventListener('click', clearDialog);
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
   $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
@@ -500,22 +501,38 @@ export function endcapScreen(node) {
 
   // ---------- History ----------
   const snapshot = () => clone({ title: ec.title, sign: ec.sign, sign2: ec.sign2, w: ec.w, shelves: ec.shelves, shelves2: ec.shelves2, eye: ec.eye, items: ec.items, feed: ec.feed || null });
-  // One History entry per endcap: saving again (or sending) updates the same entry.
+  // Saving again updates the same draft. Sending turns it into a History entry, which is never written to again.
   function archive(reason, extra = {}) {
     const n = productCount();
     if (!ec.archId) { ec.archId = `archive:endcap:${Date.now()}`; commit(); }
-    return saveArchive(ec.archId, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: n, reason, ...(ec.sentMeta || {}), ...extra }, snapshot());
+    return saveArchive(ec.archId, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: n, reason, ...extra }, snapshot());
   }
   // After sending: start a fresh, empty endcap (same shelves) for the next theme.
   function blankEndcap() {
     const nS = ec.shelves.length;
     Object.assign(ec, { title: 'New endcap', sign: DEFAULT_SIGNS[0], sign2: DEFAULT_SIGNS[1], items: [], shelves: Array.from({ length: nS }, () => []), shelves2: Array.from({ length: nS }, () => []), feed: null, source: null, prevTitle: '' });
-    delete ec.archId; delete ec.sentMeta; delete ec.squeeze;
+    delete ec.archId; delete ec.squeeze;
     pending = []; sel = null; unsaved = false;
     ensureSigns();
   }
 
   // ---------- dialogs ----------
+  // Every change is saved as the endcap on screen, so emptying it is a choice of its own: keep a copy or not.
+  function clearDialog() {
+    if (!ec.items.some(i => !isSign(i))) { toast('The endcap is already empty.'); return; }
+    const clear = () => { hist.push(); blankEndcap(); commit(); unsaved = false; drawSave(); draw(); fit(); toast('This is an empty endcap now. Undo brings the last one back.'); };
+    const kept = ec.archId ? 'The copy in Drafts stays as you last saved it.' : 'It is not in Drafts yet.';
+    dialog(`<h2>Clear this endcap?</h2><div class="mut" style="margin-top:4px">Everything comes off both endcaps. ${kept} Endcaps you sent are not changed.</div>
+      <div class="foot"><button class="pill flat" data-x>Cancel</button><span class="row"><button class="pill" data-keepit>${icon('save')} Save it, then clear</button><button class="pill ac" data-ok>${icon('trash-2')} Clear</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-ok]', d).addEventListener('click', () => { close(); clear(); });
+      $('[data-keepit]', d).addEventListener('click', async e => {
+        e.currentTarget.disabled = true;
+        try { await archive('Saved before clearing'); } catch (err) { close(); toast('Not saved, so nothing was cleared. Check your internet and try again. ' + err.message); return; }
+        close(); clear();
+      });
+    });
+  }
   // Endcaps saved but never sent. (History lists only the sent ones.)
   function draftsDialog() {
     dialog(`<h2>Drafts</h2><div class="mut" style="margin:4px 0 14px">Endcaps you saved but have not sent. Opening one saves the endcap on screen first.</div><div class="hist-list" style="max-height:50vh"><div class="mut">Loading…</div></div>
@@ -548,7 +565,7 @@ export function endcapScreen(node) {
     } catch (e) { toast('Could not open the draft. Check your internet and try again. ' + e.message); return false; }
     hist.push();
     Object.assign(ec, data, { archId: id });
-    delete ec.sentMeta; delete ec.squeeze;
+    delete ec.squeeze;
     syncProducts(); ensureSigns();
     pending = null; sel = null; commit(); unsaved = false; drawSave(); draw(true); fit(); checkQuietly();
     toast(`${ec.title} is on the endcap ✓`);
@@ -583,11 +600,10 @@ export function endcapScreen(node) {
       from: ec.feed && ec.feed.start, to: ec.feed && ec.feed.end,
       note: 'After sending, this endcap is saved in History as sent and the endcap screen starts empty for the next one.',
       confirmMore: 'It is then saved in History as sent, and the endcap screen starts empty.',
-      async onSent(dt, names, label) {
-        ec.sentMeta = { ...(ec.sentMeta || {}), status: 'sent', sentAt: new Date().toISOString(), sentTo: names, from: dt.from, until: dt.to };
-        try { await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`); }
-        catch (e) { throw new Error(e.message + '. Close this and press Save to try again.'); }
-        finally { sent[ec.archId] = ec.sentMeta; commit(); }
+      async onSent(dt, names, label, sentAt) {
+        try { await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, { status: 'sent', sentAt, sentTo: names, from: dt.from, until: dt.to }); }
+        catch (e) { throw new Error(e.message + '. It is added by itself the next time you open History.'); }
+        finally { sent.add(ec.archId); commit(); }
         hist.push(); blankEndcap(); commit(); draw(); fit();
         toast(`Sent to ${label} ✓ Saved in History. This is a fresh endcap for the next theme.`, 'ac');
       }
@@ -707,7 +723,7 @@ export function endcapScreen(node) {
             const fresh = !(ec.feed && ec.feed.id === themeId(t));
             if (onBoard().size && fresh && !ec.items.every(i => i.sample)) { try { await archive('Saved before importing ' + t.name); } catch (e) { console.error(e); } }
             hist.push();
-            if (fresh) { delete ec.archId; delete ec.sentMeta; }
+            if (fresh) delete ec.archId;
             const signs = ec.items.filter(isSign);
             signs.forEach(sg => { if (!sg.text || sg.text === ec.title) sg.text = t.name; });
             ec.items = [...signs, ...items];

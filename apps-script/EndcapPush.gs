@@ -2,7 +2,7 @@
  * Sends the Weekly Specials Form's End Cap rows to the Planogram website, within a minute of any change.
  *
  * Runs under YOUR Google account, so the form and the LBoss file stay restricted. It sends only the
- * rows marked "End Cap" (theme, dates, PLU, brand, description, size) and each item's LBoss photo link.
+ * rows marked "End Cap" (theme, dates, vendor name, PLU, brand, description, size) and each item's LBoss photo link.
  * Costs, margins and sales are never sent. Nothing to deploy, no web address, no key on the site.
  *
  * Set up once:
@@ -36,7 +36,7 @@ const EMAILS = {
 };
 
 function setup() {
-  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'push').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('push').timeBased().everyMinutes(1).create();
   push(true);
 }
@@ -75,14 +75,14 @@ function endcapRows() {
   const col = (re, fallback) => { const i = head.findIndex(h => re.test(h)); return i >= 0 ? i : fallback; };
   const C = {
     theme: col(/^main theme/, 2), sub: col(/^sub theme/, 3), start: col(/^promo start/, 4), end: col(/^promo end/, 5),
-    plu: col(/store plu/, 13), brand: col(/^brand/, 14), desc: col(/item description/, 15), size: col(/^size/, 16),
+    vendor: col(/^vendor name/, 9), plu: col(/store plu/, 13), brand: col(/^brand/, 14), desc: col(/item description/, 15), size: col(/^size/, 16),
     ad: col(/ad special application/, 30),
   };
   const rows = [];
   for (let i = 1; i < vals.length; i++) {
     const r = vals[i];
     if (!/end\s*-?\s*cap/i.test(r[C.ad])) continue;
-    rows.push({ row: i + 1, theme: r[C.theme], sub: r[C.sub], start: r[C.start], end: r[C.end], plu: r[C.plu], brand: r[C.brand], desc: r[C.desc], size: r[C.size], ad: r[C.ad] });
+    rows.push({ row: i + 1, theme: r[C.theme], sub: r[C.sub], start: r[C.start], end: r[C.end], vendor: r[C.vendor], plu: r[C.plu], brand: r[C.brand], desc: r[C.desc], size: r[C.size], ad: r[C.ad] });
   }
   // Photo links from the LBoss file: PLU in column B, full description T, size U, image link V.
   // PLUs are matched without leading zeros, and also without a missing/extra check digit.
@@ -148,14 +148,14 @@ const safeName = s => String(s || 'Endcap').replace(/[^\w\- ]+/g, '').trim() || 
 const day = iso => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? (iso || '') : Utilities.formatDate(d, Session.getScriptTimeZone(), 'MMM d, yyyy'); };
 
 function mailHtml(m) {
-  const rows = (m.items || []).map(it => '<tr><td>' + it.endcap + '</td><td>' + it.shelf + '</td><td>' + esc(it.brand) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.size) + '</td><td>' + esc(it.plu) + '</td><td>' + it.f + (it.s > 1 ? ' × ' + it.s + ' high' : '') + '</td></tr>').join('');
+  const rows = (m.items || []).map(it => '<tr><td>' + it.endcap + '</td><td>' + it.shelf + '</td><td>' + esc(it.brand) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.size) + '</td><td>' + esc(it.plu) + '</td><td>' + it.f + (it.s > 1 ? ' × ' + it.s + ' high' : '') + '</td><td>' + esc(it.vendor) + '</td></tr>').join('');
   return '<div style="font-family:Arial,sans-serif;color:#2a1f1c">'
     + (m.test ? '<p style="background:#fff3cd;padding:8px 12px;border-radius:6px"><b>Test:</b> only you got this.</p>' : '')
     + '<h2 style="margin:0 0 4px">' + esc(m.title) + '</h2>'
     + '<p style="margin:0 0 14px;color:#6b5f5a">Runs ' + day(m.from) + ' – ' + day(m.until) + '. Please set up both endcaps as shown.</p>'
     + '<img src="cid:endcap" alt="Both endcaps" style="max-width:100%;border:1px solid #eee;border-radius:8px">'
     + '<h3 style="margin:18px 0 6px">Items (shelf 1 is the top)</h3>'
-    + '<table cellpadding="6" style="border-collapse:collapse;font-size:13px" border="1" bordercolor="#e5ddd5"><tr style="background:#f6f3ee"><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th></tr>' + rows + '</table>'
+    + '<table cellpadding="6" style="border-collapse:collapse;font-size:13px" border="1" bordercolor="#e5ddd5"><tr style="background:#f6f3ee"><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th><th>Vendor name</th></tr>' + rows + '</table>'
     + '<p style="color:#8a7f7a;font-size:12px;margin-top:16px">Sent from the Planogram site.</p></div>';
 }
 
@@ -166,8 +166,8 @@ function endcapPdf(m) {
     + '<h2>' + esc(m.title) + '</h2><p>Runs ' + day(m.from) + ' – ' + day(m.until) + '</p>'
     + '<img src="data:image/jpeg;base64,' + m.image + '" style="width:100%">'
     + '<div style="page-break-before:always"></div><h2>Items</h2><p>Shelf 1 is the top shelf.</p>'
-    + '<table><tr><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th></tr>'
-    + (m.items || []).map(it => '<tr><td>' + it.endcap + '</td><td>' + it.shelf + '</td><td>' + esc(it.brand) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.size) + '</td><td>' + esc(it.plu) + '</td><td>' + it.f + (it.s > 1 ? ' × ' + it.s + ' high' : '') + '</td></tr>').join('')
+    + '<table><tr><th>Endcap</th><th>Shelf</th><th>Brand</th><th>Item</th><th>Size</th><th>PLU</th><th>Facings</th><th>Vendor name</th></tr>'
+    + (m.items || []).map(it => '<tr><td>' + it.endcap + '</td><td>' + it.shelf + '</td><td>' + esc(it.brand) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.size) + '</td><td>' + esc(it.plu) + '</td><td>' + it.f + (it.s > 1 ? ' × ' + it.s + ' high' : '') + '</td><td>' + esc(it.vendor) + '</td></tr>').join('')
     + '</table></body></html>';
   return Utilities.newBlob(html, 'text/html', 'endcap.html').getAs('application/pdf').setName(safeName(m.title) + '.pdf');
 }

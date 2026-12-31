@@ -7,7 +7,7 @@ import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
-import { isSent } from './history.js';
+import { isSent } from './sends.js';
 import { dueCount } from './ideas.js';
 
 // Put the photos from a link on their stores, then say so.

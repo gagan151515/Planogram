@@ -5,7 +5,8 @@ import { icon } from './icons.js';
 // Endcap copies are saved when a new theme is imported, when an endcap is sent, and by hand.
 // Store planograms are copied once per store per day they were edited.
 import { state, persist } from './data.js';
-import { listArchive, getArchive, saveArchive, hideArchive } from './storage.js';
+import { listArchive, getArchive, saveArchive, hideArchive, sentMails } from './storage.js';
+import { isSent, mailTime, lostSends, fromMail } from './sends.js';
 import { ecViewHTML } from './ecview.js';
 import { sendEndcapDialog } from './send.js';
 import { esc, $, $$, toast, clone } from './util.js';
@@ -16,8 +17,19 @@ import { nav } from './app.js';
 
 const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 const fmtDay = day => fmt(day + 'T12:00');
+const fmtTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 
-export const isSent = r => r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
+async function bringBack(list, stores) {
+  const names = { ho: 'Head Office', ...Object.fromEntries(stores.map(s => [s.id, s.name])) };
+  for (const m of lostSends(await sentMails(), list)) {
+    const at = mailTime(m), mail = m.data, far = r => Math.abs(Date.parse(r.meta.sentAt || r.meta.at) - at);
+    const near = list.filter(r => r.meta.kind === 'endcap' && r.meta.title === mail.title).sort((a, b) => far(a) - far(b))[0];
+    const data = fromMail(mail, near && await getArchive(near.id)), sentAt = new Date(at).toISOString();
+    const meta = { kind: 'endcap', status: 'sent', title: mail.title, theme: near ? near.meta.theme : '', start: near ? near.meta.start : mail.from, end: near ? near.meta.end : mail.until, items: mail.items.length, reason: 'Brought back from the email', sentAt, sentTo: mail.to.map(k => names[k] || k), from: mail.from, until: mail.until, at: sentAt };
+    await saveArchive(`archive:endcap:${at}`, meta, data);
+    list.push({ id: `archive:endcap:${at}`, meta });
+  }
+}
 
 export function historyScreen(node) {
   const S = state();
@@ -30,7 +42,7 @@ export function historyScreen(node) {
   bindNav(node, nav);
   $$('[data-t]', node).forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; $$('[data-t]', node).forEach(x => x.classList.toggle('on', x === b)); openId = null; drawList(); $('.hist-r', node).innerHTML = '<div class="mut hist-empty">Pick one on the left to see it.</div>'; }));
 
-  listArchive().then(rows => { list = rows.filter(r => r.meta); drawList(); }).catch(e => { $('.hist-list', node).innerHTML = `<div style="color:var(--red)">Could not load History. Check your internet, then reload the page. (${esc(e.message)})</div>`; });
+  listArchive().then(async rows => { rows = rows.filter(r => r.meta); await bringBack(rows, S.stores).catch(e => { console.error(e); toast('Could not check for missing sends. Reload the page to try again.'); }); list = rows; drawList(); }).catch(e => { $('.hist-list', node).innerHTML = `<div style="color:var(--red)">Could not load History. Check your internet, then reload the page. (${esc(e.message)})</div>`; });
 
   function drawList() {
     if (!list) return;
@@ -39,7 +51,7 @@ export function historyScreen(node) {
       // Sent (finalised) endcaps are the history. Saved-but-not-sent ones sit in a folded list below.
       const eps = list.filter(r => r.meta.kind === 'endcap' && !r.meta.hidden).sort((a, b) => (b.meta.sentAt || b.meta.at).localeCompare(a.meta.sentAt || a.meta.at));
       const sent = eps.filter(isSent), drafts = eps.filter(r => !isSent(r));
-      const row = r => `<div class="hrow-w"><button class="hrow${r.id === openId ? ' on' : ''}" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">${isSent(r) ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}` : `Saved ${fmt(r.meta.at)}`}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove from History" aria-label="Remove ${esc(r.meta.title)} from History">${icon('x')}</button></div>`;
+      const row = r => `<div class="hrow-w"><button class="hrow${r.id === openId ? ' on' : ''}" data-id="${esc(r.id)}"><b>${esc(r.meta.title)}</b><span class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items</span><span class="mut sm">${isSent(r) ? `Sent ${fmtTime(r.meta.sentAt || r.meta.at)}${r.meta.sentTo ? ` to ${r.meta.sentTo.length === 1 ? esc(r.meta.sentTo[0]) : r.meta.sentTo.length + ' places'}` : ''}` : `Saved ${fmt(r.meta.at)}`}</span></button><button class="hx" data-hide="${esc(r.id)}" title="Remove from History" aria-label="Remove ${esc(r.meta.title)} from History">${icon('x')}</button></div>`;
       box.innerHTML = (sent.length ? sent.map(row).join('') : `<div class="mut" style="padding:4px 2px 10px">Nothing sent yet.</div>`);
       if (!sent.length) {
         $('.hist-r', node).innerHTML = `<div class="hist-empty"><div class="empty"><h3>Every endcap you send is kept here</h3><p class="mut">You see it exactly as the stores got it, and you can send it again. Send your first one from the endcap screen, with Send at the top right.</p><button class="pill ac" data-toec>Open the endcap</button></div></div>`;
@@ -77,9 +89,8 @@ export function historyScreen(node) {
     if (r.meta.kind === 'endcap') {
       asSent(data, r.meta.sentAt || r.meta.at);
       const sentOne0 = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
-      const again = (r.meta.resent || []).map(x => `<br>Sent again ${fmt(x.at)} to ${esc(x.to.join(', '))}`).join('');
-      const sentNote = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '') ? `Sent ${fmt(r.meta.sentAt || r.meta.at)}${r.meta.sentTo ? ' to ' + esc(r.meta.sentTo.join(', ')) : ''}` : `Saved ${fmt(r.meta.at)}, not sent yet`;
-      pane.innerHTML = `<div class="hist-h"><div><h2>${esc(data.title)}</h2><div class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items · ${sentNote}${again}</div></div><span class="row" style="flex-wrap:wrap;justify-content:flex-end">${sentOne0 ? `<button class="pill ac" data-again>${icon('send')} Send again</button><button class="pill" data-edit>${icon('pencil')} Edit</button>` : ''}<button class="pill${sentOne0 ? ' flat' : ''}" data-reuse>${icon('undo-2')} ${sentOne0 ? 'Use as a starting point' : 'Keep working on it'}</button></span></div><div data-view></div>`;
+      const sentNote = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '') ? `Sent ${fmtTime(r.meta.sentAt || r.meta.at)}${r.meta.sentTo ? ' to ' + esc(r.meta.sentTo.join(', ')) : ''}` : `Saved ${fmt(r.meta.at)}, not sent yet`;
+      pane.innerHTML = `<div class="hist-h"><div><h2>${esc(data.title)}</h2><div class="mut">${r.meta.start ? `Promo ${fmtDay(r.meta.start)} – ${fmtDay(r.meta.end)} · ` : ''}${r.meta.items} items · ${sentNote}</div></div><span class="row" style="flex-wrap:wrap;justify-content:flex-end">${sentOne0 ? `<button class="pill ac" data-again>${icon('send')} Send again</button>` : ''}<button class="pill${sentOne0 ? ' flat' : ''}" data-reuse>${sentOne0 ? `${icon('pencil')} Edit a copy` : `${icon('undo-2')} Keep working on it`}</button></span></div><div data-view></div>`;
       // as big as the pane allows, the same as the endcap screen; nothing is cut off
       const unitW = Math.max(220, Math.min(420, Math.floor((pane.clientWidth - 36 - 28) / 2), Math.floor((pane.clientHeight - $('.hist-h', pane).offsetHeight - 110) / 1.85)));
       $('[data-view]', pane).innerHTML = ecViewHTML(data, unitW);
@@ -87,29 +98,13 @@ export function historyScreen(node) {
       if (ag) ag.addEventListener('click', () => sendEndcapDialog(data, {
         title: 'Send ' + data.title + ' again', from: r.meta.from || r.meta.start, to: r.meta.until || r.meta.end,
         note: 'This sends the endcap exactly as it is in History. The endcap screen is not changed.',
-        async onSent(dt, names, label) {
-          const meta = { ...r.meta, resent: [...(r.meta.resent || []), { at: new Date().toISOString(), to: names, from: dt.from, until: dt.to }] };
-          await saveArchive(r.id, meta, data);
-          r.meta = meta; open(r.id);
+        async onSent(dt, names, label, sentAt) {
+          const id = `archive:endcap:${Date.parse(sentAt)}`, meta = { ...r.meta, status: 'sent', sentAt, sentTo: names, from: dt.from, until: dt.to, at: sentAt };
+          await saveArchive(id, meta, data);
+          list.push({ id, meta }); open(id);
           toast(`Sent again to ${label} ✓`, 'ac');
         }
       }));
-      const ed = $('[data-edit]', pane);
-      if (ed) ed.addEventListener('click', async () => {
-        const ec = S.endcap;
-        const busy = [...ec.shelves.flat(), ...ec.shelves2.flat()].length && !ec.items.every(i => i.sample) && ec.archId !== r.id;
-        if (!confirm(`Edit “${data.title}” on the endcap screen?${busy ? ' The endcap there now is saved first.' : ''}\n\nSave updates this sent endcap in History. Send emails the changed one.`)) return;
-        if (busy) {
-          try { const id = ec.archId || `archive:endcap:${Date.now()}`; await saveArchive(id, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: [...ec.shelves.flat(), ...ec.shelves2.flat()].length, reason: 'Saved before editing a sent one', ...(ec.sentMeta || {}) }, clone(ec)); }
-          catch (e) { toast('Could not save the endcap on screen, so nothing was changed. Check your internet and try again. ' + e.message); return; }
-        }
-        delete ec.archId; delete ec.sentMeta; delete ec.squeeze;
-        Object.assign(ec, clone(data));
-        ec.archId = r.id;
-        const { status, sentAt, sentTo, from, until, resent } = r.meta;
-        ec.sentMeta = Object.fromEntries(Object.entries({ status, sentAt, sentTo, from, until, resent }).filter(([, v]) => v !== undefined));
-        persist(); toast(`Editing ${data.title} ✓ Save keeps it in History as sent.`); nav('#/endcap');
-      });
       $('[data-reuse]', pane).addEventListener('click', async () => {
         const ec = S.endcap, sentOne = r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
         const busy = [...ec.shelves.flat(), ...ec.shelves2.flat()].length && !ec.items.every(i => i.sample);
@@ -119,7 +114,7 @@ export function historyScreen(node) {
           catch (e) { toast('Could not save the endcap on screen, so nothing was changed. Check your internet and try again. ' + e.message); return; }
         }
         Object.assign(ec, clone(data));
-        delete ec.sentMeta; if (sentOne) delete ec.archId; else ec.archId = r.id; // keep saving into the same entry
+        if (sentOne) delete ec.archId; else ec.archId = r.id; // keep saving into the same entry
         persist(); toast(`${data.title} is on the endcap ✓`); nav('#/endcap');
       });
     } else {
