@@ -10,11 +10,11 @@ import { stackFits } from './shelves.js';
 import { trimRows, cutRows, idsOn, wideOf } from './flow.js';
 
 const TARGET = .95;
-const kindOf = p => p.sub ? `${p.cat}|${p.sub}` : p.cat;
+export const kindOf = p => p.sub ? `${p.cat}|${p.sub}` : p.cat;
 
 // What an item sells in an average store (js/goods.js). The same for every store.
 const sold = id => P[id].avg || 0;
-const single = id => !!P[id] && P[id].sub === 'Eggs'; // eggs always get one facing, stacked. More only by hand
+export const single = id => !!P[id] && P[id].sub === 'Eggs'; // eggs always get one facing, stacked. More only by hand
 // Facings: slow sellers 1, everything else 2. More only by hand.
 export const most = id => (single(id) || P[id].slow ? 1 : 2);
 // More facings up to that, best sellers first, as long as there is room.

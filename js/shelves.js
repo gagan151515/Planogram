@@ -4,10 +4,11 @@ import { P, PIDS, fillColor, shelfUsed, goodsReady, goodsState, syncProducts, ad
 import { choices, fits, unitsDeep, carried } from './goods.js';
 import { YES, MAYBE, NO } from './suggest.js';
 import { saveSize } from './products.js';
-import { runAt, placeRow, holdRow, rowCap, rowUsed, wideOf } from './flow.js';
+import { runAt, placeRow, holdRow, rowCap, rowUsed, wideOf, gapIn } from './flow.js';
 import { esc, $, $$, plain, wordsOf, drag, makeGhost, el, toast, dialog, showBar } from './util.js';
 import { SCOPE_NAME } from './goods.js';
 import { showSales } from './itemsales.js';
+import { showBetter } from './better.js';
 
 // Products may not go past the end of a shelf (same rule as the endcap).
 const wOf = id => (P[id] ? P[id].w : 10);
@@ -65,6 +66,7 @@ function blockHTML(b, sec, sh, key, o) {
 // cfg.wrong(i, p): why product p can't go on shelf i, or ''
 // cfg.find: a product to mark wherever it stands
 // cfg.store: the store's place in the products list, to mark the products it doesn't carry
+// cfg.better: what js/better.js needs to suggest items ({ scope(i), placed() }). Without it nothing is suggested
 // cfg: { root, getSecs(), eye, hist, onChange(), shelfLabel(si, i) }
 export function shelfEditor(cfg) {
   let selected = null, dropKey = null;
@@ -92,11 +94,17 @@ export function shelfEditor(cfg) {
     deleteSelected() {
       if (!selected) return false;
       const [si, i, bi] = selected.split(':').map(Number);
-      cfg.hist.push();
-      const keep = hold(si, i);
-      cfg.getSecs()[si].shelves[i].blocks.splice(bi, 1); keep();
-      selected = null; ed.render(); return true;
+      takeOff(si, i, bi); return true;
     },
+    // What js/better.js reads and does. A place: { si, i, bi }, new products go on at bi. swap: the product at bi makes room for it.
+    gap: (si, i) => gapIn(cfg.getSecs(), runOf(si), si, i, wOf),
+    put({ si, i, bi }, b, swap) {
+      cfg.hist.push(); const keep = hold(si, i);
+      cfg.getSecs()[si].shelves[i].blocks.splice(bi, swap ? 1 : 0, b); keep();
+      dropKey = `${si}:${i}:${bi}`; selected = null; ed.render();
+    },
+    edit(fn) { cfg.hist.push(); fn(); selected = null; ed.render(); },
+    hold,
     facings(d) {
       if (!selected) return false;
       const [si, i, bi] = selected.split(':').map(Number);
@@ -189,6 +197,25 @@ export function shelfEditor(cfg) {
       };
     },
   };
+  // Off the shelf, and what sells best and fits in the space is offered for it.
+  function takeOff(si, i, bi) {
+    if (cfg.better) cfg.better.start();
+    cfg.hist.push();
+    const keep = hold(si, i), [b] = cfg.getSecs()[si].shelves[i].blocks.splice(bi, 1); keep();
+    selected = null; ed.render();
+    if (cfg.better) showBetter(ed, cfg, { si, i, bi }, { gone: P[b.id] });
+  }
+  // A click on an empty spot asks what fits there. Dragging the shelves along is not a click.
+  if (cfg.better) {
+    let down = [0, 0];
+    cfg.root.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
+    cfg.root.addEventListener('click', e => {
+      const shf = e.target.closest('.shf[data-loc]');
+      if (!shf || e.target.closest('.blk,.ht,.ht-grip,.hts,button,input') || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+      const [si, i] = shf.dataset.loc.split(':').map(Number);
+      showBetter(ed, cfg, { si, i, bi: cfg.getSecs()[si].shelves[i].blocks.length });
+    });
+  }
   // Small bar above the selected product: facings, stack height, delete.
   function selBar() {
     $$('.selbar').forEach(x => x.remove());
@@ -203,11 +230,13 @@ export function shelfEditor(cfg) {
       <span class="grp" title="${up || st > 1 ? 'Stack this product on top of itself' : 'Too tall to stack on this shelf'}"><button data-a="s-1" aria-label="Stack one lower" ${st < 2 ? 'disabled' : ''}>${icon('minus')}</button><b title="Stacked ${st} high">${st > 1 ? st : 'Stack'}</b><button data-a="s1" aria-label="Stack one higher" ${up ? '' : 'disabled'}>${icon('plus')}</button></span>
       <button class="szb" data-a="size" title="${p.est ? 'Size worked out from the pack size. Click to type the real one.' : 'Change the size'}">${p.est ? '~' : ''}${cmOf(p.w)} × ${cmOf(p.h)}${p.d ? ` × ${cmOf(p.d)}` : ''} cm</button>
       ${deep ? `<span class="holds" title="${b.f} across × ${st} high × ${deep} deep, on a shelf about ${Math.round(cfg.depth(i))} cm deep">Holds ${p.est ? 'about ' : ''}<b>${b.f * st * deep}</b></span>` : ''}
+      ${cfg.better ? `<button class="swb" data-a="swap" title="See what sells better and fits here">${icon('arrow-left-right')} Exchange</button>` : ''}
       <button data-a="del" aria-label="Delete">${icon('trash-2')}</button>${notHere(p) ? `<div class="why"><b>Not carried here.</b> ${sayHTML(adviceFor(p, cfg.store))}</div>` : ''}</div>`);
     showBar(bar, node, 8);
     $$('[data-a]', bar).forEach(x => x.addEventListener('click', () => {
       const a = x.dataset.a;
       if (a === 'del') ed.deleteSelected();
+      else if (a === 'swap') { ed.clearSel(); ed.render(); showBetter(ed, cfg, { si, i, bi }, { swap: true }); }
       else if (a === 'size') sizeDialog(p, () => { ed.render(); cfg.onSize && cfg.onSize(); });
       else if (a[0] === 'f') ed.facings(+a.slice(1));
       else ed.stack(+a.slice(1));
@@ -230,11 +259,7 @@ export function shelfEditor(cfg) {
         x.addEventListener('pointerdown', e => e.stopPropagation());
         x.addEventListener('click', e => {
           e.stopPropagation();
-          const [si, i, bi] = key.split(':').map(Number);
-          cfg.hist.push();
-          const keep = hold(si, i);
-          cfg.getSecs()[si].shelves[i].blocks.splice(bi, 1); keep();
-          selected = null; ed.render();
+          takeOff(...key.split(':').map(Number));
         });
       }
       // side handles on the selected product: drag to add or remove facings, like the endcap
