@@ -1,5 +1,5 @@
 // The PDF a store gets with a planogram: pictures of the shelves as they look on the website, then a page each for the
-// listed items and the new listings. Every item has a number: the same one on its shelf tag in the pictures and in the lists.
+// listed items, the new listings and the delisted items. Every item has a number: the same one on its shelf tag in the pictures and in the lists.
 import { runsOf, placeRow, rowCap, rowUsed } from './flow.js';
 
 const before = (secs, si) => secs.slice(0, si).reduce((t, s) => t + s.w, 0);
@@ -19,6 +19,16 @@ export function itemsOn(secs, flow, widthOf) {
   out.sort((a, b) => a.sec - b.sec || a.shelf - b.shelf || a.x - b.x);
   out.forEach((r, i) => { const p = out[i - 1]; r.n = i + 1; r.pos = p && p.sec === r.sec && p.shelf === r.shelf ? p.pos + 1 : 1; });
   return out;
+}
+
+// What the store carries that has no place: only of the categories on this plan, because one fixture says nothing about the rest.
+// placed: every id with a place in the store. [{ cat, items: best sellers first, on, all }], on of the `all` items the store carries have a place.
+// ok: at least half of them do. Below that the category is probably planned on another fixture that isn't filled yet. GUESS at the half
+export function offPlan(products, onPlan, placed, store) {
+  const key = p => `${p.cat}|${p.sub || ''}`, kinds = new Set(onPlan.map(key)), sold = p => (p.units ? p.units[store] : 0), by = new Map();
+  products.forEach(p => { if (sold(p) > 0 && kinds.has(key(p))) by.set(key(p), [...(by.get(key(p)) || []), p]); });
+  return [...by.values()].map(l => { const items = l.filter(p => !placed.has(p.id)).sort((a, b) => sold(b) - sold(a)), on = l.length - items.length; return { cat: l[0].sub || l[0].cat, items, on, all: l.length, ok: on * 2 >= l.length }; })
+    .filter(g => g.items.length).sort((a, b) => a.cat.localeCompare(b.cat));
 }
 
 // The name as the lists show it: the brand and the pack size have their own columns.
@@ -87,22 +97,23 @@ async function maker() {
   }
   return window.jspdf.jsPDF;
 }
-// o: { store, title, date, by, when, names, rows, P, pluOf(p), isNew(id), art: drawPlan(…) }. Returns the jsPDF document.
+// o: { store, title, date, by, when, names, rows, P, pluOf(p), isNew(id), off: [delisted products], art: drawPlan(…) }. Returns the jsPDF document.
 export async function planPdf(o) {
   const JsPDF = await maker(), doc = new JsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
-  const W = 279.4, H = 215.9, M = 12, INK = [42, 31, 28], MUT = [107, 95, 90], RED = [138, 42, 42], ORANGE = [178, 92, 0];
+  const W = 279.4, H = 215.9, M = 12, INK = [42, 31, 28], MUT = [107, 95, 90], RED = [138, 42, 42], ORANGE = [178, 92, 0], GREY = [70, 70, 70];
   const say = (t, x, y, size, color = INK, bold) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...color); doc.text(String(t), x, y); };
   const picture = (c, y, room) => { const k = Math.min((W - 2 * M) / c.width, room / c.height), w = c.width * k, h = c.height * k; doc.addImage(c.toDataURL('image/jpeg', .8), 'JPEG', (W - w) / 2, y, w, h); return y + h; };
   const fresh = o.rows.filter(r => o.isNew(r.id)), old = o.rows.filter(r => !o.isNew(r.id)), kinds = l => new Set(l.map(r => r.id)).size;
 
   say(o.title, M, 20, 22, RED, true); say(o.store, M, 28, 14);
   say([`Made ${o.date}`, o.by && `Please set up by ${o.by}`].filter(Boolean).join('  ·  '), M, 35, 10.5, MUT);
-  [['Listed items', kinds(old), INK], ['New listings', kinds(fresh), ORANGE]].forEach(([l, n, c], i) => { say(n, W - M - 70 + i * 38, 21, 20, c, true); say(l, W - M - 70 + i * 38, 28, 10, MUT); });
+  [['Listed items', kinds(old), INK], ['New listings', kinds(fresh), ORANGE], ['Delisted items', o.off.length, GREY]].forEach(([l, n, c], i) => { say(n, W - M - 100 + i * 36, 21, 20, c, true); say(l, W - M - 100 + i * 36, 28, 10, MUT); });
   const end = picture(o.art.cover, 42, 128);
   ['Set up the shelves section by section with the close-up pictures. The number under each item is its number in the lists.',
     `Listed items: already sold at your store${o.when ? ` (${o.when.replace(/^average of /, '')})` : ''}.`,
     'New listings, in orange: on this plan, but not listed at your store yet.',
-    'Shelf 1 is the top shelf. Place counts from the left.'].forEach((t, i) => say(t, M, end + 9 + i * 6, 10.5));
+    'Delisted items: sold at your store now, but not on the plan. Take them off the shelf and do not order them again.',
+    'Shelf 1 is the top shelf. Place counts from the left.'].forEach((t, i) => say(t, M, end + 8 + i * 5.5, 10.5));
 
   o.art.pages.forEach(p => {
     doc.addPage(); const l = o.names.slice(p.from, p.to + 1);
@@ -120,6 +131,8 @@ export async function planPdf(o) {
   const wide = { 0: { cellWidth: 11 }, 1: { cellWidth: 30 }, 2: { cellWidth: 12 }, 3: { cellWidth: 12 }, 4: { cellWidth: 29 }, 5: { cellWidth: 34 }, 7: { cellWidth: 22 }, 8: { cellWidth: 19 }, 9: { cellWidth: 23 }, 10: { cellWidth: 13 } };
   list('Listed items', 'Already sold at your store. Put them where the plan shows.', RED, HEAD, old.map(place), 'No listed items on this plan.', wide);
   list('New listings', 'On this plan, but not listed at your store yet.', ORANGE, HEAD, fresh.map(place), 'No new listings on this plan.', wide);
+  list('Delisted items', 'Your store sells these now, but they are not on the plan. Take them off the shelf and do not order them again.', GREY, ['PLU', 'Brand', 'Item', 'Size', 'Category', 'Done'],
+    o.off.map(p => { const t = partsOf(p); return [o.pluOf(p), t.brand, t.name, t.size, p.sub || p.cat, '']; }), 'No delisted items with this plan.', { 0: { cellWidth: 32 }, 1: { cellWidth: 42 }, 3: { cellWidth: 26 }, 4: { cellWidth: 48 }, 5: { cellWidth: 13 } });
 
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); say(`${o.store}  ·  ${o.title}  ·  ${o.date}`, M, H - 6, 8.5, MUT); say(`Page ${i} of ${n}`, W - M - 18, H - 6, 8.5, MUT); }
