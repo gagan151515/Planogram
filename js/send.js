@@ -9,7 +9,7 @@ import { esc, $, $$, toast, dialog, localDay } from './util.js';
 
 const fmtDate = d => { if (!d) return ''; const t = new Date(d + 'T12:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 
-// opts: { from, to, title, note, confirmMore, onSent(dt, names, label) }
+// opts: { from, to, title, note, confirmMore, onSent(dt, names, label, sentAt) }
 export function sendEndcapDialog(ec, opts = {}) {
   const S = state();
   const HO = { id: 'ho', name: 'Head Office', region: 'Grocery buyer' };
@@ -52,10 +52,11 @@ export function sendEndcapDialog(ec, opts = {}) {
       if (!confirm(`Email ${ec.title} to ${label()} now?${opts.confirmMore ? '\n\n' + opts.confirmMore : ''}`)) return;
       ok.disabled = true; ok.innerHTML = `<span class="spinner" aria-hidden="true"></span> Sending…`; note.textContent = 'Making the picture and sending it. This takes a few seconds.';
       const names = all.filter(s => pick.has(s.id)).map(s => s.name), lab = label();
+      let sentAt = new Date().toISOString();
       try {
-        if (remote) await mail([...pick], false, dt);
+        if (remote) sentAt = new Date(+(await mail([...pick], false, dt)).slice('outbox:'.length)).toISOString(); // the email's own time: js/history.js matches on it
       } catch (err) { ok.disabled = false; ok.innerHTML = `${icon('send')} Send to ${label()}`; note.textContent = 'Nothing was sent. Check your internet and press Send again. ' + err.message; return; }
-      try { if (opts.onSent) await opts.onSent(dt, names, lab); }
+      try { if (opts.onSent) await opts.onSent(dt, names, lab, sentAt); }
       catch (err) { ok.remove(); $('[data-x]', d).textContent = 'Close'; note.textContent = 'The email is on its way, so there is no need to send it again. History could not be updated: ' + err.message; return; }
       close();
     });
