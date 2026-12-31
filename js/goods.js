@@ -33,6 +33,11 @@ export const SCOPE_NAME = { cooler: 'cooler items', frozen: 'freezer items', col
 
 // A store carries an item if it sold any in the last 2 months. An item that isn't in the products list has no sales anywhere.
 export const carried = (p, store) => !!p.units && p.units[store] > 0;
+export const carriedAny = p => !!p.units && p.units.some(n => n > 0);
+
+// The category of a product on a shelf, in the words of the choices over the product list. fine: its subcategory on a dry shelf too.
+const subName = (sub, cat) => (sub === 'Beverage' && cat !== sub ? 'Chilled drinks' : sub);
+export const kindOf = (p, fine) => ((fine || FITS.cold.includes(p.cat)) && p.sub ? subName(p.sub, p.cat) : p.cat);
 
 // What can be picked for a fixture: a cooler or a fridge never holds dry items, and only those can be for produce.
 export const goodsFor = kind => Object.entries(GOODS).filter(([g]) => g !== (kind === 'aisle' ? 'produce' : 'dry'));
@@ -55,7 +60,7 @@ export function scopeOf({ kind, look = '', name = '', zones = [], goods }) {
 export function choices(products, scope, cat) {
   const list = products.filter(p => fits(p, scope)), count = (key, of) => { const m = new Map(); of.forEach(p => { const k = key(p); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m]; };
   const subs = (of, c) => count(p => p.sub, of.filter(p => p.cat === c)).sort((a, b) => /^Other/.test(a[0]) - /^Other/.test(b[0]) || b[1] - a[1])
-    .map(([s, n]) => ({ key: `${c}|${s}`, label: s === 'Beverage' && c !== s ? 'Chilled drinks' : s, icon: '', n, has: p => p.cat === c && p.sub === s }));
+    .map(([s, n]) => ({ key: `${c}|${s}`, label: subName(s, c), icon: '', n, has: p => p.cat === c && p.sub === s }));
   const main = (c, n) => ({ key: c, label: c, icon: ICONS[c] || 'shopping-bag', n, has: p => p.cat === c });
   const all = { key: 'all', label: scope ? `All ${SCOPE_NAME[scope]}` : 'All', icon: FITS[scope] ? 'snowflake' : 'shopping-bag', n: list.length, has: () => true };
   if (['cooler', 'frozen', 'cold'].includes(scope)) return [all, ...FITS[scope].flatMap(c => subs(list, c))];
