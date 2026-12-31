@@ -20,7 +20,7 @@ function sideOf(it) {
   }
   if (it.kind === 'cooler') return { secs: bays(it), look: 'glass' };
   if (it.kind === 'multideck') return { secs: bays(it), look, flow: true };
-  if (it.kind === 'coldcap') return { secs: [{ w: COLD.w, shelves: COLD.spaces.map(h => ({ h, blocks: [] })) }], cold: true, own: true, one: true };
+  if (it.kind === 'coldcap') return { secs: [{ w: it.len, shelves: COLD.spaces.map(h => ({ h, blocks: [] })) }], cold: true, own: true, one: true };
   if (it.kind === 'endcap') return { secs: [{ w: 121.92, shelves: Array.from({ length: 6 }, () => ({ h: endShelfH(6), blocks: [] })) }], one: true };
   return null;
 }
