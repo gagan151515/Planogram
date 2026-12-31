@@ -4,9 +4,9 @@ import { clone } from './util.js';
 
 export const isSent = r => r.meta.status === 'sent' || /^Sent to/.test(r.meta.reason || '');
 
-// Every email that went out is one entry. These have none: until 2026-12-31 sending an edited endcap wrote over its earlier entry.
+// Every endcap email that went out is one entry (store planograms use the same outbox and have none). These have none: until 2026-12-31 sending an edited endcap wrote over its earlier entry.
 export const mailTime = m => +m.id.slice('outbox:'.length);
-export const lostSends = (mails, list) => mails.filter(m => !m.data.test && !list.some(r => r.id === `archive:endcap:${mailTime(m)}` || (isSent(r) && Math.abs(Date.parse(r.meta.sentAt || r.meta.at) - mailTime(m)) < 3 * 60e3)));
+export const lostSends = (mails, list) => mails.filter(m => !m.data.test && m.data.kind !== 'planogram' && !list.some(r => r.id === `archive:endcap:${mailTime(m)}` || (isSent(r) && Math.abs(Date.parse(r.meta.sentAt || r.meta.at) - mailTime(m)) < 3 * 60e3)));
 
 // The endcap as that email listed it. The signs, sizes and photos are not in the email: they come from `base`, another copy of the same endcap.
 export function fromMail(mail, base) {

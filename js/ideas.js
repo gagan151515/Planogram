@@ -35,6 +35,7 @@ const START = [
   ['Sales straight from Odoo', 'Odoo sends the sales of each store every night, so the sales card, Shelves by sales and Auto-fill always use new numbers and nobody uploads a file. Needs all six stores\' sales in Odoo first.', 14],
   ['Change categories on the website', 'Change the category or subcategory of an item in the products list, and it is saved in the monthly sales file in Google Drive too. Today it only goes one way: from the file to the website.', 7],
   ['Sales heat map for each store', 'A Heat map button on the store map colours every shelf section, from light (sells the least) to dark red (sells the most). It uses the sales of the last 2 months for each foot of shelf, so a long shelf doesn\'t look better just for being long. Point at a section to see its sales and best sellers, or click it to open the shelf. The numbers come from the monthly sales file. It can\'t show where shoppers walk, or profit, and sections with no products placed stay grey. The demo is built and can go live any time.', 7],
+  ['Cooler endcaps: rank drinks by items sold', 'Auto-fill puts the items with the highest sales $ first, so on a cooler endcap 12-packs and big juice jugs come before single cans. Near the cashiers people grab singles, so there the items that sell the most pieces would go first.', 30],
 ];
 // The measuring page to print, under its idea.
 const MEASURE = '<div class="id-pics"><a href="print/measuring-page.pdf" target="_blank" rel="noopener"><img src="img/measuring-page.webp" alt="A bag of coffee standing on the measuring page">Open the page to print</a></div>';
@@ -45,7 +46,7 @@ export function ideas() {
   let changed = !S.ideas;
   if (changed) S.ideas = seed();
   // Lists saved before these ideas existed get each one once. The mark keeps it away after someone deletes it.
-  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20'], ['ideaCategories', 'i21'], ['ideaHeat', 'i22']]) {
+  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20'], ['ideaCategories', 'i21'], ['ideaHeat', 'i22'], ['ideaEndUnits', 'i23']]) {
     if (S.settings[mark]) continue;
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
