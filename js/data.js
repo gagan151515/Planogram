@@ -4,7 +4,7 @@ import { advisor } from './suggest.js';
 import { loadState, saveState } from './storage.js';
 import { loadItems, loadSales } from './sales.js';
 import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
-import { entranceDown } from './plan.js';
+import { entranceDown, narrowCoolers } from './plan.js';
 import { flowFill, wideOf } from './flow.js';
 import { frozenUnits, glassFreezers, produceCooler } from './fixtures.js';
 import { measureNotes, islandsOff } from './islands.js';
@@ -228,7 +228,7 @@ function migrate(s) {
   if (s.endcap.sentMeta) { delete s.endcap.archId; delete s.endcap.sentMeta; changed = true; }
   // Every layout has the entrance at the bottom. One that is already right is left alone, so this needs no marker.
   s.stores.forEach(st => [st.planDraft, st.plan].forEach(p => { if (p && entranceDown(p)) changed = true; }));
-  s.stores.forEach(st => { if (frozenUnits(st, widthOf)) changed = true; if (measureNotes(st)) changed = true; if (glassFreezers(st)) changed = true; if (produceCooler(st)) changed = true; if (islandsOff(st)) changed = true; if (openHeights(st)) changed = true; });
+  s.stores.forEach(st => { if (frozenUnits(st, widthOf)) changed = true; if (measureNotes(st)) changed = true; if (glassFreezers(st)) changed = true; if (produceCooler(st)) changed = true; if (islandsOff(st)) changed = true; if (openHeights(st)) changed = true; if (narrowCoolers(st)) changed = true; });
   // Sizes typed on endcap items belong to the product now, so planograms use them too. Done once: shared mode
   // always loads as v1, so the saved sizes themselves are the marker, not s.v.
   if (!s.settings.sizes) {

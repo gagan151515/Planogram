@@ -9,11 +9,10 @@ const W = 121.92;                          // 4 ft
 export const endShelfH = n => 213 / n - 4; // cm, GUESS: 7 ft endcap split evenly, as on the promo endcap
 const newEnd = (n = 6) => ({ sides: { A: [{ w: W, shelves: Array.from({ length: n }, () => ({ h: endShelfH(n), blocks: [] })) }] } }); // GUESS: 6 shelves
 
-// Cooler endcap, HALO LF18HS-M01: 4 adjustable shelves 40 cm deep above the base deck. Only the outside size is in the
-// spec sheet's table; the spaces between the shelves were read off its side drawing (est) and can be typed over.
-// GUESS: the shelves are as wide as the listed 1875 mm.
-export const COLD = { w: 187.5, h: 206, deck: 38.4, lip: 49.8, shelfDep: 40, spaces: [32, 25.5, 25.5, 25.5, 28.5] };
-const newCold = () => ({ cold: true, sides: { A: [{ w: COLD.w, shelves: COLD.spaces.map(h => ({ h, blocks: [], est: 'photo' })) }] } });
+// Cooler endcap: 4 ft wide. GUESS: everything else comes from the side drawing of a larger model (HALO LF18HS-M01) until the
+// real one is known: 4 shelves above the base deck, the spaces between them (est), and how much less deep they are than the case (back).
+export const COLD = { h: 206, deck: 38.4, back: 51, spaces: [32, 25.5, 25.5, 25.5, 28.5] };
+const newCold = w => ({ cold: true, sides: { A: [{ w, shelves: COLD.spaces.map(h => ({ h, blocks: [], est: 'photo' })) }] } });
 
 // The sideways freezer across the end of a frozen island: one freezer shelf, as wide as the island.
 export const newIce = (w, h = 34) => ({ sides: { A: [{ w, shelves: [{ h, blocks: [] }] }] } });
@@ -38,9 +37,9 @@ export function endsOf(st) {
     });
   });
   (st.plan ? endcapsOf(st.plan) : []).forEach((it, i) => out.push({
-    key: endcapKey(st.plan, it), title: it.kind === 'coldcap' ? titleOf(st.plan, it) : it.name || `Endcap ${endcapKey(st.plan, it).slice(1)}`, name: '', cold: it.kind === 'coldcap',
+    key: endcapKey(st.plan, it), title: it.kind === 'coldcap' ? titleOf(st.plan, it) : it.name || `Endcap ${endcapKey(st.plan, it).slice(1)}`, name: '', cold: it.kind === 'coldcap', dep: it.dep,
     rec: st.ends && st.ends[i] || null,
-    make() { st.ends = st.ends || []; while (st.ends.length <= i) st.ends.push(null); return st.ends[i] = st.ends[i] || (it.kind === 'coldcap' ? newCold() : newEnd()); },
+    make() { st.ends = st.ends || []; while (st.ends.length <= i) st.ends.push(null); return st.ends[i] = st.ends[i] || (it.kind === 'coldcap' ? newCold(it.len) : newEnd()); },
   }));
   return out;
 }
