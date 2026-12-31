@@ -1240,3 +1240,16 @@ h1{font-size:50px;color:var(--acc)}
 @media (max-width:1240px){.ps-main{grid-template-columns:minmax(0,290px) minmax(0,1fr)}.ps-leg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.ps-tip{width:auto;max-width:210px;padding:8px 10px}.ps-tip div+small{display:none}.ps-tip div{margin-top:1px}.ps-top,.ps-main{grid-template-columns:minmax(0,1fr)}.ps-item{order:-1}.ps .ps-pick{min-height:0;height:420px}.ps-head{flex-direction:column}.ps section{padding:14px}.ps h2{font-size:23px}
 .ps-pick .seg-tg{flex-wrap:wrap;border-radius:18px}.ps-vs>div{grid-template-columns:86px minmax(0,1fr);gap:3px 10px;padding:5px 0}.ps-vs>div>span:last-child:not(.ps-wait){grid-column:2;font-size:13px}.ps-leg{grid-template-columns:repeat(2,minmax(0,1fr))}.prices.sum .ps{padding:4px 10px 14px}}
+
+/* price list: a filter on every column title, and Add item */
+.pr-h{display:flex;height:100%;align-items:flex-start}.pr-h>[data-sort]{flex:1;min-width:0}
+.prices .it-wrap th .pr-fb{flex:none;width:28px;height:30px;min-height:0;margin:3px 3px 0 0;padding:0;border-radius:8px;display:grid;place-items:center}
+.prices .it-wrap th .pr-fb .ic{margin:0}.prices .it-wrap th .pr-fb.on{background:var(--acc)}.prices .it-wrap th .pr-fb.on .ic{color:#fff}
+.prices .it-wrap th .pr-h>[data-sort]{padding-right:4px}
+.pr-menu{width:250px}.pr-menu label{display:block;margin-top:10px;font-size:13px}.pr-menu .field{display:block;margin-top:4px;padding:7px 10px;font-size:14px}.pr-menu .row{gap:8px;align-items:flex-start}
+.pr-menu .seg-tg button{flex:1;white-space:nowrap}
+:is(.pr-menu,.pr-new) .pr-any{display:flex;align-items:center;gap:9px;font-size:14px;margin-top:8px}.pr-any input{width:17px;height:17px;accent-color:var(--acc)}
+.pr-dlg.pr-add{width:640px;max-height:84vh;overflow:auto}.pr-add h3{font-size:15px;font-weight:600;margin-top:18px}
+.pr-new{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}.pr-f{font-size:13px;font-weight:500}.pr-f .field{margin-top:4px;padding:8px 11px;font-size:15px;font-weight:400}.pr-f .row{gap:7px}.pr-f .row select{width:96px}
+.pr-add [hidden]{display:none}.pr-add .pr-err{color:var(--red);min-height:21px;margin:10px 0 0}
+@media (max-width:600px){.pr-new{grid-template-columns:minmax(0,1fr)}}
