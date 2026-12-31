@@ -20,6 +20,14 @@ export async function loadPrices() {
   const [items, comments, plan] = await Promise.all([changed(), table('comments').select('id,plu,field,text,by:by_email,at').order('at').then(got), table('settings').select('data').eq('id', 'plan').maybeSingle().then(got)]);
   return { items, comments, plan: plan ? plan.data : { on: false, days: [1], time: '07:00', stores: ['ss', 'wm', 'tt', 'ps', 'so'] } };
 }
+// Past prices, which the database keeps by itself (price_history). Each store's last two for the summary, all of one item for its graph.
+export const loadRecent = async () => got(await client().rpc('price_recent'));
+export async function loadPast(plu) {
+  const h = {};
+  // shortcut: the newest 1000 rows, about three years of weekly checks, page through them when that is not enough
+  got(await table('history').select('k,d,data').eq('plu', plu).order('d', { ascending: false }).limit(1000)).reverse().forEach(r => (h[r.k] ||= []).push({ ...r.data, d: r.d }));
+  return h;
+}
 export const saveItem = async (plu, patch, log = []) => { got(await client().rpc('price_save', { changes: [{ plu, patch, log }] })); };
 export const saveComment = async c => { got(await table('comments').insert({ id: c.id, plu: c.plu, field: c.field, text: c.text, by_email: me() })); };
 export const dropComment = async id => { got(await table('comments').delete().eq('id', id)); };

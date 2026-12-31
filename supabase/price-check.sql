@@ -108,6 +108,86 @@ $$;
 revoke all on function public.price_save(jsonb) from public, anon;
 grant execute on function public.price_save(jsonb) to authenticated, service_role;
 
+-- ==== past prices, for the graph in Summary and trends ====
+-- One price per item, store ('ours' = LFM) and day. The database fills it by itself whenever a price is saved, by a check or by hand.
+create table if not exists public.price_history (
+  plu text not null references public.price_items on delete cascade,
+  k text not null,
+  d date not null,
+  data jsonb not null,
+  primary key (plu, k, d)
+);
+alter table public.price_history enable row level security;
+drop policy if exists "staff history" on public.price_history;
+create policy "staff history" on public.price_history for select to authenticated using ((select private.is_staff()));
+revoke all on public.price_history from anon, authenticated;
+grant select on public.price_history to authenticated;
+grant all on public.price_history to service_role;
+
+create or replace function private.price_remember()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s record;
+  today date := (now() at time zone 'America/Vancouver')::date;
+begin
+  for s in select key as k, value as v from jsonb_each(coalesce(new.data -> 'stores', '{}')) loop
+    continue when jsonb_typeof(s.v) <> 'object' or coalesce(s.v ->> 'date', '') !~ '^\d{4}-\d\d-\d\d$';
+    continue when tg_op = 'UPDATE' and old.data -> 'stores' -> s.k is not distinct from s.v;
+    if s.v ->> 'price' is null then
+      delete from public.price_history h where h.plu = new.plu and h.k = s.k and h.d = (s.v ->> 'date')::date;
+    else
+      insert into public.price_history (plu, k, d, data)
+      values (new.plu, s.k, (s.v ->> 'date')::date, jsonb_strip_nulls(jsonb_build_object('price', s.v -> 'price', 'size', s.v -> 'size', 'unit', s.v -> 'unit',
+        'product', s.v -> 'product', 'url', s.v -> 'url', 'listed', s.v -> 'listed', 'sale', s.v -> 'sale', 'store', s.v -> 'storeShown')))
+      on conflict (plu, k, d) do update set data = excluded.data;
+    end if;
+  end loop;
+  if tg_op = 'INSERT' or new.data -> 'ours' is distinct from old.data -> 'ours' then
+    insert into public.price_history (plu, k, d, data) values (new.plu, 'ours', today, jsonb_build_object('price', new.data -> 'ours'))
+    on conflict (plu, k, d) do update set data = excluded.data;
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.price_remember() from public, anon, authenticated;
+drop trigger if exists price_remember on public.price_items;
+create trigger price_remember after insert or update on public.price_items for each row execute function private.price_remember();
+
+-- The prices that are on the page now are the first ones it keeps
+insert into public.price_history (plu, k, d, data)
+select i.plu, s.key, (s.value ->> 'date')::date, jsonb_strip_nulls(jsonb_build_object('price', s.value -> 'price', 'size', s.value -> 'size', 'unit', s.value -> 'unit',
+  'product', s.value -> 'product', 'url', s.value -> 'url', 'listed', s.value -> 'listed', 'sale', s.value -> 'sale', 'store', s.value -> 'storeShown'))
+from public.price_items i, jsonb_each(coalesce(i.data -> 'stores', '{}')) s
+where jsonb_typeof(s.value) = 'object' and s.value ->> 'price' is not null and coalesce(s.value ->> 'date', '') ~ '^\d{4}-\d\d-\d\d$'
+on conflict do nothing;
+insert into public.price_history (plu, k, d, data)
+select i.plu, 'ours', coalesce(nullif(i.data ->> 'oursDate', '')::date, date '2026-12-15'), jsonb_build_object('price', i.data -> 'ours')
+from public.price_items i where i.data ->> 'ours' is not null and not exists (select 1 from public.price_history h where h.plu = i.plu and h.k = 'ours');
+
+-- Each store's last two prices of every item, in one answer: { plu: { store: [older, newer] } }
+create or replace function public.price_recent()
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select coalesce(jsonb_object_agg(p.plu, p.stores), '{}') from (
+    select t.plu, jsonb_object_agg(t.k, t.list) as stores from (
+      select r.plu, r.k, jsonb_agg(r.data || jsonb_build_object('d', r.d) order by r.d) as list
+      from (select h.*, row_number() over (partition by h.plu, h.k order by h.d desc) as n from public.price_history h where h.k <> 'ours') r
+      where r.n <= 2 group by r.plu, r.k
+    ) t group by t.plu
+  ) p;
+$$;
+revoke all on function public.price_recent() from public, anon;
+grant execute on function public.price_recent() to authenticated;
+-- ==== end of past prices ====
+
 -- Every minute: start the weekly check when it is due (Vancouver time), and call the function while a check is running.
 create or replace function private.price_tick()
 returns void

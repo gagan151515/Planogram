@@ -5,7 +5,8 @@ import { $, $$, el, esc, dialog, toast, localDay, keepScroll } from './util.js';
 import { topbar, bindNav, askSave } from './ui.js';
 import { nav } from './app.js';
 import { ST, BRANCH, U, calc, calcLb, m, near, per, converted } from './pricecalc.js';
-import { loadPrices, loadStart, saveItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
+import { summary, pickTrend } from './pricetrend.js';
+import { loadPrices, loadRecent, loadStart, saveItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
 
 const NAME = { item: 'Item', ours: 'LFM price', ...Object.fromEntries(ST) };
 const FLAGS = [['', 'Items'], ['Cheapest', "We're cheapest"], ['Undercut', 'Undercut'], ['Tied', 'Tied'], ['Not found', 'Not found'], ['No LFM price', 'No LFM price']];
@@ -14,7 +15,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 
 // Kept while the site is open: coming back shows the same list. A check runs in Supabase, also when the site is closed.
 const items = new Map(), notes = new Map(), open = new Set();
-const view = { q: '', dept: '', miss: '', flag: '', sort: 'plu', dir: 1, lb: false };
+const view = { q: '', dept: '', miss: '', flag: '', sort: 'plu', dir: 1, lb: false, sum: false };
 let plan = null, run = null, only = null, said = '', loaded = false, node = null, late = false, off = null, busy = 0;
 
 const ago = d => (d ? (new Date(localDay()) - new Date(d)) / 864e5 : 999);
@@ -73,7 +74,7 @@ function details(it) {
     const s = it.stores?.[k];
     if (!s) return `<div><b>${n}</b>No match yet</div>`;
     return `<div><b>${n}</b><span class="mut">${esc(s.storeShown || BRANCH[k])}</span><br>${esc(s.product || '')}<br>${esc(s.listed || '')}${s.sale ? ' (sale)' : ''}<br>${s.price != null && s.basis ? `Used: ${esc(s.basis)}<br>` : ''}${s.note ? `Note: ${esc(s.note)}<br>` : ''}<span class="mut">Checked ${esc(when(s.at, s.date))}${s.miss ? `. Last check ${s.oos ? 'showed it out of stock' : 'found nothing new'}` : ''}</span>${web(s.url) ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">Open product page</a>` : ''}</div>`;
-  }).join('')}</div><p class="mut">LFM basis: ${esc(it.size)} ${esc(it.unit)}${it.estLb ? `, one unit is about ${esc(it.estLb)} lb` : ''}. LFM price last changed ${esc(day(it.oursDate) || '(from the original sheet)')}.</p>${!view.lb && (it.lbOne || calcLb(it).need) ? weighBox(it) : ''}${it.log?.length ? `<b>Changes</b><ul class="pr-log">${it.log.map(e => change(e)).join('')}</ul>` : ''}</td></tr>`;
+  }).join('')}</div><p class="mut">LFM basis: ${esc(it.size)} ${esc(it.unit)}${it.estLb ? `, one unit is about ${esc(it.estLb)} lb` : ''}. LFM price last changed ${esc(day(it.oursDate) || '(from the original sheet)')}.</p>${!view.lb && (it.lbOne || calcLb(it).need) ? weighBox(it) : ''}${it.log?.length ? `<b>Changes</b><ul class="pr-log">${it.log.map(e => change(e)).join('')}</ul>` : ''}<button class="pill flat sm pr-trend" data-trend="${esc(it.plu)}">${icon('trending-up')} See price trend</button></td></tr>`;
 }
 const change = (e, name) => `<li>${name ? `<b>${esc(name)}</b> · ` : ''}${esc(NAME[e.f] || e.f)}: ${esc(e.link ? (e.to ? 'link saved' : 'link removed') : `${showVal(e.f, e.from)} → ${showVal(e.f, e.to)}`)}<small>${e.via === 'check' ? 'Price check run by ' : ''}${esc(nameOf(e.by))}, ${esc(when(e.at))}</small></li>`;
 
@@ -81,6 +82,8 @@ function draw() {
   if (!node) return;
   if (document.activeElement?.matches('.pr-ours,.pr-w')) { late = true; return; } // someone is typing: draw when they are done
   late = false;
+  $('.prices', node).classList.toggle('sum', view.sum);
+  $$('[data-sum]', node).forEach(b => { const on = !!b.dataset.sum === view.sum; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const list = shown(), all = listed().map(x => x.r);
   $('.pr-tiles', node).innerHTML = FLAGS.map(([f, l]) => `<button data-flag="${esc(f)}" aria-pressed="${view.flag === f}"><b>${f ? all.filter(r => r.flag === f).length : all.length}</b><span>${l}</span></button>`).join('');
   $('[data-lb]', node).textContent = `Not sold by lb (${[...items.values()].filter(converted).length})`;
@@ -90,6 +93,14 @@ function draw() {
   $('[data-run]', node).innerHTML = run ? `${icon('x')} Stop check` : `${icon('refresh-cw')} Check prices now`;
   $('.pr-prog i', node).style.width = run ? `${run.total ? Math.max(3, run.done / run.total * 100) : 3}%` : '0';
   $('[data-plan]', node).innerHTML = plan ? `${icon('pencil')} ${esc(planText())}` : '';
+}
+
+// The summary reads the past prices again each time it is opened, and after a check
+async function openSum() {
+  if (!node || !view.sum) return;
+  const n = node; let recent = null;
+  try { recent = await loadRecent(); } catch (e) { /* the summary says so itself */ }
+  if (n === node && view.sum) summary($('.ps', n), [...items.values()], recent);
 }
 
 // ---- saving ----
@@ -218,6 +229,7 @@ async function watch() {
     run = null; say(end.status === 'stopped' ? 'The check was stopped. Prices already saved stay.' : end.message || 'Done.');
   } catch (e) { run = null; say(`Lost sight of the check: ${e.message || 'no internet'}. Open this page again to see how it went.`); }
   draw();
+  openSum();
 }
 const put = list => list.forEach(i => { const it = items.get(i.plu); if (it) { Object.keys(it).forEach(k => delete it[k]); Object.assign(it, i); } else items.set(i.plu, i); });
 async function refresh() {
@@ -229,6 +241,7 @@ async function refresh() {
     if (r && !run) { run = r; only = null; watch(); }
   } catch (e) { say(`Could not load the prices. Check your internet, then open this page again. ${e.message || ''}`); }
   draw();
+  openSum();
 }
 
 // ---- the weekly check ----
@@ -285,6 +298,7 @@ export function pricesScreen(n) {
   node = n;
   n.innerHTML = topbar([['Planogram', '#/'], ['Produce Live Price']], `<button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>`) + `
   <div class="card items prices">
+    <div class="pr-tabs"><div class="seg-tg" role="group" aria-label="View"><button data-sum="">Price list</button><button data-sum="1">Summary and trends</button></div></div>
     <div class="pr-tiles" role="group" aria-label="Show only"></div>
     <div class="it-bar">
       <label class="it-find">${icon('search')}<input type="search" id="pr-q" placeholder="Search item or PLU" aria-label="Search item or PLU" value="${esc(view.q)}"></label>
@@ -298,6 +312,7 @@ export function pricesScreen(n) {
     <div class="pr-say mut" role="status"></div>
     <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><button><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button></th>`).join('')}<th><span class="pr-th">Check</span></th></tr></thead><tbody></tbody></table>
     <p class="mut pr-help">Click an item to see what it was matched to. Not sold by lb shows only the items converted to a price per lb; an item without a known weight joins them once you click it and type the weight of one. The unit is beside every price: est. means it was worked out with an average weight, unit unsure means the store doesn't say what is in the pack. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
+    <div class="ps"></div>
   </div>`;
   bindNav(n, nav);
   keepScroll($('.it-wrap', n), 'prices');
@@ -311,6 +326,7 @@ export function pricesScreen(n) {
   $$('[data-dept]', n).forEach(b => b.addEventListener('click', () => { view.dept = b.dataset.dept; $$('[data-dept]', n).forEach(o => o.classList.toggle('on', o === b)); draw(); }));
   $('.pr-tiles', n).addEventListener('click', e => { const b = e.target.closest('[data-flag]'); if (b) { const f = b.dataset.flag; view.flag = view.flag === f ? '' : f; draw(); $(`[data-flag="${f}"]`, n).focus(); } });
   $('thead', n).addEventListener('click', e => { const h = e.target.closest('[data-s]'); if (!h) return; view.dir = view.sort === h.dataset.s ? -view.dir : 1; view.sort = h.dataset.s; draw(); });
+  $$('[data-sum]', n).forEach(b => b.addEventListener('click', () => { view.sum = !!b.dataset.sum; draw(); openSum(); }));
   $('[data-changes]', n).addEventListener('click', changes);
   $('[data-xl]', n).addEventListener('click', e => items.size && download(e.currentTarget));
   $('[data-plan]', n).addEventListener('click', () => plan && editPlan());
@@ -318,9 +334,10 @@ export function pricesScreen(n) {
 
   const body = $('tbody', n);
   body.addEventListener('click', e => {
-    const on = a => e.target.closest(`[data-${a}]`)?.dataset[a], o = on('open'), c = on('check'), k = on('note'), a = on('add');
+    const on = a => e.target.closest(`[data-${a}]`)?.dataset[a], o = on('open'), c = on('check'), k = on('note'), a = on('add'), t = on('trend');
     if (o) { if (!open.delete(o)) open.add(o); draw(); $(`[data-open="${CSS.escape(o)}"]`, n)?.focus({ preventScroll: true }); }
     else if (c) { const it = items.get(c), st = ST.map(x => x[0]).filter(k => it.stores?.[k]?.product || it.stores?.[k]?.url); if (st.length) check([it], st); else say(`${it.name} has no product at any store yet. Press Add on a store price and paste the product link.`); }
+    else if (t) { pickTrend(t); view.sum = true; draw(); openSum().then(() => $('.ps-item', n)?.scrollIntoView({ block: 'nearest' })); }
     else if (k) comments(k);
     else if (a) editPrice(a);
   });
