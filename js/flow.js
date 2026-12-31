@@ -74,6 +74,13 @@ export function holdRow(secs, run, i, widthOf, k = 1) {
   });
 }
 
+// The empty space after the last product of section si on shelf i, in cm: up to the end of the section, or to a product of the next one.
+export function gapIn(secs, run, si, i, widthOf) {
+  const at = placeRow(secs, run, i, widthOf), me = at[si], n = me.xs.length, next = run.slice(run.indexOf(si) + 1).find(q => at[q].xs.length);
+  const end = Math.min(me.sec + wideOf(secs[si], secs[si].shelves[i]), next == null ? Infinity : at[next].x);
+  return Math.max(0, Math.min(end - (n ? me.xs[n - 1] + me.ws[n - 1] : me.x), rowCap(secs, run, i) - rowUsed(secs, run, i, widthOf)));
+}
+
 // How full one side is, in %, and how full each section looks: products count where they stand.
 export function flowFill(secs, widthOf) {
   let used = 0, cap = 0;
