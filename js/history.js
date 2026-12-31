@@ -115,7 +115,7 @@ export function historyScreen(node) {
         const busy = [...ec.shelves.flat(), ...ec.shelves2.flat()].length && !ec.items.every(i => i.sample);
         if (!confirm(`Put “${data.title}” on the endcap screen?${busy ? ' The endcap there now is saved first.' : ''}${sentOne ? ' The sent one stays in History as it is.' : ''}`)) return;
         if (busy) {
-          try { const id = ec.archId || `archive:endcap:${Date.now()}`; await saveArchive(id, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: new Set([...ec.shelves.flat(), ...ec.shelves2.flat()]).size, reason: 'Saved' }, clone({ ...ec, archId: undefined })); }
+          try { const id = ec.archId || `archive:endcap:${Date.now()}`; await saveArchive(id, { kind: 'endcap', status: 'draft', title: ec.title, theme: ec.feed ? ec.feed.theme : '', start: ec.feed ? ec.feed.start : '', end: ec.feed ? ec.feed.end : '', items: new Set([...ec.shelves.flat(), ...ec.shelves2.flat()]).size, reason: 'Saved', ...(ec.sentMeta || {}) }, clone({ ...ec, archId: undefined })); }
           catch (e) { toast('Could not save the endcap on screen, so nothing was changed. Check your internet and try again. ' + e.message); return; }
         }
         Object.assign(ec, clone(data));

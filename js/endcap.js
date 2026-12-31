@@ -61,7 +61,7 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Planogram', '#/'], ['Endcap']],
     `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
-    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
+    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><button class="pill sm" data-clear title="Take everything off and start with an empty endcap">${icon('trash-2')} Clear</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
       <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('<div class="ec-gap"></div>')}</div></div>
       <div class="ec-missing card" hidden></div>
@@ -414,6 +414,7 @@ export function endcapScreen(node) {
   });
   $('[data-history]', node).addEventListener('click', () => nav('#/history'));
   $('[data-drafts]', node).addEventListener('click', draftsDialog);
+  $('[data-clear]', node).addEventListener('click', clearDialog);
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
   $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
@@ -516,6 +517,22 @@ export function endcapScreen(node) {
   }
 
   // ---------- dialogs ----------
+  // Every change is saved as the endcap on screen, so emptying it is a choice of its own: keep a copy or not.
+  function clearDialog() {
+    if (!ec.items.some(i => !isSign(i))) { toast('The endcap is already empty.'); return; }
+    const clear = () => { hist.push(); blankEndcap(); commit(); unsaved = false; drawSave(); draw(); fit(); toast('This is an empty endcap now. Undo brings the last one back.'); };
+    const kept = ec.archId ? `The copy in ${ec.sentMeta ? 'History' : 'Drafts'} stays as you last saved it.` : 'It is not in Drafts yet.';
+    dialog(`<h2>Clear this endcap?</h2><div class="mut" style="margin-top:4px">Everything comes off both endcaps. ${kept} Endcaps you sent are not changed.</div>
+      <div class="foot"><button class="pill flat" data-x>Cancel</button><span class="row"><button class="pill" data-keepit>${icon('save')} Save it, then clear</button><button class="pill ac" data-ok>${icon('trash-2')} Clear</button></span></div>`, (d, close) => {
+      $('[data-x]', d).addEventListener('click', close);
+      $('[data-ok]', d).addEventListener('click', () => { close(); clear(); });
+      $('[data-keepit]', d).addEventListener('click', async e => {
+        e.currentTarget.disabled = true;
+        try { await archive('Saved before clearing'); } catch (err) { close(); toast('Not saved, so nothing was cleared. Check your internet and try again. ' + err.message); return; }
+        close(); clear();
+      });
+    });
+  }
   // Endcaps saved but never sent. (History lists only the sent ones.)
   function draftsDialog() {
     dialog(`<h2>Drafts</h2><div class="mut" style="margin:4px 0 14px">Endcaps you saved but have not sent. Opening one saves the endcap on screen first.</div><div class="hist-list" style="max-height:50vh"><div class="mut">Loading…</div></div>
