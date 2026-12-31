@@ -50,6 +50,8 @@ function calcLb(it){
   if(u&&lo!=null){gap=(u.v-lo)/lo;flag=Math.abs(u.v-lo)<=0.004?'Tied':u.v<lo?'Cheapest':'Undercut'}
   return{c,lo,at,gap,flag,o,x,u,need};
 }
+// Whether $/lb shows another figure than LFM's own unit does, for at least one store
+function converted(it){const a=calc(it),b=calcLb(it);return!b.raw&&ST.some(([k])=>b.c[k]!=null&&m(b.c[k])!==m(a.c[k]))}
 // The unit of a price as calc shows it, which is LFM's own. Of a store's price: est. when an average weight stands
 // between the two, and unsure when one of them is a pack and nothing says how many are in it
 function per(it,s){
@@ -59,4 +61,4 @@ function per(it,s){
 }
 const near=s=>!!s?.note&&(s.near??(!s.at||/closest/i.test(s.note)));
 
-export { ST, BRANCH, U, comp, calc, calcLb, m, near, per };
+export { ST, BRANCH, U, comp, calc, calcLb, m, near, per, converted };
