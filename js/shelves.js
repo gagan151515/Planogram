@@ -298,7 +298,7 @@ export function shelfEditor(cfg) {
       if (cfg.store != null) node.addEventListener('contextmenu', e => {
         e.preventDefault();
         const [si, i, bi] = key.split(':').map(Number), sec = cfg.getSecs()[si], sh = sec.shelves[i], block = sh.blocks[bi], p = P[block.id], deep = unitsDeep(p, cfg.depth(i));
-        showSales(p, cfg.store, e, { block, blocks: sh.blocks, width: wideOf(sec, sh), holds: deep ? block.f * (block.s || 1) * deep : 0 });
+        showSales(p, cfg.store, e, { block, ids: cfg.getSecs().flatMap(s => s.shelves.flatMap(x => x.blocks.map(b => b.id))), holds: deep ? block.f * (block.s || 1) * deep : 0 });
       });
       drag(node, {
         filter: e => !e.target.classList.contains('hd') && !e.target.closest('.blkx'),

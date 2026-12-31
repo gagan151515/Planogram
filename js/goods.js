@@ -154,15 +154,13 @@ export const unitsDeep = (p, depth) => (p.d && depth ? Math.max(1, Math.floor((d
 // ---------- rows of the list -> products ----------
 export const goodId = plu => 'u' + plu;
 // avg: the sales $ of an item in an average store, over the stores that sold it (rows: units in r[4], sales $ in r[5]).
-const avgOf = (units, money) => { const on = units.flatMap((u, i) => (u > 0 ? [money ? money[i] : u] : [])); return on.length ? on.reduce((a, b) => a + b, 0) / on.length : 0; };
+export const avgOf = (units, money) => { const on = units.flatMap((u, i) => (u > 0 ? [money ? money[i] : u] : [])); return on.length ? on.reduce((a, b) => a + b, 0) / on.length : 0; };
 // known: id -> product already offered on planograms, by PLU (they keep their id, photo and size).
 export function toProducts(items, known = () => null) {
-  const rows = items.filter(r => r[0] && r[1] && !HIDE.test(r[2])), brand = brandsOf(rows.map(r => r[1])), alike = {};
-  rows.forEach(r => { const avg = avgOf(r[4], r[5]); if (avg > 0) (alike[r[2] + '|' + r[3]] ||= []).push(avg); });
-  Object.values(alike).forEach(l => l.sort((a, b) => a - b));
+  const rows = items.filter(r => r[0] && r[1] && !HIDE.test(r[2])), brand = brandsOf(rows.map(r => r[1]));
   return rows.map(([plu, name, cat, sub, units, money]) => {
-    const old = known(plu), avg = avgOf(units, money), near = alike[cat + '|' + sub] || [];
-    const sales = { units, avg, slow: near.indexOf(avg) < Math.floor(near.length / 3) }; // slow: in the lowest third of its subcategory. GUESS
+    const old = known(plu), avg = avgOf(units, money);
+    const sales = { units, avg };
     if (old) return { id: old.id, cat, sub, ...sales, plu };
     return { id: goodId(plu), plu, name, brand: brand(name), cat, sub, ...sales, ...sizeOf(plu, name, cat, sub) };
   });

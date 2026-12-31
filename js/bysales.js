@@ -113,7 +113,7 @@ export function salesScreen(node, route) {
         catch (err) { btn.disabled = false; toast('Could not save a copy of the store, so nothing was changed. Check your internet and try again. ' + err.message, 'ac'); return; }
         const was = slots.map(x => [x.sh, x.sh.blocks]);
         slots.forEach(x => { x.sh.blocks = []; });
-        const r = fillByPlan(slots.map((x, i) => ({ s: x.s.src, sh: x.sh, key: tiles[i], lies: x.u.lies })), scope, placedIn(st, widthOf));
+        const r = fillByPlan(slots.map((x, i) => ({ s: x.s.src, sh: x.sh, key: tiles[i], lies: x.u.lies, unit: x.u.id + (/^[A-D]/.exec(x.s.name) || '') })), scope, placedIn(st, widthOf));
         picked.forEach(u => keepApart(u.secs, id => keyOf(P[id].cat, P[id].sub, scope)));
         const put = JSON.stringify(slots.map(x => x.sh.blocks)), live = () => new Set(planOf(st, scope, cats).units.flatMap(u => u.secs.flatMap(s => s.shelves)));
         const can = () => { const now = live(); return was.every(([sh]) => now.has(sh)) && JSON.stringify(was.map(([sh]) => sh.blocks)) === put; }; // changed since: too late to undo
