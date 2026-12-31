@@ -16,6 +16,8 @@ export const HELP = {
   store: ['Store prices', `<p>The competitor's price, turned into the same unit as ours so they can be compared.</p><p><b>Example:</b> $10.00 for a 5 lb bag shows as $2.00/lb. $0.44 per 100 g shows as $2.00/lb.</p><ul>
     <li><b>Green:</b> the lowest competitor price in the row.</li><li><b>live:</b> read from the store's website in the last 7 days.</li><li><b>Grey:</b> older than 7 days, or from a store location we no longer check (old store).</li>
     <li><b>≈</b> a close match, not the exact same product.</li><li><b>est.</b> worked out with an average weight.</li></ul><p>Discounted prices are used as they are. Point at a price to see where it came from.</p>`],
+  filter: ['Filter and sort', '<p>Shows only the rows that fit what you type, and puts them in order. It works right away and changes nothing for other people.</p><ul><li>You can filter several columns at once. A dark button marks a column with a filter.</li><li>A price filter uses the price as you see it in the column. Rows without a price stay out while From or To is filled in.</li><li>When sorting, rows without a price always come last.</li></ul><p><b>Clear filters</b> above the list shows everything again.</p>'],
+  add: ['Add item', '<p><b>Needed:</b> the PLU, the name, fruit or vegetable, and how LFM sells it. Each PLU can be in the list once.</p><p><b>LFM price:</b> for one lb, one piece, one bunch or one pack, whichever you chose. You can also type it later on the list.</p><p><b>Weight or pack size:</b> used to compare with a store that sells it another way.</p><p><b>Example:</b> LFM sells it each and one weighs 0.5 lb. A store at $3.00 per lb then counts as $1.50 each.</p><p><b>Product pages:</b> a check only reads a store when the item has a link there. After adding, press <b>Check now</b> on its row. The automatic check includes it too.</p>'],
   gap: ['Gap vs lowest', '<p>How far the LFM price is from the lowest competitor price.</p><p><b>LFM price minus lowest competitor, divided by lowest competitor.</b></p><p><b>Example:</b> LFM $2.50 and lowest $2.00 is <b>+25%</b>, so we are more expensive. LFM $1.50 and lowest $2.00 is <b>-25%</b>, so we are cheaper.</p>'],
   flag: ['Flag', '<p><b>Cheapest:</b> LFM is lower than every competitor.<br><b>Undercut:</b> a competitor is lower than LFM.<br><b>Tied:</b> same as the lowest competitor.<br><b>Not found:</b> no competitor price to compare.<br><b>No LFM price:</b> our price is not typed in yet.</p>'],
   // summary and trends
@@ -35,7 +37,7 @@ if (globalThis.document?.addEventListener) {
     const b = e.target.closest?.('[data-q]'), again = b && was === b; was = null;
     if (!b) return;
     e.preventDefault(); e.stopPropagation(); // in a column title: does not sort
-    if (!box) { document.body.append(box = el('<div class="pr-why" popover role="dialog" tabindex="-1"></div>')); addEventListener('scroll', e => { if (!box.contains(e.target)) box.hidePopover(); }, true); }
+    if (!box) { document.body.append(box = el('<div class="pr-why" popover role="dialog" tabindex="-1"></div>')); box.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); }); addEventListener('scroll', e => { if (!box.contains(e.target)) box.hidePopover(); }, true); }
     if (again) { box.hidePopover(); return; }
     const [title, text] = HELP[b.dataset.q], r = b.getBoundingClientRect();
     box.from = b; box.setAttribute('aria-label', title); box.innerHTML = `<h3>${title}</h3>${text}`;
