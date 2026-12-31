@@ -8,7 +8,7 @@ export const YES = 'List it', MAYBE = 'Maybe', NO = "Don't list";
 const LIST_UNITS = 2;   // a week: enough to turn over a case before it goes stale
 const SKIP_UNITS = 1;   // a week: slower than this only takes up space
 const FEW = 4;          // fewer items than this in a subcategory: compare with the whole category
-const SEASONAL = /egg ?nog|christmas|xmas|holiday|advent|gingerbread|panettone|pandoro|stollen|halloween|festive|pfeffern/i;
+export const SEASONAL = /egg ?nog|christmas|xmas|holiday|advent|gingerbread|panettone|pandoro|stollen|halloween|festive|pfeffern/i;
 const NOT_GOODS = /^(Uncategorized|Bottle Return)$|^$/;
 
 const at = (list, q) => list[Math.min(list.length - 1, Math.floor(q * list.length))];
