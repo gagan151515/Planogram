@@ -1,4 +1,4 @@
--- Price check (#/prices): produce prices next to four nearby stores. Apart from planogram_docs on purpose:
+-- Price check (#/prices): produce prices next to five nearby stores. Apart from planogram_docs on purpose:
 -- nothing in the planograms reads these tables.
 -- Run once in Supabase after setup.sql: SQL Editor → New query → paste this → Run. Running it again is safe.
 -- Then deploy supabase/functions/price-check (Verify JWT off) and save the secret SCRAPE_DO_TOKEN.
@@ -29,7 +29,7 @@ create table if not exists public.price_settings (
 create table if not exists public.price_checks (
   id bigint generated always as identity primary key,
   plus text[] not null,
-  stores text[] not null check (cardinality(stores) > 0 and stores <@ array['ss', 'wm', 'tt', 'ps']),
+  stores text[] not null check (cardinality(stores) > 0 and stores <@ array['ss', 'wm', 'tt', 'ps', 'so']),
   by_email text not null default lower(coalesce(auth.jwt() ->> 'email', '')),
   created_at timestamptz not null default now(),
   ended_at timestamptz,
@@ -40,6 +40,9 @@ create table if not exists public.price_checks (
   locked_until timestamptz,
   state jsonb
 );
+-- For a database that already ran the earlier version of this file, with four stores
+alter table public.price_checks drop constraint if exists price_checks_stores_check;
+alter table public.price_checks add constraint price_checks_stores_check check (cardinality(stores) > 0 and stores <@ array['ss', 'wm', 'tt', 'ps', 'so']);
 -- One check at a time, whoever starts it
 create unique index if not exists price_checks_one on public.price_checks ((true)) where status = 'running';
 

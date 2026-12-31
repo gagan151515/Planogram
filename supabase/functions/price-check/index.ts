@@ -1,4 +1,4 @@
-// Price check: reads today's produce prices at four stores through Scrape.do and saves them in price_items.
+// Price check: reads today's produce prices at five stores through Scrape.do and saves them in price_items.
 // Deploy as the Supabase Edge Function "price-check" with "Verify JWT" OFF, and the secret SCRAPE_DO_TOKEN.
 // Nobody needs to sign in to call it, because a call carries nothing: it only goes on with a check that staff
 // (or the weekly schedule) already put in price_checks, and only one call at a time can work on it.
@@ -6,39 +6,46 @@
 // the website calls while it is open, and supabase/price-check.sql calls every minute.
 // Plain JavaScript on purpose, so tests/pricecheck.test.mjs can load this file as it is.
 
-const BRANCH = { ss: 'Langley (Willowbrook)', wm: 'Langley (#3158)', tt: 'Coquitlam (Lougheed)', ps: 'Burnaby (Lougheed)' };
-const NAME = { ss: 'Superstore', wm: 'Walmart', tt: 'T&T', ps: 'PriceSmart' };
-const SS = 'https://www.realcanadiansuperstore.ca', WM = 'https://www.walmart.ca', TT = 'https://www.tntsupermarket.com/eng/', PS = 'https://www.pricesmartfoods.com/sm/pickup/rsid/2280/';
+// To use another branch: change its name here and in js/pricecalc.js, and its number in STORE
+const BRANCH = { ss: 'Pitt Meadows', wm: 'Port Coquitlam', tt: 'Richmond (Lansdowne)', ps: 'Richmond (Ackroyd)', so: 'Maple Ridge (West)' };
+const STORE = { ss: '1555', wm: '1112', tt: 'LDFS', ps: '2274', so: '928' };
+const TT_PICK = { near: 'V6X 3A4', name: 'Lansdowne' }; // T&T has no store number in its address: the store is picked on the page
+const NAME = { ss: 'Superstore', wm: 'Walmart', tt: 'T&T', ps: 'PriceSmart', so: 'Save-On-Foods' };
+const SS = 'https://www.realcanadiansuperstore.ca', WM = 'https://www.walmart.ca', TT = 'https://www.tntsupermarket.com/eng/';
+// PriceSmart and Save-On-Foods are one company with one kind of website
+const PS = { ps: `https://www.pricesmartfoods.com/sm/pickup/rsid/${STORE.ps}/`, so: `https://www.saveonfoods.com/sm/pickup/rsid/${STORE.so}/` };
+const PS_LISTS = ['fresh-fruit-id-30682', 'fresh-vegetables-id-30694', 'salad-kits-greens-essentials-id-30717'];
 // The produce pages of each store. One page lists 30 to 48 products for the price of one product page.
 const LISTS = {
   ss: ['fresh-fruits/c/28194', 'fresh-vegetables/c/28195', 'herbs/c/28197', 'packaged-salad-dressing/c/28196', 'fresh-cut-fruits-vegetables/c/28198'],
   wm: ['fresh fruit', 'fresh vegetables'],
   tt: ['fruits-vegetables'],
-  ps: ['fresh-fruit-id-30682', 'fresh-vegetables-id-30694', 'salad-kits-greens-essentials-id-30717'],
+  ps: PS_LISTS, so: PS_LISTS,
 };
-const COST = { ss: 10, wm: 10, tt: 25, ps: 1 };          // Scrape.do credits for one page
-const LIST_COST = { ss: 170, wm: 100, tt: 25, ps: 20 };  // about, for all the produce pages of a store
-const FEW = { ss: 10, wm: 8, tt: 0, ps: 15 };            // up to this many items: open each product instead of the lists
+const COST = { ss: 10, wm: 10, tt: 25, ps: 1, so: 1 };          // Scrape.do credits for one page
+const LIST_COST = { ss: 170, wm: 100, tt: 25, ps: 20, so: 20 };  // about, for all the produce pages of a store
+const FEW = { ss: 10, wm: 8, tt: 0, ps: 15, so: 15 };            // up to this many items: open each product instead of the lists
 
 // ---- what to ask Scrape.do for ----
 const run = js => ({ Action: 'Execute', Execute: js }), pause = ms => ({ Action: 'Wait', Timeout: ms });
 const until = (js, ms) => ({ Action: 'WaitForFunction', Function: js, Timeout: ms });
-// T&T shows prices only after a store is picked, so this picks Lougheed by clicks and scrolls through the whole list.
+// T&T shows prices only after a store is picked, so this picks the store by clicks and scrolls through the whole list.
 const TT_STEPS = [
   pause(5000), { Action: 'Click', Selector: 'button[aria-label=Pickup]' },
   until(`!!document.querySelector("input[placeholder='Enter Postal Code']")`, 12000), pause(2500),
-  run(`(()=>{const i=document.querySelector("input[placeholder='Enter Postal Code']");i.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'V3K 7A9');i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));return i.value})()`),
+  run(`(()=>{const i=document.querySelector("input[placeholder='Enter Postal Code']");i.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'${TT_PICK.near}');i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));return i.value})()`),
   pause(1000), { Action: 'Click', Selector: 'div[class*=pickup-searchBtn]' },
-  until(`[...document.querySelectorAll('[class*=pickup-storeName]')].some(x=>/^Lougheed/.test(x.innerText))`, 15000), pause(500),
-  run(`(()=>{const e=[...document.querySelectorAll('form *')].filter(x=>/^Lougheed Store/i.test((x.innerText||'').trim())).sort((a,b)=>a.innerText.length-b.innerText.length||1)[0];if(!e)return 'no Lougheed';e.click();return 'clicked'})()`),
+  until(`[...document.querySelectorAll('[class*=pickup-storeName]')].some(x=>/^${TT_PICK.name}/.test(x.innerText))`, 15000), pause(500),
+  run(`(()=>{const e=[...document.querySelectorAll('form *')].filter(x=>/^${TT_PICK.name} Store/i.test((x.innerText||'').trim())).sort((a,b)=>a.innerText.length-b.innerText.length||1)[0];if(!e)return 'no such store';e.click();return 'clicked'})()`),
   pause(1200), run(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='Confirm');b.click();return 'ok'})()`), pause(8000),
   ...Array.from({ length: 9 }, () => [run('window.scrollTo(0,document.body.scrollHeight-1600)'), pause(2200)]).flat(),
 ];
 export function jobFor(t) {
   const page = t.page > 1 ? t.page : 0, q = encodeURIComponent(t.at);
-  if (t.k === 'ss') return { Targets: [t.kind === 'list' ? `${SS}/en/food/fruits-vegetables/${t.at}?storeId=1561${page ? `&page=${page}` : ''}` : `${SS}/en/search?search-bar=${q}&storeId=1561`], GeoCode: 'ca', Super: true };
-  if (t.k === 'wm') return { Plugin: { Key: 'walmart/store', Params: [{ url: t.kind === 'list' ? `${WM}/en/search?q=${q}&catId=10019_6000194327370${page ? `&page=${page}` : ''}` : t.at, storeid: '3158' }] } };
-  if (t.k === 'ps') return { Targets: [t.kind === 'list' ? `${PS}categories/fruits-vegetables/${t.at}${page ? `?page=${page}&skip=${(page - 1) * 30}` : ''}` : `${PS}product/${t.at}`], GeoCode: 'ca' };
+  if (t.k === 'ss') return { Targets: [t.kind === 'list' ? `${SS}/en/food/fruits-vegetables/${t.at}?storeId=${STORE.ss}${page ? `&page=${page}` : ''}` : `${SS}/en/search?search-bar=${q}&storeId=${STORE.ss}`], GeoCode: 'ca', Super: true };
+  if (t.k === 'wm') return { Plugin: { Key: 'walmart/store', Params: [{ url: t.kind === 'list' ? `${WM}/en/search?q=${q}&catId=10019_6000194327370${page ? `&page=${page}` : ''}` : t.at, storeid: STORE.wm }] } };
+  // The plain request is the cheap one; a page that refused it is asked for again the dearer way
+  if (PS[t.k]) return { Targets: [t.kind === 'list' ? `${PS[t.k]}categories/fruits-vegetables/${t.at}${page ? `?page=${page}&skip=${(page - 1) * 30}` : ''}` : `${PS[t.k]}product/${t.at}`], GeoCode: 'ca', ...(t.tries ? { Super: true } : {}) };
   return { Targets: [`${TT}product-categories/tt-fruits-vegetables.html`], GeoCode: 'ca', Super: true, Timeout: 120000, Render: { WaitUntil: 'load', ReturnJSON: true, PlayWithBrowser: TT_STEPS } };
 }
 
@@ -80,7 +87,7 @@ export const READ = {
   },
   wm(html, t) {
     const d = nextData(html);
-    if (!/"storeId":\s*"3158"|"storeIds":\s*\["3158"/.test(html)) throw new Error('the page was not for Walmart Langley');
+    if (!new RegExp(`"storeId":\\s*"${STORE.wm}"|"storeIds":\\s*\\["${STORE.wm}"`).test(html)) throw new Error(`the page was not for Walmart ${BRANCH.wm}`);
     const one = d.initialData?.data?.product, all = (t.kind === 'list' ? walk(d.initialData, o => o.usItemId && o.priceInfo) : one ? [one] : []).filter(o => !o.sellerName || /walmart/i.test(o.sellerName));
     const total = +(/"aggregatedCount":(\d+)/.exec(html) || [])[1] || 0;
     return { more: all.length > 0 && t.page * 40 < total && t.page < 8, products: all.map(o => {
@@ -94,33 +101,34 @@ export const READ = {
     const seen = new Map();
     for (const r of JSON.parse(text).networkRequests || []) {
       const head = Object.fromEntries(Object.entries(r.request_headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
-      if (!/graphql/.test(r.url) || head['x-pickup-store-code'] !== 'LHFS') continue; // LHFS = Lougheed; the first answers are for another store
+      if (!/graphql/.test(r.url) || head['x-pickup-store-code'] !== STORE.tt) continue; // the first answers are for another store
       let body; try { body = JSON.parse(r.response_body); } catch { continue; }
       for (const o of walk(body, o => o.sku && o.price_range)) seen.set(String(o.sku), o);
     }
-    if (seen.size < 100) throw new Error('the Lougheed store list did not load');
+    if (seen.size < 100) throw new Error(`the list for T&T ${BRANCH.tt} did not load`);
     return { more: false, products: [...seen.values()].map(o => {
       const price = o.price_range.minimum_price.final_price.value, lb = o.weight_uom === 'lb' ? price : null, w = weightIn(o.name), was = num(o.was_price);
       return { id: String(o.sku), name: o.name.trim(), url: `${TT}${o.url_key}.html`, price, est: false, lb, g100: null, ...(w || { size: 1, unit: 'each' }), listed: `$${price.toFixed(2)}${lb ? '/lb' : ''}${was ? `, was $${was.toFixed(2)}` : ''}`, sale: !!was, oos: o.stock_status !== 'IN_STOCK' };
     }) };
   },
-  ps(html, t) {
-    const i = html.indexOf('window.__PRELOADED_STATE__=');
-    if (i < 0) throw new Error('no data on the page');
-    const d = objectAt(html, i + 27);
-    if (String(d.stores?.activeStoreDetails?.retailerStoreId) !== '2280') throw new Error('the page was not for PriceSmart Lougheed');
-    const all = t.kind === 'list' ? Object.values(d.search?.productCardDictionary || {}) : d.product?.sku ? [d.product] : [];
-    return { more: t.page * 30 < (d.search?.pagination?.category?.totalItems || 0), products: all.map(o => {
-      const line = o.price || '', est = /avg/i.test(line), s = o.unitOfSize || {}, unit = WEIGHT[String(s.abbreviation || '').toLowerCase()], w = byWeight(line);
-      return { id: String(o.sku), name: o.name, url: `${PS}product/${slug(o.name)}-id-${o.sku}`, price: num(line), est, lb: w.lb, g100: w.g100 ?? (est ? byWeight(o.unitPrice).g100 : null), size: unit && s.size ? s.size : 1, unit: unit && s.size ? unit : 'each',
-        listed: [line, o.unitPrice, o.wasPrice && o.wasPrice !== line && `was ${o.wasPrice}`].filter(Boolean).join(', '), sale: !!o.wasPrice && o.wasPrice !== line, oos: o.available === false };
-    }) };
-  },
+  ps: pattison, so: pattison,
 };
+function pattison(html, t) {
+  const i = html.indexOf('window.__PRELOADED_STATE__=');
+  if (i < 0) throw new Error('no data on the page');
+  const d = objectAt(html, i + 27);
+  if (String(d.stores?.activeStoreDetails?.retailerStoreId) !== STORE[t.k]) throw new Error(`the page was not for ${NAME[t.k]} ${BRANCH[t.k]}`);
+  const all = t.kind === 'list' ? Object.values(d.search?.productCardDictionary || {}) : d.product?.sku ? [d.product] : [];
+  return { more: t.page * 30 < (d.search?.pagination?.category?.totalItems || 0), products: all.map(o => {
+    const line = o.price || '', est = /avg/i.test(line), s = o.unitOfSize || {}, unit = WEIGHT[String(s.abbreviation || '').toLowerCase()], w = byWeight(line);
+    return { id: String(o.sku), name: o.name, url: `${PS[t.k]}product/${slug(o.name)}-id-${o.sku}`, price: num(line), est, lb: w.lb, g100: w.g100 ?? (est ? byWeight(o.unitPrice).g100 : null), size: unit && s.size ? s.size : 1, unit: unit && s.size ? unit : 'each',
+      listed: [line, o.unitPrice, o.wasPrice && o.wasPrice !== line && `was ${o.wasPrice}`].filter(Boolean).join(', '), sale: !!o.wasPrice && o.wasPrice !== line, oos: o.available === false };
+  }) };
+}
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // ---- which product is an item's, and which of its prices counts ----
-const ID = { ss: /\/p\/(\w+)/, wm: /\/ip\/(?:[^/]+\/)?(\d+)/, tt: /\/eng\/(\d+)-/, ps: /\/product\/.*id-(\d+)/ };
+const ID = { ss: /\/p\/(\w+)/, wm: /\/ip\/(?:[^/]+\/)?(\d+)/, tt: /\/eng\/(\d+)-/, ps: /\/product\/.*id-(\d+)/, so: /\/product\/.*id-(\d+)/ };
 export const idOf = (k, url) => (ID[k].exec(url || '') || [])[1] || null;
 const same = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const known = (it, k) => { const s = it.stores?.[k]; return !!s && !!(idOf(k, s.url) || s.product); };
@@ -145,8 +153,8 @@ export function outcome(it, k, p, at, day, by) {
   let next;
   if (got) next = { ...tried, ...got, date: day, product: p.name.slice(0, 160), url: idOf(k, s.url) === p.id ? s.url : p.url, listed: p.listed, sale: p.sale, live: at, miss: false, oos: false, away: false, manual: false, storeShown: null, note: `Read from the store's page, ${BRANCH[k]}.${s.near ? ' Closest match.' : ''}` };
   // Typed by hand, or never tied to an exact product: the old price stays, with its old date
-  else if (s.manual || !idOf(k, s.url)) next = { ...s, lastTry: day, miss: true };
-  else next = { ...tried, price: null, listed: '', live: null, date: day, miss: true, oos: !!p?.oos, away: false, note: p?.oos ? `Out of stock at ${BRANCH[k]}.` : `Not listed at ${BRANCH[k]}.` };
+  else if (s.manual || !idOf(k, s.url)) next = { ...s, lastTry: day, miss: true, ...(s.price == null && { date: day, storeShown: null }) };
+  else next = { ...tried, price: null, listed: '', live: null, date: day, miss: true, oos: !!p?.oos, away: false, storeShown: null, note: p?.oos ? `Out of stock at ${BRANCH[k]}.` : `Not listed at ${BRANCH[k]}.` };
   const from = val(s), to = val(next);
   return { kind: got ? 'read' : p?.oos ? 'oos' : 'miss', next, log: JSON.stringify(from) === JSON.stringify(to) ? [] : [{ f: k, from, to, by, at, via: 'check' }] };
 }

@@ -1,13 +1,12 @@
-// Price check: LFM's produce prices next to four nearby stores (#/prices).
+// Price check: LFM's produce prices next to five nearby stores (#/prices).
 // Kept apart from the planograms on purpose: it only imports the site's look and helpers, never js/data.js, and no planogram screen reads a price.
 import { icon } from './icons.js';
 import { $, $$, el, esc, dialog, localDay, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
-import { ST, U, calc, calcLb, m, near } from './pricecalc.js';
+import { ST, BRANCH, U, calc, calcLb, m, near } from './pricecalc.js';
 import { loadPrices, loadStart, saveItem, saveComment, dropComment, running, startCheck, stopCheck, follow, savePlan, saveFile, me, nameOf } from './pricestore.js';
 
-const BRANCH = { ss: 'Langley (Willowbrook)', wm: 'Langley (#3158)', tt: 'Coquitlam (Lougheed)', ps: 'Burnaby (Lougheed)' };
 const NAME = { item: 'Item', ours: 'LFM price', ...Object.fromEntries(ST) };
 const FLAGS = [['', 'Items'], ['Cheapest', "We're cheapest"], ['Undercut', 'Undercut'], ['Tied', 'Tied'], ['Not found', 'Not found'], ['No LFM price', 'No LFM price']];
 const HEAD = [['plu', 'PLU'], ['name', 'Item'], ['ours', 'LFM'], ...ST, ['gap', 'Gap vs lowest'], ['flag', 'Flag']];
@@ -51,10 +50,10 @@ function storeCell(it, r, k) {
   const key = `${it.plu}|${k}`, s = it.stores?.[k], v = r.c[k], x = r.x?.[k];
   const td = (cls, inner, tip = '') => `<td class="num ${cls}" tabindex="0" data-k="${esc(key)}" data-e="${esc(key)}"${tip ? ` title="${esc(tip)}"` : ''}>${inner}</td>`;
   if (x?.kind === 'need') return td('', `<span class="pr-na">needs weight</span>${star(key)}<small>${m(s.price)} / ${s.size === 1 ? '' : esc(s.size) + ' '}${esc(s.unit)}</small>`);
-  if (v == null) return td('', `<span class="pr-na">${s?.price != null ? 'check units' : s?.oos ? 'out of stock' : s?.away ? 'no local price' : 'not found'}</span>${star(key)}<small>${web(s?.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">link</a> ` : ''}<button class="it-link" data-add="${esc(key)}">Add</button></small>`);
-  const tip = [s.product, s.listed, s.basis && 'used the ' + s.basis, s.note, 'checked ' + when(s.at, s.date), 'double-click to edit'].filter(Boolean).join(' · ');
-  return td((Math.abs(v - r.lo) < 1e-9 ? 'low ' : '') + (ago(s.date) > 7 ? 'old' : ''), `${m(v)}${x ? '/lb' : ''}${near(s) ? '<span class="pr-near">≈</span>' : ''}${star(key)}${x && x.how !== 'already per lb' ? `<small>${esc(x.how)}</small>` : ''}`
-    + (s.manual ? `<small>by hand</small>${byLine(lastHand(it, k))}` : isLive(s) ? '<small>live</small>' : `<small class="pr-late">${ago(s.date) < 1 ? 'not live, today' : 'old price, ' + (day(s.date) || 'no date')}</small>`), tip);
+  if (v == null) return td('', `<span class="pr-na">${s?.price != null ? 'check units' : s?.storeShown || s?.url && !s.date ? 'not checked yet' : s?.oos ? 'out of stock' : s?.away ? 'no local price' : 'not found'}</span>${star(key)}<small>${web(s?.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">link</a> ` : ''}<button class="it-link" data-add="${esc(key)}">Add</button></small>`);
+  const tip = [s.storeShown && `price from another store: ${s.storeShown}`, s.product, s.listed, s.basis && 'used the ' + s.basis, s.note, 'checked ' + when(s.at, s.date), 'double-click to edit'].filter(Boolean).join(' · ');
+  return td((Math.abs(v - r.lo) < 1e-9 ? 'low ' : '') + (s.storeShown || ago(s.date) > 7 ? 'old' : ''), `${m(v)}${x ? '/lb' : ''}${near(s) ? '<span class="pr-near">≈</span>' : ''}${star(key)}${x && x.how !== 'already per lb' ? `<small>${esc(x.how)}</small>` : ''}`
+    + (s.manual && !s.storeShown ? `<small>by hand</small>${byLine(lastHand(it, k))}` : isLive(s) ? '<small>live</small>' : `<small class="pr-late">${s.storeShown ? `old store, ${day(s.date) || 'no date'}` : ago(s.date) < 1 ? 'not live, today' : 'old price, ' + (day(s.date) || 'no date')}</small>`), tip);
 }
 
 function row({ it, r }) {
@@ -68,7 +67,7 @@ function row({ it, r }) {
     + (open.has(it.plu) ? details(it) : '');
 }
 function details(it) {
-  return `<tr class="pr-det"><td colspan="10"><div class="pr-four">${ST.map(([k, n]) => {
+  return `<tr class="pr-det"><td colspan="11"><div class="pr-four">${ST.map(([k, n]) => {
     const s = it.stores?.[k];
     if (!s) return `<div><b>${n}</b>No match yet</div>`;
     return `<div><b>${n}</b><span class="mut">${esc(s.storeShown || BRANCH[k])}</span><br>${esc(s.product || '')}<br>${esc(s.listed || '')}${s.sale ? ' (sale)' : ''}<br>${s.price != null && s.basis ? `Used: ${esc(s.basis)}<br>` : ''}${s.note ? `Note: ${esc(s.note)}<br>` : ''}<span class="mut">Checked ${esc(when(s.at, s.date))}${s.miss ? `. Last check ${s.oos ? 'showed it out of stock' : 'found nothing new'}` : ''}</span>${web(s.url) ? `<br><a href="${esc(s.url)}" target="_blank" rel="noopener">Open product page</a>` : ''}</div>`;
@@ -83,7 +82,7 @@ function draw() {
   const list = shown(), all = [...items.values()].map(figures);
   $('.pr-tiles', node).innerHTML = FLAGS.map(([f, l]) => `<button data-flag="${esc(f)}" aria-pressed="${view.flag === f}"><b>${f ? all.filter(r => r.flag === f).length : all.length}</b><span>${l}</span></button>`).join('');
   $('[data-count]', node).textContent = `${list.length} shown`;
-  $('tbody', node).innerHTML = list.map(row).join('') || `<tr><td colspan="10" class="it-none mut">${items.size ? 'Nothing matches these filters.' : loaded ? START : 'Loading prices…'}</td></tr>`;
+  $('tbody', node).innerHTML = list.map(row).join('') || `<tr><td colspan="11" class="it-none mut">${items.size ? 'Nothing matches these filters.' : loaded ? START : 'Loading prices…'}</td></tr>`;
   $$('thead th[data-s]', node).forEach(h => h.setAttribute('aria-sort', h.dataset.s === view.sort ? (view.dir > 0 ? 'ascending' : 'descending') : 'none'));
   $('[data-run]', node).innerHTML = run ? `${icon('x')} Stop check` : `${icon('refresh-cw')} Check prices now`;
   $('.pr-prog i', node).style.width = run ? `${run.total ? Math.max(3, run.done / run.total * 100) : 3}%` : '0';
@@ -280,7 +279,7 @@ export function pricesScreen(n) {
     <div class="pr-prog" aria-hidden="true"><i></i></div>
     <div class="pr-say mut" role="status"></div>
     <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><button><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button></th>`).join('')}<th><span class="pr-th">Check</span></th></tr></thead><tbody></tbody></table>
-    <p class="mut pr-help">Click an item to see what it was matched to. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days.</p></div>
+    <p class="mut pr-help">Click an item to see what it was matched to. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
   </div>`;
   bindNav(n, nav);
   keepScroll($('.it-wrap', n), 'prices');

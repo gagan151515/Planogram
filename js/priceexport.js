@@ -1,14 +1,16 @@
 import { loadTemplate } from './pricestore.js';
+import { ST as SHOPS, BRANCH } from './pricecalc.js';
 
 // Builds the Excel download from the team's original workbook (the 'template' row of price_settings
 // holds that workbook's own XML parts), so its sheets, colours, widths and formulas stay as they were.
 // Only prices, matches, dates and saved results change, and one "Website view" sheet is added.
 const buildParts = (() => {
   const STORES = [
-    { k: 'ss', n: 'Superstore', c: ['L', 'M', 'N', 'O', 'P', 'Q'], rep: 'E' },
-    { k: 'wm', n: 'Walmart', c: ['R', 'S', 'T', 'U', 'V', 'W'], rep: 'F' },
-    { k: 'tt', n: 'T&T', c: ['X', 'Y', 'Z', 'AA', 'AB', 'AC'], rep: 'G' },
-    { k: 'ps', n: 'PriceSmart', c: ['AD', 'AE', 'AF', 'AG', 'AH', 'AI'], rep: 'H' }
+    { k: 'ss', n: 'Superstore', c: ['L', 'M', 'N', 'O', 'P', 'Q'], rep: 'E', web: 'E' },
+    { k: 'wm', n: 'Walmart', c: ['R', 'S', 'T', 'U', 'V', 'W'], rep: 'F', web: 'F' },
+    { k: 'tt', n: 'T&T', c: ['X', 'Y', 'Z', 'AA', 'AB', 'AC'], rep: 'G', web: 'G' },
+    { k: 'ps', n: 'PriceSmart', c: ['AD', 'AE', 'AF', 'AG', 'AH', 'AI'], rep: 'H', web: 'H' },
+    { k: 'so', n: 'Save-On-Foods', c: ['AR', 'AS', 'AT', 'AU', 'AV', 'AW'], rep: 'L', web: 'I' }
   ];
   const x = s => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -92,7 +94,9 @@ const buildParts = (() => {
 
     // --- Price check and Report: the website's data in the original cells
     const links = [], count = { Cheapest: 0, Undercut: 0, Tied: 0, 'Not found': 0, 'No LFM price': 0 };
-    let priced = 0; const used = [];
+    let priced = 0; const used = [], where = sep => SHOPS.map(([k, n]) => `${n} ${BRANCH[k]}`).join(sep);
+    const nOld = items.reduce((n, { it }) => n + STORES.filter(s => it.stores?.[s.k]?.storeShown && it.stores[s.k].price != null).length, 0);
+    const older = nOld ? ` ${nOld} prices are still from the earlier stores: Match notes in Price check says which.` : '';
     for (const { it, r } of items) {
       const n = rowOf.get(it.plu); if (!n) continue;
       const R = n + 3; used.push({ it, r, R }); count[r.flag]++; if (r.lo != null) priced++;
@@ -120,7 +124,7 @@ const buildParts = (() => {
       rp.set('I', R, r.flag); rp.set('J', R, r.gap ?? ''); rp.set('K', R, r.at || '');
     }
     rp.set('C', 2, priced); rp.set('D', 2, count.Cheapest); rp.set('E', 2, count.Undercut); rp.set('F', 2, count.Tied); rp.set('G', 2, count['Not found']);
-    rp.set('B', 3, `Last checked ${opt.checkedText}. Stores: Superstore Langley (Willowbrook); Walmart Langley (#3158); T&T Coquitlam (Lougheed); PriceSmart Burnaby (Lougheed). Blue product names in Price check open the product page.`);
+    rp.set('B', 3, `Last checked ${opt.checkedText}. Stores: ${where('; ')}.${older} Blue product names in Price check open the product page.`);
     P['xl/worksheets/sheet1.xml'] = rp.xml();
     let px = pc.xml();
     if (links.length) {
@@ -137,40 +141,40 @@ const buildParts = (() => {
     const N = (ref, v, s) => `<c r="${ref}" s="${s}"><v>${v}</v></c>`, E = (ref, s) => `<c r="${ref}" s="${s}"/>`;
     const F = (ref, f, v, s) => typeof v === 'number' ? `<c r="${ref}" s="${s}"><f>${x(f)}</f><v>${v}</v></c>` : `<c r="${ref}" s="${s}" t="str"><f>${x(f)}</f><v>${x(v)}</v></c>`;
     const row = (r, ht, cells) => rowsX.push(`<row r="${r}" ht="${ht}" customHeight="1">${cells.join('')}</row>`);
-    const L = [...'ABCDEFGHIJKL'];
+    const L = [...'ABCDEFGHIJKLM'];
     row(1, 32, [T('A1', 'LFM produce price check', ST.title)]);
     row(2, 18, [T('A2', "Competitor prices are compared on LFM's basis (per lb, each or pack size). Change LFM prices in the Report sheet and this sheet follows.", ST.sub)]);
-    row(3, 20, L.map(c => c === 'A' ? T('A3', 'Superstore Langley (Willowbrook)   |   Walmart Langley #3158   |   T&T Coquitlam (Lougheed)   |   PriceSmart Burnaby (Lougheed)', ST.strip) : E(c + 3, ST.strip)));
-    row(4, 20, [T('A4', `${used.length} items. Competitor prices last checked ${opt.checkedText}.`, ST.sub)]);
+    row(3, 20, L.map(c => c === 'A' ? T('A3', where('   |   '), ST.strip) : E(c + 3, ST.strip)));
+    row(4, 20, [T('A4', `${used.length} items. Competitor prices last checked ${opt.checkedText}.${older}`, ST.sub)]);
     const tiles = [['A', 'B', 'Items', 'Report!B2', used.length], ['C', 'C', "We're cheapest", 'Report!D2', count.Cheapest], ['D', 'E', 'Undercut', 'Report!E2', count.Undercut], ['F', 'G', 'Tied', 'Report!F2', count.Tied], ['H', 'I', 'Not found', 'Report!G2', count['Not found']], ['J', 'K', 'No LFM price', 'COUNTIF(Report!I5:I288,"No LFM price")', count['No LFM price']]];
     row(5, 28, tiles.flatMap(([a, b, , f, v]) => [F(a + 5, f, v, ST.big), ...(b !== a ? [E(b + 5, ST.big)] : [])]));
     row(6, 18, tiles.flatMap(([a, b, n]) => [T(a + 6, n, ST.small), ...(b !== a ? [E(b + 6, ST.small)] : [])]));
     row(7, 10, []);
-    const heads = ['PLU', 'Item', 'Compare by', 'LFM', 'Superstore', 'Walmart', 'T&T', 'PriceSmart', 'Gap vs lowest', 'Lowest at', 'Flag', 'Open comments'];
-    row(H, 22, heads.map((h, i) => T(L[i] + H, h, i === 9 ? ST.headAt : i === 10 ? ST.headC : i > 2 && i < 9 ? ST.headR : ST.headL)));
+    const heads = ['PLU', 'Item', 'Compare by', 'LFM', 'Superstore', 'Walmart', 'T&T', 'PriceSmart', 'Save-On-Foods', 'Gap vs lowest', 'Lowest at', 'Flag', 'Open comments'];
+    row(H, 22, heads.map((h, i) => T(L[i] + H, h, i === 10 ? ST.headAt : i === 11 ? ST.headC : i > 2 && i < 10 ? ST.headR : ST.headL)));
     used.forEach(({ it, r, R }, i) => {
       const n = H + 1 + i;
       const price = s => {
         const d = it.stores?.[s.k], v = r.c[s.k], old = d && opt.stale(d.date);
-        return F(s.rep + n, `IF(Report!${s.rep}${R}="","not found",Report!${s.rep}${R})`, v ?? (d?.price != null ? 'Check' : 'not found'), ST[opt.near(d) && v != null ? (old ? 'oldNear' : 'near') : old && v != null ? 'old' : 'price']);
+        return F(s.web + n, `IF(Report!${s.rep}${R}="","not found",Report!${s.rep}${R})`, v ?? (d?.price != null ? 'Check' : 'not found'), ST[opt.near(d) && v != null ? (old ? 'oldNear' : 'near') : old && v != null ? 'old' : 'price']);
       };
       const cm = opt.comments(it.plu);
       row(n, it.name.length > 36 || cm.length > 45 ? 30 : 20, [
         N('A' + n, +it.plu, ST.left), T('B' + n, it.name + (it.organic && !/organic/i.test(it.name) ? ' (Organic)' : ''), ST.leftB), T('C' + n, it.compareBy, ST.muted),
         F('D' + n, `Report!D${R}`, it.ours ?? (text(rp.cell('D', R)) || 0), ST.ours), ...STORES.map(price),
-        F('I' + n, `Report!J${R}`, r.gap ?? '', ST.gap), F('J' + n, `Report!K${R}`, r.at || '', ST.at), F('K' + n, `Report!I${R}`, r.flag, ST.flag),
-        cm ? T('L' + n, '* ' + cm, ST.note) : E('L' + n, ST.left)
+        F('J' + n, `Report!J${R}`, r.gap ?? '', ST.gap), F('K' + n, `Report!K${R}`, r.at || '', ST.at), F('L' + n, `Report!I${R}`, r.flag, ST.flag),
+        cm ? T('M' + n, '* ' + cm, ST.note) : E('M' + n, ST.left)
       ]);
     });
-    const a = H + 1, widths = [14, 38, 30, 11, 12, 12, 12, 12, 14, 13, 15, 36];
+    const a = H + 1, widths = [14, 38, 30, 11, 12, 12, 12, 12, 14, 14, 13, 15, 36];
     const cf = (sq, i, p, f) => `<conditionalFormatting sqref="${sq}"><cfRule type="expression" dxfId="${D0 + i}" priority="${p}"><formula>${x(f)}</formula></cfRule></conditionalFormatting>`;
-    P['xl/worksheets/sheet6.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><tabColor rgb="FF0B5D63"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${H}" topLeftCell="A${a}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsX.join('')}</sheetData><autoFilter ref="A${H}:L${last}"/><mergeCells count="10">${tiles.filter(t => t[0] !== t[1]).flatMap(t => [5, 6].map(n => `<mergeCell ref="${t[0]}${n}:${t[1]}${n}"/>`)).join('')}</mergeCells>`
-      + cf(`E${a}:H${last}`, 0, 1, `AND(ISNUMBER(E${a}),E${a}=MIN($E${a}:$H${a}))`) + cf(`E${a}:H${last}`, 3, 2, `ISTEXT(E${a})`)
-      + cf(`K${a}:K${last}`, 0, 3, `$K${a}="Cheapest"`) + cf(`K${a}:K${last}`, 1, 4, `$K${a}="Undercut"`) + cf(`K${a}:K${last}`, 2, 5, `OR($K${a}="Tied",$K${a}="Not found",$K${a}="No LFM price")`)
+    P['xl/worksheets/sheet6.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><tabColor rgb="FF0B5D63"/><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${H}" topLeftCell="A${a}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsX.join('')}</sheetData><autoFilter ref="A${H}:M${last}"/><mergeCells count="10">${tiles.filter(t => t[0] !== t[1]).flatMap(t => [5, 6].map(n => `<mergeCell ref="${t[0]}${n}:${t[1]}${n}"/>`)).join('')}</mergeCells>`
+      + cf(`E${a}:I${last}`, 0, 1, `AND(ISNUMBER(E${a}),E${a}=MIN($E${a}:$I${a}))`) + cf(`E${a}:I${last}`, 3, 2, `ISTEXT(E${a})`)
+      + cf(`L${a}:L${last}`, 0, 3, `$L${a}="Cheapest"`) + cf(`L${a}:L${last}`, 1, 4, `$L${a}="Undercut"`) + cf(`L${a}:L${last}`, 2, 5, `OR($L${a}="Tied",$L${a}="Not found",$L${a}="No LFM price")`)
       + '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
     P['[Content_Types].xml'] = P['[Content_Types].xml'].replace('</Types>', '<Override PartName="/xl/worksheets/sheet6.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
     P['xl/_rels/workbook.xml.rels'] = P['xl/_rels/workbook.xml.rels'].replace('</Relationships>', '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet6.xml"/></Relationships>');
-    P['xl/workbook.xml'] = P['xl/workbook.xml'].replace('</sheets>', `<sheet name="Website view" sheetId="6" r:id="rId9"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="5" hidden="1">'Website view'!$A$${H}:$L$${last}</definedName></definedNames>`);
+    P['xl/workbook.xml'] = P['xl/workbook.xml'].replace('</sheets>', `<sheet name="Website view" sheetId="6" r:id="rId9"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="5" hidden="1">'Website view'!$A$${H}:$M$${last}</definedName></definedNames>`);
     return P;
   }
   return buildParts;

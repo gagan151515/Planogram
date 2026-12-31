@@ -18,7 +18,7 @@ async function changed() {
 export async function loadPrices() {
   if (!remote) throw new Error('Prices are only kept in the shared database.');
   const [items, comments, plan] = await Promise.all([changed(), table('comments').select('id,plu,field,text,by:by_email,at').order('at').then(got), table('settings').select('data').eq('id', 'plan').maybeSingle().then(got)]);
-  return { items, comments, plan: plan ? plan.data : { on: false, days: [1], time: '07:00', stores: ['ss', 'wm', 'tt', 'ps'] } };
+  return { items, comments, plan: plan ? plan.data : { on: false, days: [1], time: '07:00', stores: ['ss', 'wm', 'tt', 'ps', 'so'] } };
 }
 export const saveItem = async (plu, patch, log = []) => { got(await client().rpc('price_save', { changes: [{ plu, patch, log }] })); };
 export const saveComment = async c => { got(await table('comments').insert({ id: c.id, plu: c.plu, field: c.field, text: c.text, by_email: me() })); };

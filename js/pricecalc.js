@@ -1,6 +1,8 @@
 // The sums of the price check: every store price turned into LFM's own basis (or $/lb), the gap and the flag. No page, no saving.
 // The same code as the first price check page, so both show the same figures.
-const ST=[['ss','Superstore'],['wm','Walmart'],['tt','T&T'],['ps','PriceSmart']];
+const ST=[['ss','Superstore'],['wm','Walmart'],['tt','T&T'],['ps','PriceSmart'],['so','Save-On-Foods']];
+// The branch each price is read at (its store number is in supabase/functions/price-check)
+const BRANCH={ss:'Pitt Meadows',wm:'Port Coquitlam',tt:'Richmond (Lansdowne)',ps:'Richmond (Ackroyd)',so:'Maple Ridge (West)'};
 const U={lb:['w',453.592],kg:['w',1000],g:['w',1],oz:['w',28.3495],each:['c',1],ct:['c',1],pack:['c',1],bunch:['c',1],ml:['v',1],L:['v',1000]};
 function comp(it,s){
   if(!s||s.price==null||!s.size||!s.unit)return null;
@@ -50,4 +52,4 @@ function calcLb(it){
 }
 const near=s=>!!s?.note&&(s.near??(!s.at||/closest/i.test(s.note)));
 
-export { ST, U, comp, calc, calcLb, m, near };
+export { ST, BRANCH, U, comp, calc, calcLb, m, near };

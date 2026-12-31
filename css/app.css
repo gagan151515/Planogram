@@ -1088,7 +1088,7 @@ h1{font-size:50px;color:var(--acc)}
 .prices .it-wrap th button{min-height:46px}.pr-th{display:block;padding:10px 12px;font-size:13px;font-weight:600;text-align:right}
 .prices .it-wrap th[aria-sort$=ending]{background:var(--acc-soft)}.prices .it-wrap th[aria-sort$=ending] button{color:var(--acc)}
 .prices th[aria-sort=ascending] button>span::first-line,.prices th[aria-sort=descending] button>span::first-line{text-decoration:underline}
-.prices td.num,.prices th:nth-child(n+3):nth-child(-n+8) button{text-align:right;font-variant-numeric:tabular-nums}
+.prices td.num,.prices th:nth-child(n+3):nth-child(-n+9) button{text-align:right;font-variant-numeric:tabular-nums}
 .prices td small,.pr-cm small,.pr-log small{display:block;color:var(--mut);font-size:12px;line-height:1.35}
 .prices td.low{background:#e6efdf;color:#3f6632;font-weight:600}.prices tbody tr:hover td.low{background:#dbe7d2}
 .prices td.old:not(.low){color:#857970}
@@ -1102,7 +1102,7 @@ h1{font-size:50px;color:var(--acc)}
 .pr-Cheapest{background:#e6efdf;color:#3f6632}.pr-Undercut{background:#fbeed3;color:#7a4700}
 .prices tr.busy td{opacity:.5}.prices tr.just td:first-child{box-shadow:inset 3px 0 #5b7f4c}
 .prices .pr-det td,.prices tbody .pr-det:hover td{background:var(--paper);padding:14px 18px;font-size:13px;line-height:1.5}
-.pr-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:10px;overflow-wrap:anywhere}.pr-four b{display:block;font-size:14px}
+.pr-four{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin-bottom:10px;overflow-wrap:anywhere}.pr-four b{display:block;font-size:14px}
 .pr-log{list-style:none;font-size:14px}.pr-log li{padding:7px 0;border-bottom:1px solid var(--soft)}.pr-det .pr-log li{font-size:13px;padding:4px 0}
 .pr-help{padding:14px 18px;font-size:13px;line-height:1.5;max-width:110ch}
 .pr-pop{position:fixed;z-index:60;width:340px;padding:16px;font-size:14px;max-height:calc(100vh - 16px);overflow:auto}

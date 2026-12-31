@@ -15,19 +15,21 @@ test('Superstore: by weight, by the piece, a bag, out of stock', () => {
   assert.deepEqual([a.lb, a.est, b.price, b.unit, c.size, c.unit, d.oos], [3.5, true, 1.5, 'each', 1.36, 'kg', true]);
   assert.deepEqual([pick({ unit: 'lb' }, {}, a), pick({ unit: 'lb' }, {}, c)].map(p => [p.price, p.size, p.unit]), [[3.5, 1, 'lb'], [6, 1.36, 'kg']]);
 });
-test('Walmart: only the Langley store, cents, an average weight is not a pack size', () => {
+test('Walmart: only the chosen store, cents, an average weight is not a pack size', () => {
   const o = (name, line, unit) => ({ usItemId: '9', name, canonicalUrl: '/en/ip/x/9?a=1', priceInfo: { linePrice: line, unitPrice: unit }, availabilityStatusV2: { value: 'IN_STOCK' } });
   const page = (store, ...items) => next({ initialData: { items, storeId: store } });
-  assert.throws(() => READ.wm(page('1', o('Kiwi', '65¢', '')), { kind: 'list', page: 1 }), /Langley/);
-  const read = (...a) => READ.wm(page('3158', o(...a)), { kind: 'list', page: 1 }).products[0];
+  assert.throws(() => READ.wm(page('1', o('Kiwi', '65¢', '')), { kind: 'list', page: 1 }), /Port Coquitlam/);
+  const read = (...a) => READ.wm(page('1112', o(...a)), { kind: 'list', page: 1 }).products[0];
   const roma = read('Tomato, 0.10 - 0.14 KG', '65¢', '54.0 ¢/100g'), bag = read('Onions, 3 lb bag', '$3.24', '');
   assert.deepEqual([roma.price, roma.est, roma.g100, bag.size, bag.unit, bag.url], [0.65, true, 0.54, 3, 'lb', 'https://www.walmart.ca/en/ip/x/9']);
 });
-test('PriceSmart: only the Lougheed store, average price goes by weight', () => {
+test('PriceSmart and Save-On-Foods: only the chosen store, average price goes by weight', () => {
   const page = store => `<script>window.__PRELOADED_STATE__=${JSON.stringify({ a: '"}{', stores: { activeStoreDetails: { retailerStoreId: store } }, product: { sku: '5', name: 'Pears - Red', price: '$1.84 avg/ea', unitPrice: '$0.44/100g', available: true, unitOfSize: { size: 420, abbreviation: 'g' } } })};window.b={}</script>`;
-  assert.throws(() => READ.ps(page('2274'), { kind: 'item', page: 1 }), /Lougheed/);
-  const p = READ.ps(page('2280'), { kind: 'item', page: 1 }).products[0];
-  assert.deepEqual([p.g100, p.est, idOf('ps', p.url)], [0.44, true, '5']);
+  for (const [k, id, other, at] of [['ps', '2274', '928', 'pricesmartfoods'], ['so', '928', '2274', 'saveonfoods']]) {
+    assert.throws(() => READ[k](page(other), { k, kind: 'item', page: 1 }), /was not for/);
+    const p = READ[k](page(id), { k, kind: 'item', page: 1 }).products[0];
+    assert.deepEqual([p.g100, p.est, idOf(k, p.url), new URL(p.url).host], [0.44, true, '5', `www.${at}.com`]);
+  }
 });
 test('An item sold by the piece takes the firm price for the piece, never an average one', () => {
   const p = { price: 2, est: false, lb: null, g100: null, size: 1, unit: 'each' };
@@ -40,6 +42,8 @@ test('Not listed clears the price of an exact link, but keeps one typed by hand 
   assert.equal(go(s).price, null);
   assert.equal(go({ ...s, manual: true }).price, 2);
   assert.equal(go({ ...s, url: null }).price, 2);
+  const old = { ...s, storeShown: 'Old branch' };
+  assert.deepEqual([go(old).storeShown, go({ ...old, url: null }).storeShown, go({ ...old, url: null, price: null }).storeShown], [null, 'Old branch', null]);
 });
 
 // A whole check. pages: what each job answers, by what it asked for
