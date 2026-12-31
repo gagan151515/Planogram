@@ -63,3 +63,26 @@ export function adviceOf({ months, rows }, store, names) {
   const share = g => sum(out.filter(r => r.g === g).map(r => r.sales)) / (total || 1);
   return { info: { total: all.length, best: no, stopShare: share('stop'), slowShare: share('slow') }, rows: out };
 }
+
+// ---- Top sellers (js/topsell.js) ----
+export const KEEPS = 'keeps'; // the choice for every category that is not SHORT
+const SHORT = ['Chilled Dairy', 'Chilled (Non-Dairy)', 'Baked Goods'], many = v => Math.round(v).toLocaleString('en');
+// Is it safe to promise a supplier a quantity? u: units a month, stores: how many sold it in the last 2 months. [steady, why]. All limits are GUESSes.
+export function dealOf(u, months, stores) {
+  const name = i => monthName(months[i]), L = u.length - 1, first = u.findIndex(v => v > 0), on = u.slice(first), m = mid(on), top = u.indexOf(Math.max(...u)), low = first + on.indexOf(Math.min(...on));
+  if (!u[L]) return [false, `None sold in ${name(L)}`];
+  if (first > 0) return [false, `New since ${name(first)}, no full year yet`];
+  if (sum(u.slice(-2)) / 2 < .7 * sum(u.slice(0, -2)) / (L - 1)) return [false, 'Going down in the last 2 months'];
+  if (u[top] > 2 * m) return [false, `Uneven: ${many(u[top])} in ${name(top)}, ${many(m)} in a usual month`];
+  if (u[low] < m / 2) return [false, `Uneven: only ${many(u[low])} in ${name(low)}, ${many(m)} in a usual month`];
+  if (stores < 4) return [false, `Sold in only ${stores} store${stores === 1 ? '' : 's'} now`];
+  return [true, `Sells every month, in ${stores} stores`];
+}
+// All stores added up, because the warehouse buys for all of them. by: 'units' or 'money' (12 months). cat: a category, KEEPS, or '' for all.
+// Items without a price (bottle deposits) are left out.
+export function topOf({ months, rows }, by, cat) {
+  return rows.filter(r => !cat || (cat === KEEPS ? !SHORT.includes(r[2]) : r[2] === cat)).map(r => {
+    const u = months.map((_, i) => sum(r[4].map(s => s[i]))), st = r[4].flatMap((s, i) => (sum(s.slice(-2)) > 0 ? [i] : []));
+    return { plu: r[0], name: r[1], cat: r[2], sub: r[3], u, st, units: sum(u), money: sum(r[5]) };
+  }).filter(x => x.units > 0 && x.money > 0).sort((a, b) => b[by] - a[by]).map((x, i) => ({ ...x, no: i + 1 }));
+}
