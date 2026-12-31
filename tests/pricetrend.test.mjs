@@ -1,0 +1,25 @@
+// The sums behind the price summary, with made-up prices
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.document ??= {}; globalThis.matchMedia ??= () => ({ matches: false });
+const { points, moves, versus, ticks } = await import('../js/pricetrend.js');
+const it = { plu: '1', name: 'A', ours: 2, size: 1, unit: 'lb', stores: { ss: { price: 1, size: 1, unit: 'lb' }, tt: { price: 2, size: 1, unit: 'lb' } } };
+const p = (d, price, more) => ({ d, price, size: 1, unit: 'lb', ...more });
+
+test('past prices are in our own unit, and a sale without a known regular price is left out of "without discounts"', () => {
+  const l = [{ d: 'a', price: 1, size: 453.592, unit: 'g' }, p('b', 1, { sale: true, listed: '$1.54 avg/ea ($1.00/lb), was $2.31' }), p('c', 1, { sale: true, listed: '$1.00/lb (sale)' }), p('d', 1, { unit: 'each' })];
+  assert.deepEqual(points(it, l).map(x => +x.v.toFixed(2)), [1, 1, 1]);
+  assert.deepEqual(points(it, l, true).map(x => +x.v.toFixed(2)), [1, 1.5]);
+});
+test('a move needs the same product and another price', () => {
+  const run = h => moves([it], { 1: h }).map(x => [x.k, x.g]);
+  assert.deepEqual(run({ ss: [p('a', 1), p('b', 2)], tt: [p('a', 1), p('b', 3, { changed: true })], wm: [p('a', 1), p('b', 1)], ps: [p('b', 1)] }), [['ss', 1]]);
+  assert.deepEqual(run({ ss: [p('a', 1, { store: 'Langley' }), p('b', 2)], tt: [p('a', 1, { url: 'x' }), p('b', 2, { url: 'y' })] }), []);
+});
+test('against one store: counts and the middle gap', () => {
+  assert.deepEqual(versus([it], 'ss'), { n: 1, win: 0, tie: 0, lose: 1, mid: 1 });
+  assert.equal(versus([it], 'tt').tie, 1); assert.equal(versus([it], 'so').mid, null);
+});
+test('the price axis holds every price, in round steps', () => {
+  for (const [a, b] of [[1.99, 1.99], [.33, .4], [2, 4.99], [12, 38]]) { const t = ticks(a, b); assert.ok(t[0] <= a && t.at(-1) >= b && t.length >= 3 && t.length <= 8, `${a} ${b} ${t}`); }
+});
