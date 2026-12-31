@@ -265,7 +265,7 @@ async function download(btn) {
 
 export function pricesScreen(n) {
   node = n;
-  n.innerHTML = topbar([['Planogram', '#/'], ['Price check']], `<button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>`) + `
+  n.innerHTML = topbar([['Planogram', '#/'], ['Produce Live Price']], `<button class="pill" data-changes title="Recent changes" aria-label="Recent changes">${icon('history')}<span class="pr-wide">Recent changes</span></button><button class="pill" data-xl title="Download Excel" aria-label="Download Excel">${icon('download')}<span class="pr-wide">Download Excel</span></button><button class="pill ac" data-run></button>`) + `
   <div class="card items prices">
     <div class="pr-tiles" role="group" aria-label="Show only"></div>
     <div class="it-bar">
