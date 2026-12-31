@@ -343,19 +343,20 @@ function sizeDialog(p, done) {
 // Product tray with search and category chips. onDrag(id) must return {move(e), end()}.
 // opts.scope: () => what this fixture offers (FITS in js/goods.js). A cooler only shows what goes in a cooler, a freezer frozen items, an aisle dry items;
 //   a search says how many more there are outside it.
-// opts.store: the store's place in the list. "All stores" comes first: what any of the stores carries, by its average
-//   sales. "Carried here" shows what this store carries, "Not carried" the others, the ones worth listing first.
+// opts.store: the store's place in the list. What it carries is offered, best sellers first. "All stores" shows
+//   what any of the stores carries, "Not carried" the others, the ones worth listing first.
 // opts.reasons: (scope) => opens the full list of what the store doesn't carry, with the reasons.
 // opts.placed: () => Set of product ids that have a place in the store. Those are hidden from the tray
 // (they come back once removed), unless "Show placed" is ticked.
 // opts.find: (id) => points out a placed product that is clicked, '' when it is clicked again or the search changes.
 const PAGE = 60;
 export function tray(node, onDrag, opts = {}) {
-  let q = '', cat = 'all', showPlaced = false, wide = false, show = 'all', one = '', ids = [], drawn = 0, list = [], sets = [];
+  let q = '', cat = 'all', showPlaced = false, wide = false, show = 'here', one = '', ids = [], drawn = 0, list = [], sets = [];
   const scope = () => (wide || !opts.scope ? undefined : opts.scope());
   const sold = p => (p.units && opts.store != null ? p.units[opts.store] : 0);
   // Without the products list nobody knows what a store carries: then everything is offered.
   const split = () => opts.store != null && goodsState === 'ready';
+  const each = p => p.units.reduce((t, n) => t + n, 0) / p.units.filter(n => n > 0).length; // what a store that carries it sells
   const OF = { all: carriedAny, here: p => carried(p, opts.store), not: p => !carried(p, opts.store) };
   const mine = p => !split() || OF[show](p);
   node.innerHTML = `<div class="bar1"><input class="search" type="search" aria-label="Search products"><div class="seg-tg tray-carry" role="group" aria-label="Which products" hidden><button data-carry="all" title="Every product that any of the stores carries">All stores <em></em></button><button data-carry="here">Carried here <em></em></button><button data-carry="not">Not carried <em></em></button></div>${opts.reasons ? `<button class="chip" data-reasons title="Every product this store doesn't carry, with why to list it or not" hidden>${icon('list-filter')} See reasons</button>` : ''}${opts.placed ? `<label class="tray-placed" title="Products already on a shelf in this store are hidden. Tick to show them too."><input type="checkbox" data-showplaced> Show placed <span class="tag" data-placedn>0</span></label>` : ''}<div class="chips"></div><button class="chip chips-more" data-chipsmore title="More categories" aria-label="More categories" hidden>${icon('arrow-right')}</button></div><div class="items"></div>`;
@@ -375,7 +376,7 @@ export function tray(node, onDrag, opts = {}) {
     if (show === 'not') {
       const rank = new Map(list.map(({ p }) => { const t = adviceFor(p, opts.store); return [p, t ? SAY.indexOf(t.say) * 1e6 - t.money : 9e6]; }));
       list.sort((a, b) => rank.get(a.p) - rank.get(b.p) || a.i - b.i);
-    } else if (show === 'all' && split()) list.sort((a, b) => b.p.avg - a.p.avg || a.i - b.i);
+    } else if (show === 'all' && split()) list.sort((a, b) => each(b.p) - each(a.p) || a.i - b.i);
     else if (opts.store != null) list.sort((a, b) => sold(b.p) - sold(a.p) || a.i - b.i);
     pickCat(cat);
     $('.search', node).placeholder = `Search ${list.length.toLocaleString()} ${SCOPE_NAME[scope()] || 'products'}`;
