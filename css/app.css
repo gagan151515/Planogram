@@ -811,7 +811,7 @@ h1{font-size:50px;color:var(--acc)}
 /* item list */
 .card.items{position:absolute;left:24px;right:24px;top:84px;bottom:22px;display:flex;flex-direction:column;overflow:hidden}
 .it-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 18px}
-.it-bar .pill .ic{width:14px;height:14px}:is(.it-bar,.ec-head) .pill.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.it-bar .pill .ic{width:14px;height:14px}.it-bar .pill.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
 .it-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 18px 14px}.it-chips[hidden],.it-az[hidden]{display:none}
 .it-chips .chip{display:inline-flex;align-items:center;gap:7px;max-width:380px;background:var(--acc-soft);color:var(--acc)}.it-chips .chip:hover{background:#ecd5d0}
 .it-chips .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it-chips .chip b{font-weight:600}.it-chips .ic{width:13px;height:13px;flex:none}
