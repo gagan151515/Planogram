@@ -8,6 +8,7 @@ const LINKS = [
   ['#/endcap', 'endcaps', 'Endcaps', ['endcap', 'history']],
   ['#/prices', 'apple-tag', 'Produce Live Price', ['prices']],
   ['#/items', 'shopping-bag', 'Products', ['items', 'fix', 'advice', 'top']],
+  ['#/reports', 'chart-column', 'Sales reports', ['reports']],
   ['#/ideas', 'flask-conical', 'Future ideas', ['ideas']],
 ];
 let rail = null;
