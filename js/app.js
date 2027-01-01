@@ -17,6 +17,7 @@ import { layoutScreen } from './layout.js';
 import { salesScreen } from './bysales.js';
 import { copyScreen } from './copyplan.js';
 import { pricesScreen } from './prices.js';
+import { reportsScreen } from './reports.js';
 import { addRail, markRail } from './rail.js';
 
 const app = $('#app');
@@ -61,11 +62,12 @@ function parse() {
   if (parts[0] === 'items') return { name: ['fix', 'advice', 'top'].includes(parts[1]) ? parts[1] : 'items' };
   // #/ideas/pics/<set>.<key>  puts locked pictures under an idea
   if (parts[0] === 'ideas') { if (parts[1]) history.replaceState(null, '', '#/ideas'); return { name: 'ideas', pics: parts[1] === 'pics' ? parts[2] : null }; }
+  if (parts[0] === 'reports') return { name: 'reports' };
   if (parts[0] === 'plans') return { name: 'plans' };
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, plans: plansScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen };
+const SCREENS = { home: homeScreen, plans: plansScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen, reports: reportsScreen };
 
 // Back goes one page up, as the path at the top shows it: not to the side, door or aisle that was open before. Only
 // Products or the promo endcap, opened from inside a store, go back to that spot in the store (kept for a reload).
