@@ -9,6 +9,7 @@ import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 import { isSent } from './sends.js';
 import { dueCount } from './ideas.js';
+import { homeSearch } from './homesearch.js';
 
 // Put the photos from a link on their stores, then say so.
 async function addPhotos(text) {
@@ -50,8 +51,9 @@ function endcapDrawing() {
 }
 
 export function homeScreen(node, route = {}) {
-  node.classList.add('home');
+  node.classList.add('home', 'front');
   node.innerHTML = topbar([['Home page']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button><a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('shopping-bag')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
+  const search = homeSearch(node);
   bindNav(node, nav);
   loadItems().then(d => { if (d) $('[data-count]', node).textContent = ` · ${d.items.length.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
   if (route.photos) addPhotos(route.photos);
@@ -60,7 +62,7 @@ export function homeScreen(node, route = {}) {
 
   $('[data-refresh]', node).addEventListener('click', e => refresh(e.currentTarget));
 
-  return {};
+  return search;
 }
 
 // The stores and the endcap, one card each.

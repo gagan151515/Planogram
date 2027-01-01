@@ -34,6 +34,15 @@ export function spotsOf(st, widthOf) {
   return out;
 }
 
+// The rows of the products list (see js/suggest.js) that have every typed word in the PLU, name or category, as the
+// search in Products: an exact PLU first, then the words in the name, then the best sellers.
+export function findItems(rows, q) {
+  const words = wordsOf(q), every = t => words.every(w => t.includes(w)), sales = r => r[5].reduce((a, b) => a + b, 0);
+  if (!words.length) return [];
+  return rows.filter(r => every(plain(r.slice(0, 4).join(' ')))).map(r => ({ r, k: r[0] === words[0] ? 2 : every(plain(r[1])) ? 1 : 0, s: sales(r) }))
+    .sort((a, b) => b.k - a.k || b.s - a.s).map(x => x.r);
+}
+
 // The placed products whose name, brand or PLU has every typed word: [{ p, spots }], names that start with the words first.
 export function findPlaced(spots, products, q) {
   const words = wordsOf(q), by = new Map();

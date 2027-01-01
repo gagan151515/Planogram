@@ -27,6 +27,9 @@ let ready = null; // the sorted list with its suggestions: worked out once, not 
 // Open the list on what one store doesn't carry in these categories, best chances first. Used by the shelf screens.
 export function showNotCarried(store, cats) { Object.assign(view, { top: 0, tall: [], q: '', text: {}, pick: { [CAT]: new Set(cats) }, store: { [store]: 'no' }, sort: { col: TIP, dir: -1 } }); }
 
+// Open the list on a search, without the filters of last time. Used by the home page.
+export function showItems(q) { Object.assign(view, { top: 0, tall: [], q, text: {}, pick: {}, store: {}, sort: null }); }
+
 const carries = (r, i) => r[UNITS][i] > 0;
 const picked = v => Object.keys(view.store).filter(i => view.store[i] === v).map(Number);
 

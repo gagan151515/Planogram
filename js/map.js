@@ -17,7 +17,7 @@ import { nav } from './app.js';
 const row = (attrs, num, label, fill, meta = '', cool = false) => `<button class="arow" ${attrs}><span class="num${cool ? ' cool' : ''}">${num}</span><span class="lbl" title="${esc(label)}"><span class="nm">${esc(label)}</span><span class="bar"><i style="width:${Math.min(100, fill)}%;background:${fillColor(fill)}"></i></span></span><span class="pct">${fill}%${meta ? `<small>${meta}</small>` : ''}</span></button>`;
 
 const cleared = {}; // store id -> what Clear store took off, for Undo until the page is closed
-export function mapScreen(node, route) {
+export function mapScreen(node, route, ctx = {}) { // ctx.find: a product to point out, picked in the search on the home page
   const st = findStore(route.store);
   if (!st) return { redirect: true };
   const fills = st.aisles.map(aisleFill);
@@ -290,5 +290,8 @@ export function mapScreen(node, route) {
     nav('#/plans', { kind: 'store-out', toRect: home => { const t = home.querySelector(`[data-store="${st.id}"] .thumb`); return t && t.getBoundingClientRect(); } });
   }, true));
   keepScroll($('.side-panel', node), 'map:' + st.id);
-  return {};
+  return { entered() {
+    const spots = ctx.find && P[ctx.find] ? spotsOf(st, widthOf).filter(s => s.id === ctx.find) : [];
+    if (spots.length) { findIn.value = P[ctx.find].name; mark({ p: P[ctx.find], spots }); }
+  } };
 }
