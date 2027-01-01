@@ -52,6 +52,11 @@ export function ideas() {
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
   }
+  if (!S.settings.heatLive) { // it is on the store map since 2027-01-01
+    const x = S.ideas.find(x => x.id === 'i22');
+    if (x) x.done = true;
+    S.settings.heatLive = changed = true;
+  }
   if (changed) persist();
   return S.ideas;
 }
