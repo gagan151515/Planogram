@@ -1,13 +1,12 @@
 import { icon } from './icons.js';
 import { state, storeFill, fillColor, persist, findStore } from './data.js';
-import { remote, userEmail, signOut, flush, unsaved, listArchive } from './storage.js';
+import { remote, userEmail, signOut, flush, unsaved } from './storage.js';
 import { loadItems } from './sales.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
-import { isSent } from './sends.js';
 import { dueCount } from './ideas.js';
 import { homeSearch } from './homesearch.js';
 
@@ -41,15 +40,6 @@ async function refresh(btn) {
   }
 }
 
-// The endcap card's picture: two endcaps, drawn like the store plans. It never shows what is on them.
-function endcapDrawing() {
-  const box = (x, y, w, h, fill, line, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${line}" stroke-width=".8"/>`;
-  const packs = [[[0, 11, 15], [13, 11, 15], [30, 8, 11], [40, 8, 11]], [[0, 8, 12], [10, 8, 12], [22, 15, 9], [39, 9, 14]], [[0, 16, 10], [18, 9, 15], [29, 9, 15], [40, 8, 10]]];
-  const unit = (x, flip) => box(x, 9, 64, 100, '#faf8f3', '#c4b9a9', 4) + `<rect x="${x + 5}" y="14" width="54" height="10" rx="3" fill="#8a2a2a"/>`
-    + packs.map((row, i) => { const y = 50 + i * 25; return row.map(([a, w, h], k) => box(x + 8 + (flip ? 48 - a - w : a), y - h, w, h, ...((i + k) % 3 ? ['#efebe3', '#c4b9a9'] : ['#e6eceb', '#b9c9c8']))).join('') + `<line x1="${x + 5}" x2="${x + 59}" y1="${y + 1}" y2="${y + 1}" stroke="#c4b9a9" stroke-width="2" stroke-linecap="round"/>`; }).join('');
-  return `<svg viewBox="0 0 170 118" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Drawing of two endcaps">${unit(15)}${unit(91, true)}</svg>`;
-}
-
 export function homeScreen(node, route = {}) {
   node.classList.add('home', 'front');
   node.innerHTML = topbar([['Home page']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button><a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('shopping-bag')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
@@ -65,10 +55,9 @@ export function homeScreen(node, route = {}) {
   return search;
 }
 
-// The stores and the endcap, one card each.
+// The stores, one card each.
 export function plansScreen(node) {
   const S = state();
-  const ec = S.endcap;
   node.classList.add('home');
   node.innerHTML = topbar([['Home page', '#/'], ['Planogram']]) + `
   <div class="stores">${S.stores.map(st => {
@@ -80,19 +69,8 @@ export function plansScreen(node) {
       <div class="foot"><div class="fl"><span>${f}% planned</span>${icon('arrow-right')}</div><span class="bar"><i style="width:${Math.min(100, f)}%;background:${fillColor(f)}"></i></span></div></div>
     </div>`;
   }).join('')}
-    <div class="card store-card ec-card" tabindex="0" role="button" aria-label="Open endcap">
-      <div class="thumb">${endcapDrawing()}</div>
-      <div class="tx"><div class="nm">${esc(ec.title)}</div>
-      <div class="rg mut">Same for all ${S.stores.length} stores</div>
-      <div class="foot"><div class="fl"><span data-sent></span>${icon('arrow-right')}</div></div></div>
-    </div>
   </div>`;
   bindNav(node, nav);
-  listArchive().then(rows => { // every time an endcap was sent, the newest last
-    const sends = rows.filter(r => r.meta && r.meta.kind === 'endcap' && isSent(r)).flatMap(({ meta: m }) => [{ at: m.sentAt || m.at, to: m.sentTo }, ...(m.resent || [])]).sort((a, b) => a.at.localeCompare(b.at));
-    const last = sends.pop(), n = last && last.to ? last.to.filter(x => x !== 'Head Office').length : 0, pill = $('[data-sent]', node);
-    pill.textContent = last ? `Last sent${n ? ` to ${n} store${n === 1 ? '' : 's'}` : ''} · ${new Date(last.at).toLocaleDateString()}` : 'Not sent yet';
-  }).catch(() => { /* the card works without it */ });
   const open = card => {
     const thumb = $('.thumb', card).getBoundingClientRect();
     nav(`#/store/${card.dataset.store}`, { kind: 'store-in', fromRect: thumb });
@@ -102,9 +80,6 @@ export function plansScreen(node) {
     card.addEventListener('keydown', e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(card); }; });
     $('[data-edit]', card).addEventListener('click', e => { e.stopPropagation(); rename(card); });
   });
-  const ecCard = $('.ec-card', node);
-  ecCard.addEventListener('click', () => nav('#/endcap'));
-  ecCard.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nav('#/endcap'); }; });
 
   function rename(card) {
     const st = S.stores.find(s => s.id === card.dataset.store);
