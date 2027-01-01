@@ -83,8 +83,9 @@ export function sheetSvg(plan, W, H, name, o = {}) {
       if (isBend(it)) {
         // its code goes in the box between the back corner and the middle of the front
         const f = bendFront(it), m = f[f.length >> 1], r = it.at[1] === 'r', l = it.at[0] === 'b', mx = X(m.x), my = Y(m.y), v = o.sideFills && (o.sideFills[no - 1] || [])[0];
+        s += `<path d="${line(bendPoly(it))}Z" class="sect" data-sec="A-${sectionNo(plan, it, 0)}" fill="none" pointer-events="none"/>`;
         s += label({ x: r ? mx : b.x, y: l ? my : b.y, w: r ? b.x + b.w - mx : mx - b.x, h: l ? b.y + b.h - my : my - b.y }, `${no}-${two(sectionNo(plan, it, 0))}`, 9);
-        if (v) s += `<path d="${line(f)}" pathLength="100" stroke-dasharray="${Math.min(100, v)} 200" fill="none" stroke="${fillHex(v)}" stroke-width="2.5" pointer-events="none"/>`;
+        if (v) s += `<path d="${line(f)}" pathLength="100" stroke-dasharray="${Math.min(100, v)} 200" fill="none" stroke="${fillHex(v)}" stroke-width="2.5" class="full" pointer-events="none"/>`;
         if (live) s += `<path d="${line(bendPoly(it))}Z" class="hit" data-side="A"/>`;
       }
       const sides = isBend(it) ? 0 : no && it.sides !== 1 ? 2 : 1, step = (it.v ? b.h : b.w) / it.n, deep = (it.v ? b.w : b.h) / sides;
@@ -93,13 +94,13 @@ export function sheetSvg(plan, W, H, name, o = {}) {
         for (let i = 0; i < it.n; i++) {
           const r = it.v ? { x: b.x + deep * j, y: b.y + step * i, w: deep, h: step } : { x: b.x + step * i, y: b.y + deep * j, w: step, h: deep };
           const nth = no ? sectionNo(plan, it, i) : 0;
-          s += rect(r, `fill="none" stroke="${INK}" stroke-width=".7" pointer-events="none"`);
+          s += rect(r, `class="sect" data-sec="${q}-${nth || i + 1}" fill="none" pointer-events="none" stroke="${INK}" stroke-width=".7"`);
           if (top) { const cut = (it.v ? top.w : top.h) / 2; if (it.v) { r.w -= cut; if (j) r.x += cut; } else { r.h -= cut; if (j) r.y += cut; } } // the code stands beside the dry shelves
           s += label(r, no && cold ? iceCode(plan, it, q, nth) : no ? `${no}${sides === 2 ? q : ''}-${two(nth)}` : `${codeLetter(it)}-${two(codeNo(plan, it) + i)}`, 9);
         }
         // how full the side is: a thin line along its outer edge
         const v = no && o.sideFills && (o.sideFills[no - 1] || [])['AB'.indexOf(q)];
-        if (v) { const len = (it.v ? b.h : b.w) * Math.min(100, v) / 100; s += rect(it.v ? { x: j ? b.x + b.w - 2.5 : b.x, y: b.y + b.h - len, w: 2.5, h: len } : { x: b.x, y: j ? b.y + b.h - 2.5 : b.y, w: len, h: 2.5 }, `fill="${fillHex(v)}" pointer-events="none"`); }
+        if (v) { const len = (it.v ? b.h : b.w) * Math.min(100, v) / 100; s += rect(it.v ? { x: j ? b.x + b.w - 2.5 : b.x, y: b.y + b.h - len, w: 2.5, h: len } : { x: b.x, y: j ? b.y + b.h - 2.5 : b.y, w: len, h: 2.5 }, `class="full" fill="${fillHex(v)}" pointer-events="none"`); }
         if (live && no) s += rect(it.v ? { x: b.x + deep * j, y: b.y, w: deep, h: b.h } : { x: b.x, y: b.y + deep * j, w: b.w, h: deep }, `class="hit" data-side="${q}"`);
       }
       if (top) s += dryStrip(top, () => live ? ['A', 'B'].map((_, j) => rect(it.v ? { x: top.x + top.w / 2 * j, y: top.y, w: top.w / 2, h: top.h } : { x: top.x, y: top.y + top.h / 2 * j, w: top.w, h: top.h / 2 }, `class="hit" data-side="${sideAt(it, j)}" data-part="dry"`)).join('') : '', no);
