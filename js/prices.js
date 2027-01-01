@@ -19,6 +19,8 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 // Kept while the site is open: coming back shows the same list. A check runs in Supabase, also when the site is closed.
 const items = new Map(), notes = new Map(), open = new Set();
 const view = { q: '', dept: '', miss: '', flag: '', sort: 'plu', dir: 1, lb: false, sum: false, col: {} };
+// Open on a search or on the summary, without the filters of last time. Used by the home page.
+export function showPrices({ q = '', sum = false }) { Object.assign(view, { q, sum, dept: '', miss: '', flag: '', lb: false, col: {} }); }
 let plan = null, run = null, only = null, said = '', loaded = false, node = null, late = false, off = null, busy = 0;
 
 const ago = d => (d ? (new Date(localDay()) - new Date(d)) / 864e5 : 999);

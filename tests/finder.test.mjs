@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spotsOf, findPlaced } from '../js/finder.js';
+import { spotsOf, findPlaced, findItems } from '../js/finder.js';
 import { newItem } from '../js/plan.js';
 
 const put = (plan, kind, o) => { const it = Object.assign(newItem(plan, kind), o); plan.items.push(it); return it; };
@@ -30,6 +30,17 @@ test('says where a placed product is and which shape on the map holds it', () =>
   assert.equal(at('over').length, 0); // runs past the end: not drawn, so not found
   st.aisles[0].ends.A.promo = true;
   assert.equal(at('pop').length, 1);
+});
+
+test('the home page search: exact PLU first, then names, then best sellers', () => {
+  const row = (plu, name, sub, sales) => [plu, name, 'Dairy', sub, [1, 0], [sales, 0], 1];
+  const rows = [row('50', 'Butter', 'Milk & Cream', 900), row('7750', 'Milk (4 L)', 'Milk & Cream', 10), row('81', 'Oat Milk', 'Milk & Cream', 70)];
+  const plus = q => findItems(rows, q).map(r => r[0]);
+  assert.deepEqual(plus('milk'), ['81', '7750', '50']);
+  assert.deepEqual(plus('50'), ['50', '7750']);
+  assert.deepEqual(plus('4 milk'), ['7750']);
+  assert.deepEqual(plus(' '), []);
+  assert.deepEqual(plus('ketchup'), []);
 });
 
 test('finds by name, brand or PLU, in any order of words', () => {

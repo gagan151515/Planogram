@@ -19,6 +19,8 @@ const diff = v => (v == null ? '<span class="mut">new</span>' : Math.abs(v) < .0
 const calendar = m => new Date(2000, m - 1).toLocaleDateString('en', { month: 'long' }); // 1…12, and 0 is December
 // Kept while the site is open, so coming back shows the same report.
 const view = { rep: '', store: '', cat: '', n: 3, weeks: 2, q: '', sort: null, show: PAGE };
+// Open on one report ('' is the buying desk), for all stores and categories. Used by the home page.
+export function showReport(rep, q = '') { Object.assign(view, { rep, q, store: '', cat: '', sort: null, show: PAGE }); }
 
 export function reportsScreen(node) {
   const names = state().stores.map(s => s.name.replace(/^LFM\s+/, ''));
