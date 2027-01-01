@@ -46,8 +46,8 @@ input,select{font:inherit;color:inherit}
 
 .pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:9px 16px;font-size:14px;box-shadow:var(--lift);white-space:nowrap;transition:transform .16s var(--out),scale .16s var(--out),background .15s ease,opacity .15s ease}
 /* every press answers at once */
-.chip,.seg-tg button,.toolbar button{transition:transform .16s var(--out),scale .16s var(--out),background .15s ease,color .15s ease}
-:is(button.pill,.chip,.seg-tg button,.toolbar button,.tray-arrow):not([disabled]):active{scale:.97}
+.chip,.seg-tg button{transition:transform .16s var(--out),scale .16s var(--out),background .15s ease,color .15s ease}
+:is(button.pill,.chip,.seg-tg button,.tray-arrow):not([disabled]):active{scale:.97}
 a.pill{color:inherit;text-decoration:none}
 .pill.dk{background:var(--ink);color:#fff}
 .pill.ac{background:var(--acc);color:#fff}
@@ -254,10 +254,6 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .irow img,.irow .ph{width:30px;height:36px;object-fit:contain;flex:none}
 .irow .n{flex:1;font-size:13.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .irow b{font-size:13px;width:28px;text-align:right}
-.toolbar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:7px;display:flex;gap:4px;font-size:14px;z-index:9}
-.toolbar button{padding:9px 14px;border-radius:10px;white-space:nowrap}
-.toolbar button:hover{background:var(--soft)}
-.toolbar button.on{background:var(--acc-soft);color:var(--acc-deep)}
 
 /* dialogs */
 .ov,.ov-out{position:fixed;inset:0;background:rgba(42,31,28,.25);z-index:100;display:flex;justify-content:center;align-items:flex-start;padding-top:9vh;transition:opacity .2s var(--out)}
@@ -306,7 +302,6 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
 .help-row b .ic{width:18px;height:18px}
 .arow .num .ic{width:14px;height:14px}
 .edit-btn .ic{width:14px;height:14px}
-.toolbar .ic{margin-right:2px}
 .pill .ic-arrow-right,.tag .ic-arrow-right{transition:transform .2s var(--ease)}
 /* motion only when the pointer is on the control that holds the icon, never on the card around it */
 :is(button,.pill,.tag,.chip,a):hover > .ic-arrow-right{transform:translateX(3px)}
@@ -402,9 +397,10 @@ h1{font-size:50px;color:var(--acc)}
 .ec-unit .ec-shelf .gauge{background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px}
 .ec-unit .it img{filter:drop-shadow(2px 2px 2px rgba(0,0,0,.25))} /* not on planograms: 100+ blurred shadows, new at every size, make zooming lag */
 
-/* Endcap: bigger canvas, toolbar hidden until the mouse reaches the bottom, side list of missing items */
+/* Endcap: bigger canvas, side list of missing items */
 .ec-main{top:78px;bottom:14px;padding:14px 18px 16px}
-.ec-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;min-width:0}
+.ec-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;min-width:0}
+.ec-head>:is(.pill,.tsep){flex:none}
 .ec-head .ec-title{font-size:22px!important;cursor:text;border-radius:6px;padding:0 4px}
 .ec-head .ec-title:hover{background:var(--soft)}
 .ec-head .ec-title[contenteditable=true]{background:var(--acc-soft);box-shadow:0 0 0 2px var(--acc)}
@@ -412,9 +408,6 @@ h1{font-size:50px;color:var(--acc)}
 .ec-row{flex:1;min-height:0;display:flex;gap:12px}
 .ec-row .ec-stage{flex:1;min-width:0}
 .ec-unit .ec-sign:hover{filter:brightness(1.12)}
-.toolbar{transition:transform .25s var(--ease),opacity .2s}
-.toolbar.hide{transform:translate(-50%,calc(100% + 30px));opacity:0;pointer-events:none}
-.tb-handle{position:absolute;left:50%;bottom:5px;width:44px;height:5px;margin-left:-22px;border-radius:9px;background:rgba(42,31,28,.18);z-index:8;pointer-events:none}
 .zoom-ctl{bottom:26px;right:26px}
 .it .ph{display:grid;place-items:center;text-align:center;font-size:clamp(6px,1.4cqw,11px);line-height:1.1;color:#5a4a44;background:#efe8dc;border:1px dashed #c9bba8;border-radius:3px;overflow:hidden;padding:2px;word-break:break-word}
 .ec-missing{flex:none;width:250px;padding:12px;display:flex;flex-direction:column;min-height:0;background:var(--paper);box-shadow:none;border:1px solid var(--line)}
@@ -818,7 +811,7 @@ h1{font-size:50px;color:var(--acc)}
 /* item list */
 .card.items{position:absolute;left:24px;right:24px;top:84px;bottom:22px;display:flex;flex-direction:column;overflow:hidden}
 .it-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 18px}
-.it-bar .pill .ic{width:14px;height:14px}.it-bar .pill.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.it-bar .pill .ic{width:14px;height:14px}:is(.it-bar,.ec-head) .pill.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
 .it-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 18px 14px}.it-chips[hidden],.it-az[hidden]{display:none}
 .it-chips .chip{display:inline-flex;align-items:center;gap:7px;max-width:380px;background:var(--acc-soft);color:var(--acc)}.it-chips .chip:hover{background:#ecd5d0}
 .it-chips .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it-chips .chip b{font-weight:600}.it-chips .ic{width:13px;height:13px;flex:none}

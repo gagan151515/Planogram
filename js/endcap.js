@@ -61,15 +61,13 @@ export function endcapScreen(node) {
   node.innerHTML = topbar([['Home page', '#/'], ['Endcap']],
     `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
-    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><button class="pill sm" data-clear title="Take everything off and start with an empty endcap">${icon('trash-2')} Clear</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
+    <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><button class="pill sm" data-clear title="Take everything off and start with an empty endcap">${icon('trash-2')} Clear</button><span class="tsep" aria-hidden="true"></span><button class="pill sm on">${icon('mouse-pointer-2')} Select</button><button class="pill sm" data-shelves title="Number of shelves and their height">${icon('rows-3')} Shelves</button><button class="pill sm" data-spread title="Move items between shelves, in the same order, so each shelf is filled about the same and none hangs over">${icon('move-horizontal')} Spread evenly</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
       <div class="ec-stage"><div class="ec-world">${[0, 1].map(c => `<div class="ec-unit" data-cap="${c}"><div class="ec-sign" data-cap="${c}" spellcheck="false" title="Click to type the sign">${esc(c ? ec.sign2 : ec.sign)}</div><div class="ec-body" data-cap="${c}"></div><div class="ec-lbl mut">Endcap ${c + 1}</div></div>`).join('')}</div></div>
       <div class="ec-missing card" hidden></div>
     </div>
     ${zoomCtl()}
-  </div>
-  <div class="tb-handle" aria-hidden="true"></div>
-  <div class="toolbar hide"><button class="on">${icon('mouse-pointer-2')} Select</button><button data-shelves>${icon('rows-3')} Shelves</button><button data-spread2 title="Spread items evenly so no shelf hangs over">${icon('move-horizontal')} Spread evenly</button></div>`;
+  </div>`;
   bindNav(node, nav);
 
   const stage = $('.ec-stage', node);
@@ -102,7 +100,7 @@ export function endcapScreen(node) {
     if (stagger) $$('.it', body).forEach((n, i) => { n.classList.add('drop-in'); n.style.animationDelay = Math.min(i * 10, 240) + 'ms'; });
     dropKey = null;
     const full = allRows().filter(r => r.reduce((t, x) => t + (K[x] ? itemW(K[x]) * K[x].f : 0), 0) > ec.w + .01).length;
-    $('.ec-fit', node).innerHTML = full || ec.squeeze ? `<button class="pill" data-spread title="Move items between shelves, in the same order, so each shelf is filled about the same and none hangs over">${icon('rows-3')} Spread evenly</button><label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${ec.squeeze ? ' checked' : ''}> Squeeze to fit</label>` : '';
+    $('.ec-fit', node).innerHTML = full || ec.squeeze ? `<label class="sqz" title="Draw a too-full shelf a little smaller so it fits. Screen only: sizes don't change."><input type="checkbox" data-squeeze${ec.squeeze ? ' checked' : ''}> Squeeze to fit</label>` : '';
     const n = productCount();
     $('.ec-meta', node).textContent = `${Math.round(ec.w / 30.48)} ft · ${ec.shelves.length} shelves · 2 endcaps · ${n} items`;
     $('.ec-src', node).textContent = ec.feed ? `From the form: ${ec.feed.theme}${ec.feed.start ? ` · promo ${fmtDate(ec.feed.start)} – ${fmtDate(ec.feed.end)}` : ''}` : (ec.source && ec.source.label) || '';
@@ -412,22 +410,11 @@ export function endcapScreen(node) {
   $('[data-clear]', node).addEventListener('click', clearDialog);
   $('[data-send]', node).addEventListener('click', sendDialog);
   $('[data-shelves]', node).addEventListener('click', shelvesDialog);
-  $('.ec-head', node).addEventListener('click', e => { if (e.target.closest('[data-spread]')) spread(); });
-  $('[data-spread2]', node).addEventListener('click', spread);
+  $('[data-spread]', node).addEventListener('click', spread);
   $('.ec-head', node).addEventListener('change', e => { if (e.target.matches('[data-squeeze]')) { hist.push(); if (e.target.checked) ec.squeeze = true; else delete ec.squeeze; commit(); draw(); } });
   async function saveNow() { try { const again = !!ec.archId; await archive('Saved'); unsaved = false; drawSave(); toast(again ? 'Saved ✓ (updated the same endcap)' : 'Saved ✓'); } catch (e) { toast('Not saved. Check your internet and press Save again. ' + e.message); } }
   $('[data-keep]', node).addEventListener('click', saveNow);
   drawSave();
-
-  // ---------- toolbar: hidden until the mouse goes to the bottom of the screen ----------
-  const tb = $('.toolbar', node);
-  let tbT = null;
-  const onMouse = e => {
-    const near = e.clientY > innerHeight - 90 && Math.abs(e.clientX - innerWidth / 2) < 360;
-    if (near || tb.matches(':hover')) { clearTimeout(tbT); tb.classList.remove('hide'); }
-    else if (!tb.classList.contains('hide') && !tbT) tbT = setTimeout(() => { tbT = null; if (!tb.matches(':hover')) tb.classList.add('hide'); }, 500);
-  };
-  addEventListener('mousemove', onMouse, { passive: true });
 
   const zoomer = capZoom(node, () => ec, { skip: '.it,.ec-sign,.hd', onMove: () => $$('.selbar').forEach(x => x.remove()), onTap: () => { if (sel) { sel = null; draw(); } } });
   const { fit } = zoomer;
@@ -763,5 +750,5 @@ export function endcapScreen(node) {
     toast([add && `${add} added`, gone && `${gone} taken off`, upd && `${upd} updated`].filter(Boolean).join(' · ') || 'Nothing changed');
   }
 
-  return { leave() { zoomer.leave(); const sm = $('.sheet-menu'); if (sm) sm.remove(); removeEventListener('keydown', onKey); removeEventListener('mousemove', onMouse); $$('.selbar').forEach(x => x.remove()); } };
+  return { leave() { zoomer.leave(); const sm = $('.sheet-menu'); if (sm) sm.remove(); removeEventListener('keydown', onKey); $$('.selbar').forEach(x => x.remove()); } };
 }
