@@ -1,4 +1,4 @@
-// The home page: search an item, a store or a page and go straight to it, over a receipt with a line for each section.
+// The home page: search an item, a store or a page and go straight to it, over a cut onion with a ring for each section.
 import { icon } from './icons.js';
 import { state, P, widthOf, goodsReady } from './data.js';
 import { loadItems } from './sales.js';
@@ -15,9 +15,14 @@ import { esc, $, $$, el, plain, wordsOf } from './util.js';
 import { nav } from './app.js';
 
 const SECTIONS = LINKS.slice(1).filter(l => l[0] !== '#/users'); // without the home page itself, and Users, which is in the menu only
-const ABOUT = { '#/plans': 'Plan every shelf in the six stores', '#/endcap': 'Build the promo and send it', '#/prices': 'Our prices next to five other stores', '#/items': 'Every item we carry', '#/reports': 'What sells, and where', '#/ideas': 'What comes next' };
-const BARS = '1361421631243613124631421364123146312416314263124136421316421361';
-let printed = false; // the receipt prints once, when the website opens; after that it is simply there
+const RINGS = [[770, 78], [660, 78], [550, 78], [440, 74], [330, 63], [220, 48]]; // outside to inside: radius and letter size
+let grown = false; // the onion grows once, when the website opens; after that it is simply there
+// One ring: a link with its name written around it, as often as it fits
+function ring([to, , name], i) {
+  const [R, z] = RINGS[i], r = R - 59 - z * .27, n = Math.max(1, Math.floor(2 * Math.PI * r / (z * (name.length * .5 + 1.3))));
+  return `<a href="${to}" data-nav="${to}" aria-label="${name}" style="--r:${R};--i:${i}"><svg viewBox="${-R} ${-R} ${2 * R} ${2 * R}" aria-hidden="true"><path id="ring-${i}" d="M0 ${r}A${r} ${r} 0 0 1 0 ${-r}A${r} ${r} 0 0 1 0 ${r}"/>
+    ${[34, 52, 70].map(q => `<circle r="${R - q}"/>`).join('')}${Array.from({ length: n }, (_, k) => `<text font-size="${z}" transform="rotate(${k * 360 / n})"><textPath href="#ring-${i}" startOffset="50%">${name}</textPath></text>`).join('')}</svg></a>`;
+}
 // The pages inside the sections, found by typing. [section address, name, address, what to set before it opens]
 const PAGES = [
   ['#/endcap', 'Sent endcaps', '#/history'],
@@ -30,12 +35,10 @@ const short = st => st.name.replace(/^LFM\s+/, '');
 
 export function homeSearch(node) {
   const stores = state().stores, mine = stores.filter(s => canStore(s.id)); // the shelves this person may open
-  const slip = el(`<nav class="rc ${printed ? '' : 'new'}" aria-label="Sections"><div class="rc-w"><div class="rc-p"><h1>Langley Farm Market</h1><time>${new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</time>
-    ${SECTIONS.map(([to, ic, name], i) => `<a href="${to}" data-nav="${to}">${icon(ic)}<span><b>${name}</b><small>${ABOUT[to]}</small></span><em aria-hidden="true">0${i + 1}</em></a>`).join('')}
-    <div class="rc-b" aria-hidden="true">${[...BARS].map(w => `<i style="width:${w}px"></i>`).join('')}</div></div></div></nav>`);
-  printed = true;
+  const onion = el(`<nav class="onion ${grown ? '' : 'new'}" aria-label="Sections">${SECTIONS.map(ring).join('')}<i></i></nav>`);
+  grown = true;
   const box = el(`<div class="hs"><div class="hs-in"><input type="text" role="combobox" aria-expanded="false" aria-controls="hs-list" placeholder="Search an item, a PLU, a store or a page" aria-label="Search an item, a PLU, a store or a page" autocomplete="off" spellcheck="false"><button class="hs-x" aria-label="Clear the search" hidden>${icon('x')}</button><button class="hs-ok" aria-label="Open the marked result">${icon('search')}</button></div><div class="card hs-list" id="hs-list" hidden></div></div>`);
-  node.append(box, slip);
+  node.append(box, onion);
   const input = $('input', box), list = $('.hs-list', box), clear = $('.hs-x', box);
   let items = [], weeks = 1, produce = [], hits = [], at = 0;
   let where = null; // the places behind "Show on map", while one item or the shelves are open
