@@ -1,5 +1,5 @@
 // The Summary side of Produce Live Price: how LFM compares, what moved since the check before, and one item's price at every past check.
-import { $, $$, esc } from './util.js';
+import { $, $$, esc, reduced } from './util.js';
 import { icon } from './icons.js';
 import { q } from './pricehelp.js';
 import { loadPast } from './pricestore.js';
@@ -116,8 +116,9 @@ function trend(box, it, h) {
   for (const k in pts) pts[k] = average(pts[k], see.by);
   const cols = [...new Set(days.map(d => start(d, see.by)))], any = ST.some(([k]) => h[k]?.length);
   const on = ALL.filter(([k]) => pts[k].length && !see.off.has(k)), last = k => pts[k][pts[k].length - 1];
+  const ourFirst = pts.ours[0], step = ourFirst && it.ours != null && Math.abs(it.ours - ourFirst.v) > .004 ? it.ours / ourFirst.v - 1 : 0;
   const verdict = { Cheapest: `lowest of all, ${pc(r.gap)} under ${r.at}`, Undercut: `${pc(r.gap)} above ${r.at}`, Tied: `same as ${r.at}`, 'Not found': 'no store price to compare', 'No LFM price': 'type our price in the price list to compare' }[r.flag];
-  box.innerHTML = `<div class="ps-head"><div><h2>${esc(it.name)} <i>PLU ${esc(it.plu)}</i></h2><p>${it.ours == null ? 'No LFM price' : `LFM <b>${m(it.ours)}</b>${esc(basis)}`}, ${esc(verdict)}</p></div>
+  box.innerHTML = `<div class="ps-head"><div><h2>${esc(it.name)} <i>PLU ${esc(it.plu)}</i></h2>${it.ours == null ? '<p>No LFM price</p>' : `<p class="ps-now"><b>${m(it.ours)}</b><span>${esc(basis)}</span>${step ? `<em>${step > 0 ? '▲' : '▼'} ${pc(step)} since ${esc(day(ourFirst.d))}</em>` : ''}</p>`}<p>LFM is ${esc(verdict)}</p></div>
       <div class="ps-set"><div class="ps-q"><div class="seg-tg" role="group" aria-label="Discounts">${[['', 'With discounts'], ['1', 'Without discounts']].map(([x, l]) => `<button data-reg="${x}" class="${!!x === see.reg ? 'on' : ''}" aria-pressed="${!!x === see.reg}">${l}</button>`).join('')}</div>${q('sale')}</div>
       <div class="ps-q"><div class="seg-tg" role="group" aria-label="One point for">${STEP.map(([x, l]) => `<button data-by="${x}" class="${x === see.by ? 'on' : ''}" aria-pressed="${x === see.by}">${l}</button>`).join('')}</div>${q('step')}</div></div></div>
     <div class="ps-q ps-gq"><b>Price trend</b>${q('graph')}</div>
@@ -133,7 +134,7 @@ function trend(box, it, h) {
   watch?.disconnect();
   if (!on.some(([k]) => k !== 'ours')) { plot.insertAdjacentHTML('beforeend', `<p class="mut ps-none">${days.length ? 'Choose a store above to see its line.' : any ? 'These were sale prices, and the stores did not show the regular price.' : '<b>No trend yet</b><br>The graph starts with the first price check at the new store locations. Older prices are not used.'}</p>`); return; }
   let w = 0;
-  watch = new ResizeObserver(() => { if (plot.clientWidth && plot.clientWidth !== w) { w = plot.clientWidth; draw(plot, w, cols, pts, on, basis); } });
+  watch = new ResizeObserver(() => { if (plot.clientWidth && plot.clientWidth !== w) { w = plot.clientWidth; draw(plot, w, cols, pts, on, basis, it.plu + see.by); } });
   watch.observe(plot);
 }
 
@@ -143,35 +144,72 @@ export function ticks(lo, hi) {
   const a = Math.max(0, Math.floor(Math.min(lo, mid - span / 2) / step)), b = Math.max(a + 1, Math.ceil(Math.max(hi, mid + span / 2) / step));
   return Array.from({ length: b - a + 1 }, (_, i) => +((a + i) * step).toFixed(4));
 }
-function draw(plot, W, days, pts, on, basis) {
+// The bends of a line, never above or below the prices beside it (monotone cubic): one piece for each step between checks
+export function bends(q) {
+  const s = q.slice(1).map(([x, y], i) => (y - q[i][1]) / (x - q[i][0]));
+  const t = q.map((_, i) => (i && i < s.length && s[i - 1] * s[i] > 0 ? 2 * s[i - 1] * s[i] / (s[i - 1] + s[i]) : 0));
+  return s.map((_, i) => { const [a, b] = q[i], [c, d] = q[i + 1], w = (c - a) / 3; return `M${a} ${b}C${a + w} ${b + t[i] * w} ${c - w} ${d - t[i + 1] * w} ${c} ${d}`; });
+}
+let drawn = null; // what the graph showed last: hiding a store glides to the new scale, another item draws itself in
+function draw(plot, W, days, pts, on, basis, key) {
   const wide = W > 520, H = wide ? 290 : 240, L = 50, R = wide ? 104 : 16, T = 14, B = 30, at = d => Date.parse(d), one = days.length === 1;
-  const vs = on.flatMap(([k]) => pts[k].map(p => p.v)), ax = ticks(Math.min(...vs), Math.max(...vs)), lo = ax[0], hi = ax[ax.length - 1];
-  const x = d => (one ? (L + W - R) / 2 : L + 8 + (at(d) - at(days[0])) / (at(days[days.length - 1]) - at(days[0])) * (W - R - L - 16)), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const vs = on.flatMap(([k]) => pts[k].map(p => p.v)), ax = ticks(Math.min(...vs), Math.max(...vs)), to = [ax[0], ax[ax.length - 1]];
+  const x = d => (one ? (L + W - R) / 2 : L + 8 + (at(d) - at(days[0])) / (at(days[days.length - 1]) - at(days[0])) * (W - R - L - 16));
   // Day names: the newest always, the others where there is room
   let edge = Infinity; const named = [...days].reverse().filter(d => { const ok = edge - x(d) > (see.by === 'month' ? 66 : 52); if (ok) edge = x(d); return ok; });
-  // Names at the line ends, pushed apart where they would touch
-  const ends = !wide ? [] : on.map(([k, name]) => { const p = pts[k][pts[k].length - 1]; return { k, name, x: x(p.d), y: y(p.v), t: y(p.v) }; }).sort((a, b) => a.y - b.y);
-  ends.forEach((e, i) => { if (i) e.t = Math.max(e.t, ends[i - 1].t + 17); });
-  for (let i = ends.length - 1, max = H - B; i >= 0; i--) { ends[i].t = Math.min(ends[i].t, max); max = ends[i].t - 17; }
-  const line = (k, w) => pts[k].slice(1).map((p, i) => { const a = pts[k][i]; return `<path d="M${x(a.d)} ${y(a.v)}${k === 'ours' ? `H${x(p.d)}V${y(p.v)}` : `L${x(p.d)} ${y(p.v)}`}" stroke="${COLOR[k]}" stroke-width="${w}"${p.other ? ' stroke-dasharray="3 6"' : ''}/>`; }).join('');
-  const svg = `<svg width="${W}" height="${H}" aria-hidden="true">${ax.map(v => `<path class="g" d="M${L} ${y(v)}H${W - R}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${m(v)}</text>`).join('')}
-    ${named.map(d => `<text x="${x(d)}" y="${H - 8}" text-anchor="middle">${see.by === 'month' ? label(d, see.by) : day(d)}</text>`).join('')}<path class="cross" d="M0 ${T}V${H - B}" visibility="hidden"/>
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round">${[...on].reverse().map(([k]) => line(k, k === 'ours' ? 3 : 2)).join('')}</g>
-    ${[...on].reverse().map(([k]) => pts[k].filter((p, i) => k !== 'ours' || i === pts[k].length - 1).map(p => `<circle cx="${x(p.d)}" cy="${y(p.v)}" r="4.5" fill="${COLOR[k]}"/>`).join('')).join('')}
-    ${ends.map(e => `<path class="lead" d="M${e.x + 7} ${e.y}L${W - R + 6} ${e.t}"/><text class="end" x="${W - R + 10}" y="${e.t + 4}">${esc(e.name)}</text>`).join('')}</svg>`;
-  $('svg', plot)?.remove(); plot.insertAdjacentHTML('afterbegin', svg);
-  const tip = $('.ps-tip', plot), cross = $('.cross', plot); let i = days.length;
+  const back = [...on].reverse(), lfm = on.some(([k]) => k === 'ours'), last = k => pts[k][pts[k].length - 1];
+  $('svg', plot)?.remove();
+  plot.insertAdjacentHTML('afterbegin', `<svg width="${W}" height="${H}" aria-hidden="true"><defs><pattern id="ps-dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1.25" cy="1.25" r="1"/><circle cx="3.75" cy="3.75" r="1"/></pattern><clipPath id="ps-clip"><rect x="0" y="-20" width="${W}" height="${H + 40}"/></clipPath></defs>
+    ${ax.map(() => `<path class="g"/><text class="ax" x="${L - 8}" text-anchor="end"></text>`).join('')}
+    ${named.map(d => `<text x="${x(d)}" y="${H - 8}" text-anchor="middle">${see.by === 'month' ? label(d, see.by) : day(d)}</text>`).join('')}
+    <g clip-path="url(#ps-clip)" fill="none" stroke-linecap="round" stroke-linejoin="round">${lfm ? '<path class="area"/>' : ''}${back.map(([k]) => `<g data-l="${k}" stroke="${COLOR[k]}" stroke-width="${k === 'ours' ? 3 : 2.25}"><path/><path stroke-dasharray="3 6"/></g>`).join('')}</g>
+    <path class="cross" d="M0 ${T}V${H - B}"/>
+    <g class="ends">${back.map(([k]) => `<g data-e="${k}" fill="${COLOR[k]}">${k === 'ours' ? '<circle class="pulse" r="6"/>' : ''}<circle r="4.5"/></g>`).join('')}</g>
+    ${back.map(([k]) => `<circle class="at" data-a="${k}" r="5.5" fill="${COLOR[k]}"/>`).join('')}
+    ${wide ? on.map(([k, name]) => `<g class="name" data-n="${k}"><path class="lead"/><text class="end" x="${W - R + 10}">${esc(name)}</text></g>`).join('') : ''}</svg>`);
+  const svg = $('svg', plot), marks = $$('.at', svg); let y, i = days.length;
+  const paint = (lo, hi) => {
+    y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    $$('.g', svg).forEach((g, n) => g.setAttribute('d', `M${L} ${y(ax[n])}H${W - R}`));
+    $$('.ax', svg).forEach((g, n) => { g.textContent = m(ax[n]); g.setAttribute('y', y(ax[n]) + 4); });
+    on.forEach(([k]) => {
+      // LFM's price holds until it is changed, so its line has steps
+      const q = pts[k].map(p => [x(p.d), y(p.v)]), part = k === 'ours' ? q.slice(1).map(([a, b], n) => `M${q[n][0]} ${q[n][1]}H${a}V${b}`) : bends(q);
+      const [solid, dash] = $$(`[data-l="${k}"] path`, svg), pick = o => part.filter((_, n) => !!pts[k][n + 1].other === o).join('');
+      solid.setAttribute('d', pick(false)); dash.setAttribute('d', pick(true));
+      if (k === 'ours') $('.area', svg).setAttribute('d', `M${q[0][0]} ${q[0][1]}${q.slice(1).map(([a, b]) => `H${a}V${b}`).join('')}V${H - B}H${q[0][0]}Z`);
+      $(`[data-e="${k}"]`, svg).setAttribute('transform', `translate(${q[q.length - 1]})`);
+    });
+    // Names at the line ends, pushed apart where they would touch
+    const ends = !wide ? [] : on.map(([k]) => ({ k, x: x(last(k).d), y: y(last(k).v), t: y(last(k).v) })).sort((a, b) => a.y - b.y);
+    ends.forEach((e, n) => { if (n) e.t = Math.max(e.t, ends[n - 1].t + 17); });
+    for (let n = ends.length - 1, max = H - B; n >= 0; n--) { ends[n].t = Math.min(ends[n].t, max); max = ends[n].t - 17; }
+    ends.forEach(e => { const g = $(`[data-n="${e.k}"]`, svg); $('path', g).setAttribute('d', `M${e.x + 9} ${e.y}L${W - R + 6} ${e.t}`); $('text', g).setAttribute('y', e.t + 4); });
+    if (i < days.length) show(i);
+  };
+  const tip = $('.ps-tip', plot), cross = $('.cross', svg);
   const show = n => {
     i = Math.max(0, Math.min(days.length - 1, n)); const d = days[i], px = x(d);
-    cross.setAttribute('transform', `translate(${px} 0)`); cross.setAttribute('visibility', 'visible');
+    cross.style.transform = `translateX(${px}px)`;
     // Each store's newest price by that day, since the stores are not always read on the same day
     const rows = on.map(([k, name]) => ({ k, name, p: pts[k].filter(p => p.d <= d).pop() })).filter(o => o.p).sort((a, b) => b.p.v - a.p.v);
+    marks.forEach(c => { const o = rows.find(o => o.k === c.dataset.a); c.style.visibility = o ? '' : 'hidden'; if (o) c.style.transform = `translate(${x(o.p.d)}px,${y(o.p.v)}px)`; });
     tip.innerHTML = `<b>${label(d, see.by)}</b>${rows.map(({ k, name, p }) => `<div><i style="background:${COLOR[k]}"></i><b>${m(p.v)}</b><span>${esc(name)}${p.d !== d ? `, ${see.by ? label(p.d, see.by) : 'read ' + day(p.d)}` : ''}${!see.reg && p.p.sale ? ', sale' : ''}</span></div>${p.p.product && p.d === d ? `<small>${esc(p.p.product)}${p.p.store ? `, ${esc(p.p.store)}` : ''}</small>` : ''}`).join('')}<small>${see.by ? 'Average price' : 'Price'}${esc(basis)}</small>`;
     tip.hidden = false; const tw = tip.offsetWidth;
-    tip.style.left = `${Math.max(0, px + 14 + tw > W ? px - tw - 14 : px + 14)}px`; tip.style.top = '4px';
+    tip.style.transform = `translateX(${Math.max(0, px + 14 + tw > W ? px - tw - 14 : px + 14)}px)`;
+    // The first time it appears in place. After that it glides from check to check
+    if (!plot.classList.contains('on')) requestAnimationFrame(() => plot.classList.add('on'));
+    svg.classList.add('hov');
   };
-  const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); i = days.length; };
-  plot.onpointermove = plot.onpointerdown = e => { const px = e.clientX - plot.getBoundingClientRect().left; show(days.reduce((b, d, n) => (Math.abs(x(d) - px) < Math.abs(x(days[b]) - px) ? n : b), 0)); };
+  const hide = () => { tip.hidden = true; svg.classList.remove('hov'); plot.classList.remove('on'); i = days.length; };
+  hide();
+  plot.onpointermove = plot.onpointerdown = e => { const px = e.clientX - plot.getBoundingClientRect().left, n = days.reduce((b, d, n) => (Math.abs(x(d) - px) < Math.abs(x(days[b]) - px) ? n : b), 0); if (n !== i) show(n); };
   plot.onpointerleave = plot.onblur = hide;
   plot.onkeydown = e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); show(i + s); } else if (e.key === 'Escape') hide(); };
+  const was = drawn && drawn.key === key ? drawn.to : null; drawn = { key, to };
+  if (reduced()) { paint(...to); return; }
+  if (!was) { paint(...to); svg.classList.add('in'); return; }
+  if (was[0] === to[0] && was[1] === to[1]) { paint(...to); return; }
+  const t0 = performance.now(), step = now => { const t = Math.min(1, Math.max(0, (now - t0) / 600)), e = 1 - (1 - t) ** 4; if (!svg.isConnected) return; paint(...to.map((v, n) => was[n] + (v - was[n]) * e)); if (t < 1) requestAnimationFrame(step); };
+  paint(...was); requestAnimationFrame(step);
 }
