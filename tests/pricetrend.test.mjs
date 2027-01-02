@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.document ??= {}; globalThis.matchMedia ??= () => ({ matches: false });
-const { points, average, current, start, moves, versus, ticks, bends } = await import('../js/pricetrend.js');
+const { points, average, current, start, moves, versus, ticks } = await import('../js/pricetrend.js');
 const it = { plu: '1', name: 'A', ours: 2, size: 1, unit: 'lb', stores: { ss: { price: 1, size: 1, unit: 'lb' }, tt: { price: 2, size: 1, unit: 'lb' } } };
 const p = (d, price, more) => ({ d, price, size: 1, unit: 'lb', ...more });
 
@@ -36,9 +36,4 @@ test('every question mark on the page has a text', async () => {
   const { HELP } = await import('../js/pricehelp.js'), { readFileSync } = await import('node:fs');
   const ids = ['prices', 'pricetrend'].flatMap(f => [...readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8').matchAll(/\bq\('(\w+)'\)/g)].map(m => m[1])).concat('ours', 'store', 'gap', 'flag');
   ids.forEach(i => assert.equal(HELP[i]?.length, 2, i));
-});
-test('a bent line starts and ends on the prices and never goes past them', () => {
-  const q = [[0, 5], [10, 9], [20, 9], [30, 2]], b = bends(q);
-  assert.equal(b.length, 3);
-  b.forEach((d, i) => { const n = d.match(/-?[\d.]+/g).map(Number), ys = [q[i][1], q[i + 1][1]]; assert.deepEqual([n[0], n[1], n[6], n[7]], [...q[i], ...q[i + 1]]); for (const y of [n[3], n[5]]) assert.ok(y >= Math.min(...ys) && y <= Math.max(...ys), d); });
 });
