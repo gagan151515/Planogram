@@ -37,7 +37,7 @@ export function homeSearch(node) {
   const stores = state().stores, mine = stores.filter(s => canStore(s.id)); // the shelves this person may open
   const onion = el(`<nav class="onion ${grown ? '' : 'new'}" aria-label="Sections">${SECTIONS.map(ring).join('')}<i></i></nav>`);
   grown = true;
-  const box = el(`<div class="hs"><div class="hs-in"><input type="text" role="combobox" aria-expanded="false" aria-controls="hs-list" placeholder="Search an item, a PLU, a store or a page" aria-label="Search an item, a PLU, a store or a page" autocomplete="off" spellcheck="false"><button class="hs-x" aria-label="Clear the search" hidden>${icon('x')}</button><button class="hs-ok" aria-label="Open the marked result">${icon('search')}</button></div><div class="card hs-list" id="hs-list" hidden></div></div>`);
+  const box = el(`<div class="hs shut"><div class="hs-in"><input type="text" role="combobox" aria-expanded="false" aria-controls="hs-list" placeholder="Search an item, a PLU, a store or a page" aria-label="Search an item, a PLU, a store or a page" autocomplete="off" spellcheck="false"><button class="hs-x" aria-label="Clear the search" hidden>${icon('x')}</button><button class="hs-ok" aria-label="Search" aria-expanded="false" title="Search an item, a PLU, a store or a page">${icon('search')}</button></div><div class="card hs-list" id="hs-list" hidden></div></div>`);
   node.append(box, onion);
   const input = $('input', box), list = $('.hs-list', box), clear = $('.hs-x', box);
   let items = [], weeks = 1, produce = [], hits = [], at = 0;
@@ -95,9 +95,13 @@ export function homeSearch(node) {
   const enter = () => (where ? onMap(0) : hits[at] && hits[at].go());
   const reset = () => { input.value = ''; find(); input.focus(); };
 
+  // Closed it is only the icon. It opens on a click, and closes with Esc or a click beside it while nothing is typed.
+  const ok = $('.hs-ok', box);
+  const shut = v => { box.classList.toggle('shut', v); ok.setAttribute('aria-expanded', !v); ok.setAttribute('aria-label', v ? 'Search' : 'Open the marked result'); if (!v) input.focus(); };
+  box.addEventListener('focusout', e => { if (!input.value && !box.contains(e.relatedTarget) && document.hasFocus()) shut(true); });
   input.addEventListener('input', find);
   box.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if (where) { find(); input.focus(); } else reset(); }
+    if (e.key === 'Escape') { if (where) { find(); input.focus(); } else if (input.value) reset(); else { shut(true); ok.focus(); } return; }
     if (e.target !== input) return;
     if (e.key === 'Enter') enter();
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length && !where) { e.preventDefault(); mark((at + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length); $('.on', list).scrollIntoView({ block: 'nearest' }); }
@@ -109,6 +113,5 @@ export function homeSearch(node) {
     if (b.dataset.i) hits[+b.dataset.i].go(); else if (b.dataset.w) onMap(+b.dataset.w); else if (b.dataset.plu) { showItems(b.dataset.plu); nav('#/items'); } else { find(); input.focus(); }
   });
   clear.addEventListener('click', reset);
-  $('.hs-ok', box).addEventListener('click', () => { input.focus(); enter(); });
-  return { entered: () => { if (!document.querySelector('.ov')) input.focus({ preventScroll: true }); } };
+  ok.addEventListener('click', () => { if (box.classList.contains('shut')) shut(false); else { input.focus(); enter(); } });
 }
