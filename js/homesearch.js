@@ -15,7 +15,7 @@ import { nav } from './app.js';
 
 const SECTIONS = LINKS.slice(1); // without the home page itself
 // The pages inside the sections, found by typing. [section address, name, address, what to set before it opens]
-const PAGES = [
+export const PAGES = [
   ['#/endcap', 'Sent endcaps', '#/history'],
   ['#/prices', 'Summary and trends', '#/prices', () => showPrices({ sum: true })],
   ['#/items', 'Top sellers', '#/items/top'], ['#/items', 'Sales advice', '#/items/advice'], ['#/items', 'Needs fixing', '#/items/fix'],

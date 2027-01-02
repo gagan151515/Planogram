@@ -1,14 +1,15 @@
 // Router and screen transitions.
-import { boot, persist, findStore } from './data.js';
-import { remote, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale, unsaved } from './storage.js';
+import { boot, persist, findStore, state } from './data.js';
+import { remote, userEmail, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale, unsaved } from './storage.js';
 import { icon } from './icons.js';
 import { $, el, esc, dialog, animate, reduced, MOVE } from './util.js';
-import { homeScreen, plansScreen } from './home.js';
+import { homeScreen, plansScreen, leaveSite } from './home.js';
+import { PAGES } from './homesearch.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, endScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
-import { ideasScreen } from './ideas.js';
+import { ideasScreen, dueCount } from './ideas.js';
 import { itemsScreen } from './items.js';
 import { fixScreen } from './fixlist.js';
 import { adviceScreen } from './advice.js';
@@ -99,7 +100,7 @@ function render() {
   if (!api.ok && api.redirect) { location.replace('#/plans'); return; }
   app.appendChild(node);
   current = { node, api, route };
-  markRail(route.name);
+  markRail(route.name, dueCount());
   transition(prev, current, ctx);
 }
 
@@ -254,7 +255,10 @@ if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() 
     await boot(t => msg && (msg.textContent = t));
     msg && msg.remove();
     syncPill();
-    addRail(nav);
+    addRail(nav, {
+      pages: [...state().stores.map(s => ['#/plans', s.name.replace(/^LFM\s+/, ''), `#/store/${s.id}`]), ...PAGES], email: remote ? userEmail() : '',
+      signOut: () => { if (!current.api.guard || current.api.guard(leaveSite) !== false) leaveSite(); }, // an open page asks about its changes first
+    });
     render();
   } catch (e) {
     console.error(e);
