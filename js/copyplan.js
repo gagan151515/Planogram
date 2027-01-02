@@ -10,6 +10,7 @@ import { fmtLen } from './plan.js';
 import { saveArchive } from './storage.js';
 import { esc, $, $$, toast, clone } from './util.js';
 import { icon } from './icons.js';
+import { canStore, EDIT } from './access.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 import { help, bindHelp } from './better.js';
@@ -30,7 +31,7 @@ function lookAt(st, part, secs) {
 export function copyScreen(node, route) {
   const st = findStore(route.store), scope = Object.hasOwn(SCOPE_NAME, route.scope) ? route.scope : '', from = st && scope && partsOf(st, scope).find(x => x.id === route.from);
   if (!from) return { redirect: true };
-  const others = state().stores.filter(s => s !== st), parts = Object.fromEntries(others.map(s => [s.id, partsOf(s, scope)]));
+  const others = state().stores.filter(s => s !== st && canStore(s.id, EDIT)), parts = Object.fromEntries(others.map(s => [s.id, partsOf(s, scope)]));
   const shelves = p => p.secs.reduce((t, s) => t + s.shelves.length, 0), kind = id => id.split('/')[0], size = p => `${count(p.secs.length, 'section')}, ${count(shelves(p), 'shelf').replace('shelfs', 'shelves')}`;
   // the same kind of shelves in the other store, the largest first
   const guess = s => parts[s.id].slice().sort((a, b) => (kind(b.id) === kind(from.id)) - (kind(a.id) === kind(from.id)) || (b.title === from.title) - (a.title === from.title) || b.on - a.on || spaceOf(b.secs) - spaceOf(a.secs))[0];

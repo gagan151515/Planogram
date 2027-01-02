@@ -10,10 +10,11 @@ import { showPrices } from './prices.js';
 import { floorMap } from './floormap.js';
 import { spotsOf, findPlaced, findItems } from './finder.js';
 import { LINKS } from './rail.js';
+import { can, canStore } from './access.js';
 import { esc, $, $$, el, plain, wordsOf } from './util.js';
 import { nav } from './app.js';
 
-const SECTIONS = LINKS.slice(1); // without the home page itself
+const SECTIONS = LINKS.slice(1).filter(l => l[0] !== '#/users'); // without the home page itself, and Users, which is in the menu only
 // The pages inside the sections, found by typing. [section address, name, address, what to set before it opens]
 const PAGES = [
   ['#/endcap', 'Sent endcaps', '#/history'],
@@ -25,7 +26,7 @@ const PAGES = [
 const short = st => st.name.replace(/^LFM\s+/, '');
 
 export function homeSearch(node) {
-  const stores = state().stores;
+  const stores = state().stores, mine = stores.filter(s => canStore(s.id)); // the shelves this person may open
   const sign = el(`<nav class="sp" aria-label="Sections"><i class="sp-g"></i><i class="sp-p"></i>${SECTIONS.map(([to, ic, name], i) => `<a class="sp-a ${i % 2 ? 'l' : 'r'}" style="--i:${i}" href="${to}" data-nav="${to}"><span>${icon(ic)}${name}</span></a>`).join('')}</nav>`);
   const box = el(`<div class="hs"><div class="hs-in"><input type="text" role="combobox" aria-expanded="false" aria-controls="hs-list" placeholder="Search an item, a PLU, a store or a page" aria-label="Search an item, a PLU, a store or a page" autocomplete="off" spellcheck="false"><button class="hs-x" aria-label="Clear the search" hidden>${icon('x')}</button><button class="hs-ok" aria-label="Open the marked result">${icon('search')}</button></div><div class="card hs-list" id="hs-list" hidden></div></div>`);
   node.append(sign, box);
@@ -34,7 +35,7 @@ export function homeSearch(node) {
   let where = null; // the places behind "Show on map", while one item or the shelves are open
   const late = () => { if (input.value && !where) find(); }; // typed before the lists were in
   Promise.all([loadItems(), goodsReady]).then(([d]) => { if (d) { items = d.items; weeks = d.weeks; late(); } }).catch(() => { /* stores and pages are still found */ });
-  if (remote) loadPrices().then(d => { produce = d.items; late(); }).catch(() => { /* the rest is still found */ });
+  if (remote && can('prices')) loadPrices().then(d => { produce = d.items; late(); }).catch(() => { /* the rest is still found */ });
 
   function find() {
     const q = input.value.trim(), words = wordsOf(q);
@@ -68,7 +69,7 @@ export function homeSearch(node) {
   const back = `<button class="hs-back">${icon('arrow-left')} Back to the results</button>`, arrow = icon('arrow-right');
   // One item: where it is on the shelves, and what each store sells of it
   function openItem(r) {
-    const places = stores.flatMap(s => { const l = spotsOf(s, widthOf).filter(x => P[x.id] && String(P[x.id].plu) === r[0]); return l.length ? [{ s, id: l[0].id, text: l[0].where + (l.length > 1 ? ` and ${l.length - 1} more` : '') }] : []; });
+    const places = mine.flatMap(s => { const l = spotsOf(s, widthOf).filter(x => P[x.id] && String(P[x.id].plu) === r[0]); return l.length ? [{ s, id: l[0].id, text: l[0].where + (l.length > 1 ? ` and ${l.length - 1} more` : '') }] : []; });
     const sold = r[4].map(v => v / weeks), top = Math.max(...sold), n = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en');
     open(`<div class="hs-one"><div class="hs-pic"><img src="${esc(pictureOf(r.slice(0, 4)).src)}" alt=""></div><div>${back}<h2>${esc(r[1])}</h2><div class="mut">PLU ${esc(r[0])}, ${esc(r[3] || r[2])}</div>
       ${places.map((w, i) => `<button class="hs-at" data-w="${i}">${icon('layout-grid')}<span><b>${esc(w.s.name)}</b><small>${esc(w.text)}</small></span><em>Show on map ${arrow}</em></button>`).join('') || '<p class="mut">Not on the shelves of any store plan yet.</p>'}
@@ -77,7 +78,7 @@ export function homeSearch(node) {
   }
   // Every matching item that stands on a shelf, store by store
   function openShelves(q) {
-    const by = stores.map(s => ({ s, l: findPlaced(spotsOf(s, widthOf), P, q) })), off = by.filter(x => !x.l.length), places = [];
+    const by = mine.map(s => ({ s, l: findPlaced(spotsOf(s, widthOf), P, q) })), off = by.filter(x => !x.l.length), places = [];
     open(back + by.filter(x => x.l.length).map(({ s, l }) => `<h3>${esc(s.name)}, ${l.length} ${l.length > 1 ? 'items' : 'item'} on the shelves</h3>${l.map(({ p, spots }) => `<button class="hs-row" data-w="${places.push({ s, id: p.id }) - 1}"><img src="${esc(p.src || '')}" alt=""><span class="hs-nm"><b>${esc(p.name)}</b><small>${esc(spots[0].where)}${spots.length > 1 ? ` and ${spots.length - 1} more` : ''}</small></span><em class="hs-go">Show on map ${arrow}</em></button>`).join('')}`).join('')
       + (off.length ? `<p class="mut">Not on the shelves in ${esc(off.map(x => short(x.s)).join(', '))}.</p>` : ''), places);
   }

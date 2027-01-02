@@ -5,6 +5,8 @@ import { choices, scopeOf, goodsFor, fits, DRINK_CATS, SCOPE_NAME } from './good
 import { showNotCarried } from './items.js';
 import { coverOf, overRows, cutRows, wideOf } from './flow.js';
 import { esc, $, $$, toast, history, clone, dialog, drag, flowZoom, wheelZoom, setUndo } from './util.js';
+import { can } from './access.js';
+import { deniedScreen } from './look.js';
 import { topbar, bindNav, askSave } from './ui.js';
 import { shelfEditor, tray } from './shelves.js';
 import { betterPanel } from './better.js';
@@ -76,6 +78,7 @@ export function endScreen(node, route, ctx) {
   const st = findStore(route.store), end = st && findEnd(st, route.end);
   if (!end) return { redirect: true };
   if (!end.rec || !end.rec.promo) return aisleScreen(node, route, ctx);
+  if (!can('endcap')) return deniedScreen('Endcaps, and this spot holds the promo endcap')(node, route);
   const ec = state().endcap, own = end.rec.sides.A[0].shelves.reduce((t, sh) => t + sh.blocks.length, 0);
   node.innerHTML = topbar([['Planogram', '#/plans'], [st.name, `#/store/${st.id}`], [end.title]], promoTabs(true)) + `
   <div class="card promo-card">

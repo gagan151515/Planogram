@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { state, persist } from './data.js';
 import { esc, $, $$, toast, dialog, localDay } from './util.js';
 import { loadPics, picUrl, ownCode } from './sitepics.js';
+import { can, EDIT } from './access.js';
 import { topbar, bindNav, askSave } from './ui.js';
 import { nav } from './app.js';
 import { COLS, colOf, place } from './board.js';
@@ -154,6 +155,7 @@ export function ideasScreen(node, route = {}) {
     ${x.pics || OPEN[x.id] ? '<div class="id-pics"></div>' : x.id === 'i18' ? MEASURE : ''}
     <div class="ib-ft"><button class="pill danger" data-del>${icon('trash-2')} Delete</button><button class="pill ac" data-x>Done</button></div>`, (d, close) => {
     d.classList.add('ib-dlg');
+    if (!can('ideas', EDIT)) { $$('input,textarea,select', d).forEach(f => { f.disabled = true; }); $('[data-del]', d).hidden = true; }
     if (x.pics || OPEN[x.id]) showPics($('.id-pics', d), x.pics, OPEN[x.id]);
     $$('[data-x]', d).forEach(b => b.addEventListener('click', close));
     $$('[data-ed]', d).forEach(ed => ed.addEventListener('input', () => {
