@@ -141,7 +141,7 @@ export function flush() {
     clash = [];
     const saved = [];
     try { for (const r of rows) if (await saveRow(r)) saved.push(r); else clash.push(r.id); }
-    catch (e) { console.error(e); pending = pending || s; setStatus('error'); return; }
+    catch (e) { console.error(e); pending = pending || s; setStatus('error'); clearTimeout(timer); timer = setTimeout(flush, 15000); return; } // and again by itself
     // One copy per store per day it was edited, for the History screen.
     saved.filter(r => r.id.startsWith('store:')).forEach(r => storeSnapshot(r.data));
     if (clash.length) { pending = pending || s; setStatus('clash'); return; }
@@ -149,6 +149,10 @@ export function flush() {
   });
   return inflight;
 }
+
+// Save now. False = it did not reach the database (yet).
+export const saved = async () => { await flush(); return !['error', 'clash'].includes(status); };
+if (globalThis.addEventListener) addEventListener('online', () => { if (status === 'error') flush(); });
 
 // Write one row, but only over the version this tab last saw. False = someone else saved a newer one.
 async function saveRow(r) {

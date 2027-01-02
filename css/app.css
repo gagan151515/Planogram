@@ -53,7 +53,7 @@ select{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
 .crumb .logo{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:15px}
 .crumb a{color:rgba(255,255,255,.86);text-decoration:none;cursor:pointer}.crumb a:hover{color:#fff}
 .crumb em{font-style:normal;font-weight:600}
-.crumb .sep{color:rgba(255,255,255,.5)}
+.crumb .sep{color:rgba(255,255,255,.82)}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 
 .pill{display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--wine);border-radius:99px;padding:9px 16px;font-size:14px;box-shadow:var(--edge);white-space:nowrap;transition:transform .16s var(--out),scale .16s var(--out),background .15s ease,opacity .15s ease}
@@ -563,7 +563,7 @@ h1{font-size:50px;color:var(--acc)}
 .af-cats{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
 .af-cat{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:var(--soft);font-size:14px;cursor:pointer}
 .af-cat:has(input:checked){background:var(--acc-soft);color:var(--acc)}
-.af-cat.off{opacity:.45;cursor:default}
+.af-cat.off{color:#6f6459;background:none;box-shadow:inset 0 0 0 1px var(--line);cursor:default}
 .af-cat input{accent-color:var(--acc)}
 .af-mode{display:flex;flex-direction:column;gap:6px;margin:8px 0 18px;font-size:14px}
 .af-mode input{accent-color:var(--acc);margin-right:6px}
@@ -773,7 +773,7 @@ h1{font-size:50px;color:var(--acc)}
 .ht{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line,#ded6cd);border-radius:99px;padding:2px 4px;box-shadow:0 2px 6px rgba(42,31,28,.14)}
 .ht input{width:62px;border:0;background:none;font:600 13px Geist,sans-serif;color:var(--ink);text-align:center;padding:3px 2px;border-radius:99px}
 .ht input:focus{outline:2px solid var(--acc)}
-.ht button{display:inline-flex;padding:3px;color:var(--mut);border-radius:99px}.ht button:hover{background:var(--acc-soft);color:var(--acc)}.ht button .ic{width:12px;height:12px}
+.ht button{display:inline-flex;padding:3px;color:var(--mut);border-radius:99px}.ht button:hover{background:var(--acc-soft);color:var(--acc)}.ht button .ic{width:12px;height:12px}.ht button{position:relative}
 .ht.est{background:#fff3cf;border-color:#e6c766}
 .ht-grip{position:absolute;left:0;right:0;bottom:-6px;height:22px;z-index:6;cursor:ns-resize;touch-action:none}
 .ht-grip::before{content:"";position:absolute;left:50%;top:9px;width:44px;height:6px;margin-left:-22px;border-radius:9px;background:#fff;border:1.5px solid var(--acc)}
@@ -985,7 +985,7 @@ h1{font-size:50px;color:var(--acc)}
 .tray .bar1{overflow:visible}
 .tray .chips{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
 .tray .chip{flex:none}
-.tray .chip em{font-style:normal;opacity:.8;margin-left:3px;font-size:12px}
+.tray .chip em{font-style:normal;margin-left:3px;font-size:12px}
 .tray .chip.sub:not(.on){background:none}
 .tray .search{flex-basis:240px}
 .tray-say{padding:20px;white-space:nowrap;align-self:center}
@@ -995,7 +995,7 @@ h1{font-size:50px;color:var(--acc)}
 .af-cats[hidden]{display:none}
 .af-q{display:grid;place-items:center;width:32px;height:32px;margin-left:-4px;border:0;border-radius:99px;background:none;color:var(--mut);cursor:pointer}
 .af-q:hover{background:var(--soft);color:var(--ink)}
-.dlg:has([data-afsum]) .foot{position:sticky;bottom:-24px;margin:18px -26px -24px;padding:14px 26px;background:#fff;border-top:1px solid var(--line)}
+.dlg:has([data-afsum],.send-grid) .foot{z-index:2;position:sticky;bottom:-24px;margin:18px -26px -24px;padding:14px 26px;background:#fff;border-top:1px solid var(--line)}
 .af-help{font-size:14px;line-height:1.45;margin-bottom:16px}
 .af-help summary{display:inline-flex;align-items:center;gap:6px;color:var(--acc);cursor:pointer;list-style:none}
 .af-help summary::-webkit-details-marker{display:none}
@@ -1010,7 +1010,7 @@ h1{font-size:50px;color:var(--acc)}
 /* what a store carries: the switch above the products, and the mark on the shelf */
 .tray-carry[hidden],.tray [data-reasons][hidden]{display:none}
 .tray-carry button{white-space:nowrap}
-.tray-carry em{font-style:normal;opacity:.8;margin-left:3px;font-size:12px}
+.tray-carry em{font-style:normal;margin-left:3px;font-size:12px}
 .ti .notc.nothere{background:#ffd23f;color:var(--ink)}.ti .notc.say0{background:#3f6b30;color:#fff}.ti .notc.say1{background:#f6e3b8;color:#6b4500}
 /* --shade: set while a cooler is being zoomed (hold in js/editors.js), so what has a fixed size doesn't grow with the products */
 .secs .blk .blkx{transform:scale(var(--shade,1));transform-origin:14px 6px}.secs .blk .hd{transform:scale(var(--shade,1));transform-origin:7px 50%}.secs .blk .hd.r{transform-origin:5px 50%}
@@ -1182,7 +1182,7 @@ h1{font-size:50px;color:var(--acc)}
 .pd-list{overflow:auto;flex:1;min-height:90px;margin-top:8px;border-top:1px solid var(--line)}
 .pd-list :is(summary,label){display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid var(--soft);cursor:pointer;line-height:1.35}.pd-list label{padding-left:26px}
 .pd-list :is(summary,label)>span{flex:1;min-width:0}.pd-list i{display:block;font-style:normal;font-size:12.5px}.pd-list em{font-style:normal;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.pd-list input{margin:2px 0 0;accent-color:var(--acc);flex:none}
+.pd-list input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--acc);flex:none}
 .ps-pdf{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:#f6f3ee}
 /* Copy to a store (js/copyplan.js) */
 .cpy{position:absolute;left:24px;right:24px;top:84px;bottom:22px;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
@@ -1422,3 +1422,18 @@ button.ds-t:hover{transform:translateY(-3px);box-shadow:0 18px 34px -18px rgba(7
 .us-p{border-bottom:1px solid var(--soft)}.us-p:last-child{border:0}.us-new{display:grid;grid-template-columns:minmax(250px,320px) 1fr;gap:12px 24px;margin:0 -18px;padding:18px 20px;border-radius:var(--us-r) var(--us-r) 0 0;background:#faf6ee;border-bottom:1px solid var(--line)}.us-new h2{grid-column:1/-1;font:400 24px/1 Gloock,serif;color:var(--acc)}.us-nf{grid-row:span 2;display:grid;gap:10px;align-content:start}.us-nf .field{height:46px;font-size:15px}.us-nc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 12px}.us-nc span{display:flex;align-items:center;gap:6px;height:20px;margin-bottom:4px;font-size:13.5px;font-weight:600;color:var(--mut)}.us-nc .ic{width:16px;height:16px;color:var(--acc)}.us-ns{display:flex;align-items:center;gap:12px}.us-ns .us-w{padding:0}.us-ns .pill{margin-left:auto}.us-f{display:flex;align-items:center;gap:9px;padding:0 2px 6px}.us-p .us-f{padding:0 2px 14px 51px}.us-f .field{flex:1;min-width:0;height:42px;font-size:15px}
 .na{display:grid;place-items:center;min-height:100vh}.na .card{width:min(480px,90vw);padding:38px 36px;text-align:center}.na .card>.ic{width:38px;height:38px;color:var(--acc)}.na h1{margin:14px 0 8px;font-size:32px}.na p{margin:0 0 20px;color:var(--mut);font-size:16px;line-height:1.5}
 .store-card.locked{align-items:center;justify-content:center;gap:6px;color:var(--mut);text-decoration:none}.store-card.locked .ic{width:30px;height:30px;color:var(--acc)}.store-card.locked .nm{margin:4px 0 0;color:var(--ink)}
+/* shelf page: the less used buttons are under More; on a narrow screen the top buttons are icons (their name shows on hover) */
+.ed-head{flex-wrap:wrap}.ed-more{position:fixed;inset:auto;margin:0;padding:8px;border:0;gap:4px}.ed-more:popover-open{display:flex;flex-direction:column}.ed-more .pill{justify-content:flex-start;width:100%}
+@media (max-width:1360px){.screen:has(.ed-card) .top :is([data-better],[data-undo],[data-send]) span{display:none}}
+.screen:focus{outline:0}
+/* section names get the room: Clear and the width come over them when the cursor or the keyboard is there */
+.secs:is(.look-shelves,.own) .sec .h .secr{position:absolute;right:2px;top:0;bottom:0;padding-left:8px;background:#fff;opacity:0;pointer-events:none;z-index:1}
+.secs:is(.look-shelves,.own) .sec:hover .h .secr,.secs:is(.look-shelves,.own) .sec .h .secr:focus-within{opacity:1;pointer-events:auto}
+.secs.slim .sec .h{padding-inline:5px}.secs.slim .secclr{font-size:0;padding:3px}.secs.slim .sec .h .secr{gap:0;padding-left:2px}.secs.slim .secr>.mut,.secs.slim .secname:not(:placeholder-shown)~.secpct{display:none!important}
+.secs.slim .ht{gap:0;padding:1px}.secs.slim .ht input{width:40px;font-size:12px}.secs.slim .ht button{padding:1px}
+.pr-line{display:flex;align-items:center;gap:12px;padding:0 18px 8px}.pr-line .pr-say{padding:0;display:flex;align-items:center}
+.ed-card .aisle-nav-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* a bigger place to click, the picture stays the same size */
+:is(.edit-btn,.secclr){position:relative}:is(.edit-btn,.secclr,.ht button,.blkx,.lay-pin)::after{content:'';position:absolute;inset:-6px;border-radius:50%}
+.crumb a:not(.logo){padding:5px 2px;margin:0 -2px}.secname{min-height:26px}.lay-guess{min-height:24px}.it-wrap td.st.no{color:#6f6459}
+.secs:is(.look-shelves,.own) .sec .h>b{flex:1}.secs:is(.look-shelves,.own).slim .sec .h{padding-inline:5px}

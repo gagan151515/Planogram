@@ -37,7 +37,7 @@ export function layoutScreen(node, route) {
 
   const base = editorBase(node, null, `${st.name} layout`, () => plan, v => { plan = v; });
   const saveBase = base.save;
-  base.save = quiet => { st.planDraft = clone(plan); saveBase(true); if (!quiet) toast('Draft saved ✓'); status(); };
+  base.save = quiet => { st.planDraft = clone(plan); saveBase(quiet, 'Draft saved ✓'); status(); };
   base.hist = history(() => plan, v => { plan = v; if (!item()) sel = null; if (!line()) dsel = null; if (shaping && shaping !== 'store' && shaping !== sel) shaping = null; corner = 0; drawNotes(); draw(); panel(); }, () => base.markDirty());
 
   node.innerHTML = topbar([['Planogram', '#/plans'], [st.name, `#/store/${st.id}`], ['Layout']],
