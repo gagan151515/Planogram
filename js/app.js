@@ -4,7 +4,6 @@ import { remote, userEmail, currentUser, signIn, signOut, isStaff, onStatus, flu
 import { icon } from './icons.js';
 import { $, el, esc, dialog, animate, reduced, MOVE } from './util.js';
 import { homeScreen, plansScreen, leaveSite } from './home.js';
-import { PAGES } from './homesearch.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, endScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
@@ -256,7 +255,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() 
     msg && msg.remove();
     syncPill();
     addRail(nav, {
-      pages: [...state().stores.map(s => ['#/plans', s.name.replace(/^LFM\s+/, ''), `#/store/${s.id}`]), ...PAGES], email: remote ? userEmail() : '',
+      email: remote ? userEmail() : '',
       signOut: () => { if (!current.api.guard || current.api.guard(leaveSite) !== false) leaveSite(); }, // an open page asks about its changes first
     });
     render();
