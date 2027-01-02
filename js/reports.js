@@ -7,18 +7,17 @@ import { loadSales, itemsOf, monthName } from './sales.js';
 import { adviceOf } from './advise.js';
 import { advisor, YES } from './suggest.js';
 import { figuresOf, change, weeksIn, orderOf, seasonOf } from './buying.js';
-import { esc, $, $$, plain, wordsOf, dialog, toast } from './util.js';
+import { short$, diff, tiles, mini, countUp, dial, turnDial, drawMonths, drawHeat, drawCats, itemPanel } from './dash.js';
+import { esc, $, $$, plain, wordsOf, toast, reduced } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 import { q as ask } from './planhelp.js';
 
 const PAGE = 60, sum = l => l.reduce((a, b) => a + b, 0);
 const many = v => Math.round(v).toLocaleString('en'), few = v => (v > 0 && v < 10 ? v.toFixed(1) : many(v)), usd = v => '$' + many(v), pct = v => `${Math.round(v * 100)}%`;
-const short$ = v => (v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `$${Math.round(v / 1e3)}k` : usd(v));
-const diff = v => (v == null ? '<span class="mut">new</span>' : Math.abs(v) < .005 ? '<span class="mut">0%</span>' : `<span class="${v < 0 ? 'rp-down' : 'rp-up'}">${v < 0 ? '▼' : '▲'} ${many(Math.abs(v) * 100)}%</span>`);
 const calendar = m => new Date(2000, m - 1).toLocaleDateString('en', { month: 'long' }); // 1…12, and 0 is December
 // Kept while the site is open, so coming back shows the same report.
-const view = { rep: '', store: '', cat: '', n: 3, weeks: 2, q: '', sort: null, show: PAGE };
+const view = { rep: '', todo: '', store: '', cat: '', n: 3, weeks: 2, q: '', sort: null, show: PAGE };
 // Open on one report ('' is the buying desk), for all stores and categories. Used by the home page.
 export function showReport(rep, q = '') { Object.assign(view, { rep, q, store: '', cat: '', sort: null, show: PAGE }); }
 
@@ -47,32 +46,41 @@ export function reportsScreen(node) {
   const pic = r => pictureOf(r.slice(0, 4)).src;
 
   // ---- The buying desk ----
+  // The strongest few of each kind, mixed: the first ones are what to do first.
   function decisions() {
-    const l = adviceFor().filter(r => inCat([, , r.cat])), first = (say, g) => l.find(r => r.do === say && r.g === g);
-    const gap = gapsFor()[0];
-    return [first('Find out why', 'stop'), gap && { plu: gap.r[0], name: gap.r[1], cat: gap.r[2], sub: gap.r[3], do: 'List it', tone: 0, why: `Not in ${names[gap.s]}. ${gap.why}` },
-      first('More space', 'up'), first('Check stock', 'down') || first('Less space', 'down'), first('Take out', 'slow')].filter(Boolean);
+    const l = adviceFor().filter(r => inCat([, , r.cat])), of = f => l.filter(f).slice(0, 6);
+    const kinds = [of(r => r.g === 'stop' && r.do === 'Find out why'), gapsFor().slice(0, 6).map(({ r, s, why }) => ({ plu: r[0], name: r[1], cat: r[2], sub: r[3], do: 'List it', tone: 0, why: `Not in ${names[s]}. ${why}` })),
+      of(r => r.g === 'up' && r.do === 'More space'), of(r => r.g === 'down' && r.do === 'Check stock'), of(r => r.g === 'down' && r.do === 'Less space'), of(r => r.g === 'slow' && r.do === 'Take out')];
+    return [0, 1, 2, 3, 4, 5].flatMap(i => kinds.flatMap(k => k[i] || []));
   }
-  // Bars by month: the chosen months dark, the ones they are compared with lighter
-  function chart(v, f) {
-    const top = Math.max(...v, 1), L = v.length, kind = i => (i >= L - view.n ? 'c' : i >= L - 2 * view.n ? 'p' : '');
-    return `<div class="rp-bars" role="img" aria-label="${v.map((x, i) => `${mon(i)} ${f(x)}`).join(', ')}">${v.map((x, i) => `<div class="${kind(i)}"><span>${f(x)}</span><i style="height:${x / top * 76}%"></i><b>${mon(i)}</b></div>`).join('')}</div>
-      <div class="rp-key"><span class="c">${now()}</span><span class="p">${was()}, compared with</span></div>`;
-  }
-  const lines = l => { const top = Math.max(...l.map(x => x[1]), 1); return l.map(([name, v, w]) => `<div class="rp-line"><span>${esc(name)}</span><div><i style="width:${v / top * 100}%"></i></div><b>${short$(v)}</b><em>${diff(change(v, w))}</em></div>`).join(''); };
+  let todo = [], rowsOn = []; // rowsOn: the items behind the desk as it stands
+  const todoList = () => todo.filter(r => !view.todo || r.do === view.todo).slice(0, 8).map(r => `<button class="ds-do" data-todo="${todo.indexOf(r)}"><img src="${pic([r.plu, r.name, r.cat, r.sub])}" alt=""><span><b>${esc(r.name)}</b><small class="mut">${esc(r.why)}</small></span><em class="rp-t${r.tone}">${esc(r.do)}</em></button>`).join('') || '<p class="mut">Nothing to decide for this choice.</p>';
   const byCat = (l, f) => { const m = new Map(); l.forEach(x => { const k = x.r[2] || 'Uncategorized'; m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return [...m].map(f); };
   function desk() {
-    const l = figures(), tot = k => sum(l.map(x => x[k])), on = l.filter(x => x.c > 0).length, before = l.filter(x => x.p > 0).length, g = change(tot('cm'), tot('pm'));
-    const price = tot('c') ? tot('cm') / tot('c') : 0, old = tot('p') ? tot('pm') / tot('p') : 0, todo = decisions();
-    const tiles = [['Sales', usd(tot('cm')), g], ['Units', many(tot('c')), change(tot('c'), tot('p'))], ['Items sold', many(on), change(on, before)], ['Average price', '$' + price.toFixed(2), change(price, old)]];
+    const l = rowsOn = figures(), tot = k => sum(l.map(x => x[k])), on = l.filter(x => x.c > 0), g = change(tot('cm'), tot('pm')), up = on.filter(x => x.cm > x.pm), money = monthly(l, 'm');
+    const price = tot('c') ? tot('cm') / tot('c') : 0, old = tot('p') ? tot('pm') / tot('p') : 0, than = d => `${diff(d)} on ${was()}`;
+    todo = decisions();
+    const kinds = [...new Set(todo.map(r => r.do))]; if (!kinds.includes(view.todo)) view.todo = '';
     return `<h1>${view.store === '' ? 'All stores' : esc(names[view.store])} sold ${usd(tot('cm'))} in ${now()}${g == null ? '' : `, ${g < 0 ? 'down' : 'up'} ${pct(Math.abs(g))}`}</h1>
-      <div class="rp-two"><section class="card"><div class="rp-tiles">${tiles.map(([t, v, d]) => `<div><span class="mut">${t}</span><b>${v}</b><small>${diff(d)} <span class="mut">on ${was()}</span></small></div>`).join('')}</div>
-        <h2>Sales by month ${ask('pl-reports')}</h2>${chart(sales.months.map((_, i) => sum(l.map(x => x.m[i]))), short$)}</section>
-      <section class="card"><div class="rp-hd"><h2>Decisions to make now</h2><button class="it-link" data-all>All sales advice ${icon('arrow-right')}</button></div>
-        ${todo.map(r => `<button class="rp-do" data-plu="${esc(r.plu)}"><img src="${pic([r.plu, r.name, r.cat, r.sub])}" alt=""><span><b>${esc(r.name)}</b><small class="mut">${esc(r.why)}</small></span><em class="rp-t${r.tone}">${esc(r.do)}</em></button>`).join('') || '<p class="mut">Nothing to decide for this choice.</p>'}</section></div>
-      <div class="rp-half"><section class="card"><h2>Stores</h2>${lines(names.map((n, s) => { const f = figuresOf(sales, [s], view.n).filter(x => inCat(x.r)); return [n, sum(f.map(x => x.cm)), sum(f.map(x => x.pm))]; }).sort((a, b) => b[1] - a[1]))}</section>
-      <section class="card"><h2>${view.cat ? 'Category' : 'Biggest categories'}</h2>${lines(byCat(l, ([k, x]) => [k, sum(x.map(y => y.cm)), sum(x.map(y => y.pm))]).sort((a, b) => b[1] - a[1]).slice(0, 8))}</section></div>`;
+      ${tiles([['dark', 'Sales', tot('cm'), 'usd', than(g), mini.bars(money.slice(-5))], ['', 'Units', tot('c'), 'many', than(change(tot('c'), tot('p'))), mini.line(monthly(l, 'u').slice(-8))],
+        ['sand', 'Items going up', up.length, 'many', `of ${many(on.length)} sold`, mini.ring(up.length / (on.length || 1))], ['rose', 'Average price', price, 'price', than(change(price, old))]])}
+      <div class="ds-r1">${dial('Sales health', `of every $100 comes from items that sell more than in ${was()}`)}
+        <section class="card"><h2>Sales by month ${ask('pl-reports')} <small class="mut">${usd(sum(money))} in ${money.length} months</small></h2><div class="ds-plot"></div><div class="ds-key"><span class="c">${now()}</span><span class="p">${was()}, compared with</span></div></section></div>
+      <div class="ds-r2"><section class="card"><h2>When each store sells most <span class="ds-lg mut" aria-hidden="true">quiet ${[0, 1, 2, 3, 4].map(i => `<i class="h${i}"></i>`).join('')} busy</span></h2><div class="ds-heat"></div></section>
+        <section class="card"><h2>${view.cat ? 'Category' : 'Biggest categories'}</h2><div class="ds-cats"></div></section></div>
+      <section class="card ds-todo"><div class="rp-hd"><h2>Decisions to make now</h2><button class="it-link" data-all>All sales advice ${icon('arrow-right')}</button></div>
+        <div class="seg-tg" role="group" aria-label="Kind of decision">${[['', 'Do first'], ...kinds.map(k => [k, k])].map(([k, t]) => `<button data-kind="${esc(k)}" class="${k === view.todo ? 'on' : ''}" aria-pressed="${k === view.todo}">${esc(t)}</button>`).join('')}</div><div class="ds-list">${todoList()}</div></section>`;
   }
+  const monthly = (l, k) => sales.months.map((_, i) => sum(l.map(x => x[k][i])));
+  // The drawings of the desk need their place on the page first
+  function fillDesk() {
+    const l = rowsOn, up = sum(l.filter(x => x.cm > x.pm).map(x => x.cm)), all = sum(l.map(x => x.cm));
+    countUp(box, 'desk'); turnDial($('.ds-dial', box), all ? up / all * 100 : 0);
+    drawMonths($('.ds-plot', box), { money: monthly(l, 'm'), units: monthly(l, 'u'), months: sales.months, n: view.n });
+    drawHeat($('.ds-heat', box), names.map((n, s) => { const f = figuresOf(sales, [s], view.n).filter(x => inCat(x.r)); return { name: brief(n), money: monthly(f, 'm'), now: sum(f.map(x => x.cm)), was: sum(f.map(x => x.pm)) }; }), sales.months, view.store === '' ? null : +view.store);
+    drawCats($('.ds-cats', box), byCat(l, ([k, x]) => [k, sum(x.map(y => y.cm)), sum(x.map(y => y.pm))]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]));
+  }
+  const brief = n => n.replace(/^Maple Ridge \((.+)\)$/, '$1');
 
   // ---- The reports ----
   // A column: [heading, the value to sort and copy, how it is shown, is it text]
@@ -131,34 +139,35 @@ export function reportsScreen(node) {
     btn.focus();
   }
 
-  function itemCard(plu) {
-    const x = figuresOf(sales, picked(), view.n).find(f => f.r[0] === plu);
-    if (!x) return;
-    const w = weeksIn(sales.months, view.n), each = names.map((_, s) => sum(x.r[4][s].slice(-view.n)) / w), top = Math.max(...each, .1), a = adviceFor().find(r => r.plu === plu && r.g !== 'best');
-    dialog(`<div class="rp-card"><img src="${pic(x.r)}" alt=""><div><h2>${esc(x.r[1])}</h2><div class="mut">PLU ${esc(plu)} · ${esc(x.r[2])}${x.r[3] ? ' · ' + esc(x.r[3]) : ''}</div>${a ? `<p class="rp-say"><b>${esc(a.do)}.</b> ${esc(a.why)}</p>` : ''}</div></div>
-      <div class="rp-tiles">${[['Sold a week', few(x.c / w)], ['Sales', usd(x.cm)], ['Change', diff(change(x.cm, x.pm))], ['Average price', x.c ? '$' + (x.cm / x.c).toFixed(2) : '–']].map(([t, v]) => `<div><span class="mut">${t}</span><b>${v}</b></div>`).join('')}</div>
-      <h3>Units by month, ${view.store === '' ? 'all stores' : esc(names[view.store])}</h3>${chart(x.u, many)}
-      <h3>Sold a week in each store</h3>${names.map((n, s) => `<div class="rp-line"><span>${esc(n)}</span><div><i style="width:${each[s] / top * 100}%"></i></div><b>${few(each[s])}</b></div>`).join('')}
-      <div class="foot"><span></span><button class="pill ac" data-x>Close</button></div>`, (d, close) => { d.classList.add('wide-pd', 'rp-dlg'); const b = $('[data-x]', d); b.addEventListener('click', close); b.focus({ preventScroll: true }); });
+  function itemCard(plu, say) {
+    const a = say || adviceFor().find(r => r.plu === plu && r.g !== 'best');
+    itemPanel(sales, plu, names, { stores: picked(), n: view.n, who: view.store === '' ? 'all stores' : names[view.store] }, a);
   }
 
+  let stood = view.store; // the store that was chosen before, for the dark pill that slides to the new one
   function draw() {
     const r = REPS[view.rep], on = (a, b) => `class="${a === b ? 'on' : ''}" aria-pressed="${a === b}"`, periods = [1, 3, 6].filter(n => n * 2 <= sales.months.length);
     const cats = [...new Set(figuresOf(sales, names.map((_, i) => i), 1).map(x => x.r[2]))].filter(Boolean).sort();
     box.innerHTML = `<div class="rp-bar"><div class="seg-tg" role="group" aria-label="Sales reports"><button data-rep="" ${on(!view.rep, true)}>Buying desk</button><button data-rep="order" ${on(!!view.rep, true)}>Reports</button></div>
-        <select class="pill" data-store aria-label="Store"><option value="">All stores</option>${names.map((n, i) => `<option value="${i}"${view.store === String(i) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+        <div class="seg-tg ds-st" role="group" aria-label="Store">${[['', 'All stores'], ...names.map((n, i) => [String(i), brief(n)])].map(([v, t]) => `<button data-store="${v}" ${on(view.store, v)}>${esc(t)}</button>`).join('')}</div>
         <select class="pill" data-cat aria-label="Category"><option value="">All categories</option>${cats.map(c => `<option${view.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
         ${!r || r[5] ? `<div class="seg-tg" role="group" aria-label="Period">${periods.map(n => `<button data-n="${n}" ${on(view.n, n)}>${n} month${n > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}
         ${view.rep === 'order' ? `<label class="pill">Weeks to cover <input type="number" data-weeks min="1" max="26" value="${view.weeks}"></label>` : ''}</div>
       ${r ? `<div class="rp-rep"><div class="card rp-list">${['Order', 'Range'].map(g => `<h2 class="mut">${g}</h2>${Object.entries(REPS).filter(([, x]) => x[0] === g).map(([k, x]) => `<button data-rep="${k}" ${on(view.rep, k)}>${x[1]}</button>`).join('')}`).join('')}</div><section class="card">${report()}</section></div>` : desk()}
       <div class="mut rp-from">Sales from ${monthName(sales.months[0])} ${sales.months[0].slice(0, 4)} to ${monthName(sales.months.at(-1))} ${sales.months.at(-1).slice(0, 4)}. You decide, nothing changes by itself.</div>`;
-    if (r) table();
+    if (r) table(); else fillDesk();
+    const a = $(`[data-store="${stood}"]`, box), b = $(`[data-store="${view.store}"]`, box);
+    if (a !== b && !reduced()) b.animate([{ transform: `translateX(${a.offsetLeft - b.offsetLeft}px) scaleX(${a.offsetWidth / b.offsetWidth})` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)', pseudoElement: '::before' });
+    stood = view.store;
   }
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !sales) return;
     const d = b.dataset;
     if ('rep' in d) { if (!(d.rep && view.rep && b.closest('.seg-tg'))) { Object.assign(view, { rep: d.rep, sort: null, q: '', show: PAGE }); draw(); ($(`.rp-list [data-rep="${view.rep}"]`, box) || $('[data-rep=""]', box)).focus({ preventScroll: true }); } }
     else if (d.n) { view.n = +d.n; draw(); $(`[data-n="${d.n}"]`, box).focus({ preventScroll: true }); }
+    else if ('store' in d) { view.store = d.store; view.sort = null; view.show = PAGE; draw(); $(`[data-store="${d.store}"]`, box).focus({ preventScroll: true }); }
+    else if ('kind' in d) { view.todo = d.kind; $$('[data-kind]', box).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('.ds-list', box).innerHTML = todoList(); }
+    else if (d.todo) itemCard(todo[d.todo].plu, todo[d.todo]);
     else if (d.plu) itemCard(d.plu);
     else if (d.sort) { const now = rowsNow(), k = +d.sort; view.sort = [k, now.k === k ? -now.d : last.R.cols[k][3] ? 1 : -1]; table(); $(`[data-sort="${k}"]`, box).focus({ preventScroll: true }); }
     else if ('more' in d) { view.show += PAGE; table(); }
@@ -166,8 +175,7 @@ export function reportsScreen(node) {
     else if ('all' in d) nav('#/items/advice');
   });
   box.addEventListener('change', e => {
-    const k = 'store' in e.target.dataset ? 'store' : 'cat' in e.target.dataset ? 'cat' : '';
-    if (k) { view[k] = e.target.value; view.sort = null; view.show = PAGE; draw(); $(`[data-${k}]`, box).focus({ preventScroll: true }); }
+    if ('cat' in e.target.dataset) { view.cat = e.target.value; view.sort = null; view.show = PAGE; draw(); $('[data-cat]', box).focus({ preventScroll: true }); }
     if ('weeks' in e.target.dataset) { view.weeks = Math.min(26, Math.max(1, Math.round(+e.target.value) || 1)); e.target.value = view.weeks; last = { R: REPS.order[4]() }; table(); }
   });
   box.addEventListener('input', e => { if ('q' in e.target.dataset) { view.q = e.target.value; view.show = PAGE; table(); } });

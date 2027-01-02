@@ -36,3 +36,11 @@ export function seasonOf(u, months) {
   if (three(at) < year / 2 || (edge && outside < 6)) return null;
   return { share: three(at) / year, from: +months[at].slice(5), year };
 }
+
+// The top of a scale with four steps, just above the highest value.
+export function scaleTop(v) {
+  const p = 10 ** Math.floor(Math.log10(Math.max(v, 1) / 4));
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(s => s * p * 4).find(t => t >= v);
+}
+// How busy each month was, 0 (the quietest) to 4, against the same store's own months.
+export function heatOf(l) { const a = Math.min(...l), b = Math.max(...l); return l.map(v => (b > a ? Math.min(4, Math.floor((v - a) / (b - a) * 5)) : 0)); }
