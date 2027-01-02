@@ -3,7 +3,8 @@ import { icon } from './icons.js';
 // A store carries an item if it sold at least one in the last 2 months (the list only holds items sold somewhere).
 // The rows never go in this public repository: see js/sales.js.
 import { state, P } from './data.js';
-import { loadItems } from './sales.js';
+import { loadItems, loadSales } from './sales.js';
+import { tiles, mini, countUp, itemPanel } from './dash.js';
 import { advisor, YES, MAYBE, NO } from './suggest.js';
 import { COOLER, sizeOf, brandsOf, drawPack } from './goods.js';
 import { libFor, factsOf, typedSize } from './products.js';
@@ -64,6 +65,7 @@ export function itemsScreen(node) {
   const stores = state().stores, names = stores.map(s => s.name.replace(/^LFM\s+/, ''));
   let rows = [], shown = [], parts = [], menu = null, tips = new Map();
   node.innerHTML = topbar([['Home page', '#/'], ['Products']], '') + `
+  <div class="it-top"></div>
   <div class="card items">
     <div class="it-bar">${itemTabs('list')}
       <label class="it-find">${icon('search')}<input id="it-q" type="search" placeholder="Search name or PLU" aria-label="Search name or PLU" value="${esc(view.q)}"></label>
@@ -86,8 +88,37 @@ export function itemsScreen(node) {
       ready = { d, rows: sortedRows, tips: new Map(sortedRows.map(r => [r, stores.map((s, i) => (carries(r, i) ? null : advise(r, i)))])) };
     }
     ({ rows, tips } = ready);
+    drawTiles();
     draw(true);
   }).catch(e => { none.textContent = `Could not load the product list. Check your internet, then reload the page. (${e.message})`; });
+
+  // The tiles over the list: each one shows its items in the list, and a second press shows everything again.
+  const few = { at: 0, go: {} }; // at: the store with the fewest items
+  function drawTiles() {
+    const by = stores.map((_, i) => rows.filter(r => carries(r, i)).length), all = rows.filter(r => r[UNITS].every(u => u > 0)).length, yes = stores.map((_, i) => rows.filter(r => tips.get(r)[i]?.say === YES).length);
+    const list = rows.filter(r => tips.get(r).some(t => t && t.say === YES)).length, cats = new Map(); few.at = by.indexOf(Math.min(...by));
+    rows.forEach(r => cats.set(r[CAT], (cats.get(r[CAT]) || 0) + 1));
+    few.go = { yes: { pick: { [TIP]: new Set([YES]) }, sort: { col: TIP, dir: -1 } }, every: { store: Object.fromEntries(stores.map((_, i) => [i, 'yes'])) }, few: { store: { [few.at]: 'no' } }, all: {} };
+    $('.it-top', node).innerHTML = tiles([['dark', 'All products', rows.length, 'many', `in ${cats.size} categories`, mini.bars([...cats.values()].sort((a, b) => b - a).slice(0, 7).reverse()), 'all'],
+      ['', 'Carried in all stores', all, 'many', `the same item in all ${stores.length}`, mini.ring(all / (rows.length || 1)), 'every'], ['sand', 'Worth listing', list, 'many', 'sell well in other stores', mini.bars(yes), 'yes'],
+      ['rose', `Not carried in ${names[few.at]}`, rows.length - by[few.at], 'many', 'it has the fewest items', mini.bars(by), 'few']]);
+    countUp($('.it-top', node), 'items');
+  }
+  const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => (a[k] instanceof Set ? b[k] && a[k].size === b[k].size && [...a[k]].every(v => b[k].has(v)) : a[k] === b[k]));
+  const tileOn = k => k !== 'all' && !view.q && !Object.values(view.text).some(Boolean) && same(few.go[k].pick || {}, view.pick) && same(few.go[k].store || {}, view.store);
+  $('.it-top', node).addEventListener('click', e => {
+    const b = e.target.closest('[data-go]'); if (!b) return;
+    const on = tileOn(b.dataset.go);
+    clear('all');
+    if (!on) { Object.assign(view, few.go[b.dataset.go]); view.pick = { ...view.pick }; view.store = { ...view.store }; draw(); }
+  });
+
+  // One item with its sales. Without the monthly sales: its picture and size.
+  async function openItem(plu) {
+    const r = rows.find(x => x[PLU] === plu), t = tips.get(r).map((t, i) => t && { ...t, i }).filter(Boolean).sort((a, b) => SAY.indexOf(a.say) - SAY.indexOf(b.say) || b.money - a.money)[0], d = await loadSales().catch(() => null);
+    const say = t && t.say !== NO && { do: `${t.say === YES ? YES : 'Maybe list it'} in ${names[t.i]}`, tone: t.say === YES ? 0 : 1, why: t.why };
+    if (node.isConnected && !(d && itemPanel(d, plu, names, { stores: stores.map((_, i) => i), n: Math.min(3, Math.floor(d.months.length / 2)), who: 'all stores' }, say))) pictureDialog(r, names.filter((n, i) => carries(r, i)));
+  }
 
   // The suggestions that matter now: for the stores picked in "Not carried by", else for every store without the item.
   const tipsOf = r => { const only = picked('no'); return tips.get(r).map((t, i) => t && (!only.length || only.includes(i)) ? { ...t, i } : null).filter(Boolean); };
@@ -154,7 +185,7 @@ export function itemsScreen(node) {
     return add.length;
   }
   function lines(i) {
-    return shown.slice(i * PAGE, (i + 1) * PAGE).map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1">${esc(r[NAME])}</td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
+    return shown.slice(i * PAGE, (i + 1) * PAGE).map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1"><button data-item="${esc(r[PLU])}">${esc(r[NAME])}</button></td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
       stores.map((s, i) => (carries(r, i) ? `<td class="st yes" aria-label="Carried">${icon('check')}</td>` : '<td class="st no" aria-label="Not carried">–</td>')).join('')}<td class="sug">${tipCell(r)}</td></tr>`).join('');
   }
   // Every filter that is on: [key, its heading, what it is set to]. The key goes to clear().
@@ -186,6 +217,7 @@ export function itemsScreen(node) {
     fill();
     none.textContent = shown.length ? '' : 'No items match these filters. Take one off above, or press Clear all.';
     $('.it-sum', node).innerHTML = `<b>${shown.length.toLocaleString()} ${shown.length === 1 ? 'item' : 'items'}</b>`;
+    $$('.it-top [data-go]', node).forEach(b => b.setAttribute('aria-pressed', tileOn(b.dataset.go)));
     const on = filtersOn(), chips = $('.it-chips', node);
     chips.hidden = !on.length;
     chips.innerHTML = on.map(([k, label, what]) => `<button class="chip" data-off="${k}" title="Remove" aria-label="Remove ${esc(label)}: ${esc(what)}"><span>${esc(label)}: <b>${esc(what)}</b></span>${icon('x')}</button>`).join('') + `<button class="pill ac sm" data-off="all">${icon('x')} Clear all</button>`;
@@ -200,6 +232,8 @@ export function itemsScreen(node) {
     if (off) { clear(off.dataset.off); return; }
     const pic = e.target.closest('[data-pic]');
     if (pic) { closeMenu(); const r = rows.find(x => x[PLU] === pic.dataset.pic); if (r) pictureDialog(r, names.filter((n, i) => carries(r, i))); return; }
+    const row = e.target.closest('.it-wrap tbody tr'), item = row && $('[data-item]', row);
+    if (item && !String(getSelection())) { closeMenu(); openItem(item.dataset.item); return; } // not while copying a PLU
     const h = e.target.closest('[data-h]');
     if (h) { const same = menu && menu.key === h.dataset.h; closeMenu(); if (!same) openMenu(h); }
   });

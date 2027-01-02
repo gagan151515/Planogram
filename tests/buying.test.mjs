@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moneyOf, figuresOf, change, orderOf, seasonOf } from '../js/buying.js';
+import { moneyOf, figuresOf, change, orderOf, seasonOf, scaleTop, heatOf } from '../js/buying.js';
 
 const months = ['2025-12', ...Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)], same = v => Array(12).fill(v), sum = l => l.reduce((a, b) => a + b, 0);
 const row = (u, year, two, cat = 'Snacks') => ['1', 'Chips', cat, '', u, year, two];
@@ -33,4 +33,15 @@ test('a season is a real peak, not a new or a dropped item', () => {
   assert.equal(seasonOf(at(0, 1, 2), months), null); // dropped
   assert.equal(seasonOf(same(50), months), null);
   assert.ok(seasonOf([5, 5, 5, 5, 5, 5, 5, 5, 5, 60, 60, 60], months));
+});
+test('the scale ends just above the highest month, in four round steps', () => {
+  assert.equal(scaleTop(190890), 200000);
+  assert.equal(scaleTop(1230000), 1600000);
+  for (let v = 1; v < 1e8; v *= 1.37) { const t = scaleTop(v); assert.ok(t >= v && t <= v * 1.7, `${v}: ${t}`); }
+  assert.ok(scaleTop(0) > 0);
+});
+test('each store is measured against its own months', () => {
+  assert.deepEqual(heatOf([10, 20, 30]), [0, 2, 4]);
+  assert.deepEqual(heatOf([1000, 2000, 3000]), [0, 2, 4]);
+  assert.deepEqual(heatOf([5, 5, 5]), [0, 0, 0]);
 });
