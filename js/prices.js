@@ -222,7 +222,7 @@ function openMenu(btn) {
   document.body.appendChild(box);
   menu = { box, btn }; btn.setAttribute('aria-expanded', 'true');
   const r = btn.getBoundingClientRect(), mark = () => $$('[data-dir]', box).forEach(b => { const on = view.sort === k && +b.dataset.dir === view.dir; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  box.style.left = Math.max(8, Math.min(r.right - box.offsetWidth, innerWidth - box.offsetWidth - 10)) + 'px'; box.style.top = r.bottom + 4 + 'px';
+  box.style.left = Math.max($('.it-wrap', node).getBoundingClientRect().left + 8, Math.min(r.right - box.offsetWidth, innerWidth - box.offsetWidth - 10)) + 'px'; box.style.top = r.bottom + 4 + 'px';
   mark();
   $$('[data-dir]', box).forEach(b => b.addEventListener('click', () => { view.sort = k; view.dir = +b.dataset.dir; mark(); draw(); }));
   box.addEventListener('input', e => {
@@ -289,7 +289,7 @@ const boxes = on => ST.map(([k, n]) => `<label class="pr-tick"><input type="chec
 const ticked = d => $$('.pr-ticks input:checked', d).map(i => i.value);
 function askCheck() {
   const list = shown().map(x => x.it);
-  dialog(`<h2>Check prices now</h2><p class="mut">Reads today's price for the ${list.length} item${list.length === 1 ? '' : 's'} in the list${list.length < items.size ? '. Clear the search and filters to check all of them' : ''}. Anyone who is signed in can do this.</p>
+  dialog(`<h2>Check prices now</h2><p class="mut">Reads today's price for the ${list.length} item${list.length === 1 ? '' : 's'} in the list${list.length < items.size ? '. Clear the search and filters to check all of them' : ''}. Everyone who may edit prices can do this.</p>
     <div class="pr-ticks">${boxes(plan.stores)}</div>
     <p class="mut">It goes on by itself, so you can keep working or close the website. Only items with a product at a store are read there. Checking everything takes several minutes.</p>
     <div class="foot"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-go ${list.length ? '' : 'disabled'}>Check ${list.length} item${list.length === 1 ? '' : 's'}</button></div>`, (d, close) => {
@@ -341,7 +341,7 @@ function nextRun() {
 }
 const planText = () => (!plan ? '' : plan.on && plan.days.length ? `Next automatic check: ${when(nextRun().toISOString())}` : 'Automatic check is off');
 function editPlan() {
-  dialog(`<h2>Automatic check</h2><p class="mut">Runs by itself, also when nobody has the website open. Anyone can still press Check prices now.</p>
+  dialog(`<h2>Automatic check</h2><p class="mut">Runs by itself, also when nobody has the website open. You can still press Check prices now.</p>
     <label class="pr-tick"><input type="checkbox" id="pr-on"${plan.on ? ' checked' : ''}><span><b>Check every week</b></span></label>
     <div class="pr-days" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="chip" data-d="${d}" aria-pressed="${plan.days.includes(d)}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}<label>at <input class="field" type="time" id="pr-time" value="${plan.time}"></label></div>
     <div class="pr-ticks">${boxes(plan.stores)}</div>
@@ -396,10 +396,9 @@ export function pricesScreen(n) {
       <select class="pill flat" id="pr-miss" aria-label="Not found at"><option value="">Not found at: any</option>${ST.map(([k, l]) => `<option value="${k}"${k === view.miss ? ' selected' : ''}>Not found at ${l}</option>`).join('')}</select>${q('miss')}
       <label class="pr-sw" title="Shows only the items converted to a price per lb. Items without a known weight are left out."><input type="checkbox" role="switch" id="pr-lb"${view.lb ? ' checked' : ''}><i></i><span data-lb></span></label>${q('lb')}
       <span class="mut pr-count" data-count></span><button class="it-link" data-clear hidden>Clear filters</button>
-      <span class="pr-plan"><button class="it-link" data-plan title="Change the automatic check"></button>${q('plan')}</span>
     </div>
     <div class="pr-prog" aria-hidden="true"><i></i></div>
-    <div class="pr-say mut" role="status"></div>
+    <div class="pr-line"><div class="pr-say mut" role="status"></div><span class="pr-plan"><button class="it-link" data-plan title="Change the automatic check"></button>${q('plan')}</span></div>
     <div class="it-wrap"><table><thead><tr>${HEAD.map(([k, l]) => `<th data-s="${k}"><div class="pr-h"><button data-sort><span>${l}${BRANCH[k] ? `<small>${BRANCH[k]}</small>` : ''}</span></button><div class="pr-tool"><button class="pr-fb" data-filter="${k}" aria-label="Filter ${esc(l)}" title="Filter and sort" aria-haspopup="dialog" aria-expanded="false">${icon('list-filter')}</button>${WHY[k] ? q(WHY[k]) : ''}</div></div></th>`).join('')}<th><span class="pr-th">Check</span>${q('run')}</th></tr></thead><tbody></tbody></table>
     <p class="mut pr-help">Click an item to see what it was matched to. Not sold by lb shows only the items converted to a price per lb; an item without a known weight joins them once you click it and type the weight of one. The unit is beside every price: est. means it was worked out with an average weight, unit unsure means the store doesn't say what is in the pack. Double-click a store price, or press Add, to type a price or save the product link. <span class="pr-near">≈</span> is a close match, not the exact product. Right-click an item or price to comment; a red <span class="pr-star">*</span> is an open comment. Grey prices are older than 7 days, or from a store that is no longer checked (old store).</p></div>
     <div class="ps"></div>

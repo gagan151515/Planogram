@@ -2,7 +2,7 @@
 import { boot, persist, findStore, state } from './data.js';
 import { remote, userEmail, currentUser, signIn, signOut, isStaff, onStatus, flush, clashes, keepMine, dropMine, isStale, unsaved } from './storage.js';
 import { icon } from './icons.js';
-import { $, el, esc, dialog, animate, reduced, MOVE } from './util.js';
+import { $, $$, el, esc, dialog, toast, animate, reduced, MOVE } from './util.js';
 import { homeScreen, plansScreen, leaveSite } from './home.js';
 import { mapScreen } from './map.js';
 import { aisleScreen, endScreen } from './editors.js';
@@ -103,6 +103,11 @@ function render() {
   if (!api.ok && api.redirect) { location.replace('#/plans'); return; }
   if (!no) lookOnly(node, route);
   app.appendChild(node);
+  // the browser tab and a screen reader say which page this is, and the keyboard goes on from the top of the new page
+  const here = $('.crumb em', node), names = [...$$('.crumb a[data-nav^="#/store/"]', node), ...(here ? [here] : [])].map(x => x.textContent);
+  document.title = [...new Set([...names.reverse(), 'Planogram'])].join(' · ');
+  if (here && !$('h1', node)) { here.setAttribute('role', 'heading'); here.setAttribute('aria-level', 1); }
+  if (prev && !node.contains(document.activeElement)) { node.tabIndex = -1; node.focus({ preventScroll: true }); }
   current = { node, api, route };
   markRail(route.name, can('ideas') ? dueCount() : 0);
   transition(prev, current, ctx);
@@ -225,7 +230,8 @@ function syncPill() {
   const p = el(`<button class="sync-pill"><span role="status"></span></button>`);
   document.body.appendChild(p);
   const txt = { loading: ['Loading…'], saving: ['Saving…'], saved: ['Saved', 'All changes saved'], error: ['Not saved. Retry', 'Not saved, click to retry'], clash: ['Not saved. Choose', 'Not saved, click to choose'], idle: [''] };
-  onStatus(s => { const [short, long = short] = txt[s] || ['']; $('span', p).textContent = short; p.title = long; p.dataset.s = s; p.style.display = s === 'idle' ? 'none' : ''; if (s === 'clash') askClash(); });
+  let was = '';
+  onStatus(s => { const [short, long = short] = txt[s] || ['']; $('span', p).textContent = short; p.title = long; p.dataset.s = s; p.style.display = s === 'idle' ? 'none' : ''; if (s === 'clash') askClash(); if (s === 'error' && was !== s && was !== 'loading') toast('Not saved yet. Keep this page open, it tries again by itself. Check your internet.', 'ac'); if (s !== 'saving') was = s; });
   p.addEventListener('click', () => { if (p.dataset.s === 'error') { persist(); flush(); } if (p.dataset.s === 'clash') askClash(); });
   addEventListener('beforeunload', e => { if (['saving', 'error', 'clash'].includes(p.dataset.s)) { flush(); e.preventDefault(); e.returnValue = ''; } });
 }

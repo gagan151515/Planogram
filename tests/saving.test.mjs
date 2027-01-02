@@ -32,7 +32,7 @@ const from = () => {
   return q;
 };
 globalThis.window = { supabase: { createClient: () => ({ from }) } };
-const { loadState, saveState, flush, queueMail, onStatus, clashes, keepMine, isStale } = await import('../js/storage.js');
+const { loadState, saveState, flush, queueMail, onStatus, clashes, keepMine, isStale, saved } = await import('../js/storage.js');
 const { localDay } = await import('../js/util.js');
 
 const store = id => ({ id, name: id, aisles: [{ num: 1, name: '', sides: { A: [], B: [] } }], cooler: { doors: [] } });
@@ -91,4 +91,17 @@ test('the evening is still today', () => {
   process.env.TZ = 'America/Vancouver';
   assert.equal(localDay(new Date('2026-12-29T03:00:00Z')), '2026-12-28');
   if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+});
+test('a save that fails says so, and is tried again by itself', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let status; onStatus(x => { status = x; });
+  const s = await loadState();
+  s.stores[0].name = 'Typed without internet';
+  loseAnswer = true; saveState(s);
+  assert.equal(await saved(), false);
+  assert.equal(status, 'error');
+  loseAnswer = false; t.mock.timers.tick(15000);
+  for (let i = 0; i < 20; i++) await new Promise(setImmediate);
+  assert.equal(status, 'saved');
+  assert.equal(await saved(), true);
 });
