@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { state, storeFill, fillColor, persist, findStore } from './data.js';
+import { state, storeFill, persist, findStore } from './data.js';
 import { remote, userEmail, signOut, flush, unsaved } from './storage.js';
 import { loadItems } from './sales.js';
 import { floorMap } from './floormap.js';
@@ -58,15 +58,19 @@ export function homeScreen(node, route = {}) {
 // The stores, one card each.
 export function plansScreen(node) {
   const S = state();
-  node.classList.add('home');
+  const all = storeFill({ aisles: S.stores.flatMap(s => s.aisles), cooler: { doors: S.stores.flatMap(s => s.cooler.doors) } });
+  const fills = S.stores.map(storeFill), short = st => st.name.replace(/^LFM\s+/, '');
+  node.classList.add('plans');
   node.innerHTML = topbar([['Home page', '#/'], ['Planogram']]) + `
-  <div class="stores">${S.stores.map(st => {
-    const f = storeFill(st);
-    return `<div class="card store-card" data-store="${st.id}" tabindex="0" role="button" aria-label="Open ${esc(st.name)}">
-      <div class="thumb">${floorMap(170, 118, st, { sm: 1 })}</div>
-      <div class="tx"><div class="nl"><div class="nm" data-field="name" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" data-edit title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
-      <div class="rg mut">${st.aisles.length} aisles${st.plan ? '' : ', sample layout'}</div>
-      <div class="foot"><div class="fl"><span>${f}% planned</span>${icon('arrow-right')}</div><span class="bar"><i style="width:${Math.min(100, f)}%;background:${fillColor(f)}"></i></span></div></div>
+  <section class="card pl-sum"><div class="mut">All ${S.stores.length} stores</div><h1>${all}% of the shelves are planned</h1>
+    <div class="pl-bars">${S.stores.map((st, i) => `<div><span class="bar"><i style="width:${Math.min(100, fills[i])}%"></i></span>${esc(short(st))}</div>`).join('')}</div></section>
+  <div class="stores">${S.stores.map((st, i) => {
+    const f = Math.min(100, fills[i]);
+    return `<div class="card store-card" data-store="${st.id}" tabindex="0" role="button" aria-label="Open ${esc(st.name)}, ${fills[i]}% planned">
+      <div class="thumb">${floorMap(330, 178, st, { sm: 1 })}</div>
+      <div class="ft"><span class="ring" title="${fills[i]}% planned"><svg viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="27"/>${f ? `<circle cx="31" cy="31" r="27" pathLength="100" stroke-dasharray="${f} 100"/>` : ''}</svg><b>${fills[i]}%</b></span>
+      <div class="tx"><div class="nl"><div class="nm" data-field="name" spellcheck="false">${esc(short(st))}</div><button class="edit-btn" data-edit title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
+      <div class="mut">${st.aisles.length} aisles${st.plan ? '' : ', sample layout'}</div></div>${icon('arrow-right')}</div>
     </div>`;
   }).join('')}
   </div>`;
@@ -84,6 +88,7 @@ export function plansScreen(node) {
   function rename(card) {
     const st = S.stores.find(s => s.id === card.dataset.store);
     const nm = $('.nm', card);
+    nm.textContent = st.name;
     nm.contentEditable = 'true';
     nm.focus();
     document.getSelection().selectAllChildren(nm);
@@ -91,7 +96,7 @@ export function plansScreen(node) {
       nm.contentEditable = 'false';
       const v = nm.textContent.trim();
       if (keep && v && v !== st.name) { st.name = v.slice(0, 40); persist(); toast(`Renamed to ${st.name} ✓`); }
-      nm.textContent = st.name;
+      nm.textContent = short(st);
     };
     nm.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } if (e.key === 'Escape') { nm.textContent = st.name; nm.blur(); } e.stopPropagation(); };
     nm.onblur = () => finish(true);
