@@ -76,10 +76,19 @@ a.pill{text-decoration:none}
 h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 
 /* home */
-/* the valley drawing stays at the foot of the page, behind the cards; the space below lets the last card scroll clear of it */
-.screen.home{overflow:auto;padding:104px 80px max(150px,11vw);background:url(../img/home-valley.svg) no-repeat bottom/100% auto}
-/* home page: a search over a signpost (js/homesearch.js). --ag: from one arm to the next */
-.screen.front{--ag:clamp(58px,8.9vh,80px)}
+/* the valley drawing stays at the foot of the page, behind the receipt */
+.screen.home{overflow:auto;padding:34px 80px 0;background:url(../img/home-valley.svg) no-repeat bottom/100% auto}
+/* home page: a receipt that prints out of the search bar (js/homesearch.js) */
+.rc{width:600px;margin:-35px auto 0;padding-bottom:10px;clip-path:inset(0 -60px -40px);transform-origin:50% 0;animation:rc-sway 4.2s ease-in-out infinite alternate}.rc:hover,.rc:focus-within{animation-play-state:paused}
+.rc-w{filter:drop-shadow(0 16px 18px rgba(40,10,0,.3))}.rc.new .rc-w{animation:rc-print 1.7s steps(24) backwards}
+.rc-p{padding:54px 44px 32px;background:linear-gradient(90deg,#ebe2cf,#fffaf0 7%,#fffaf0 92%,#e9dfcb);mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/25px 100%}
+.rc h1{font-size:31px;line-height:1.1;color:var(--acc);text-align:center}.rc time{display:block;margin:7px 0 12px;padding-bottom:13px;border-bottom:2px dashed #b98f83;text-align:center;font:500 14px 'Geist Mono',monospace;color:var(--mut)}
+.rc a{position:relative;display:grid;grid-template-columns:44px 1fr auto;align-items:center;height:clamp(50px,8.7vh,78px);outline:0;color:var(--ink);text-decoration:none;transition:color .15s}.rc a>*{position:relative}
+.rc a::before{content:"";position:absolute;inset:3px -16px;background:var(--acc);transform:scaleX(0);transform-origin:0 50%;transition:transform .28s var(--out)}
+.rc a .ic{width:25px;height:25px}.rc :is(a .ic,em){color:var(--acc);transition:color .15s}.rc b{display:block;font:400 clamp(24px,3.5vh,31px)/1.1 Gloock}.rc small{display:block;margin-top:4px;font:500 13.5px 'Geist Mono',monospace;color:var(--mut);transition:color .15s}.rc em{font:500 19px 'Geist Mono',monospace}
+.rc a:is(:hover,:focus-visible)::before{transform:none}.rc a:is(:hover,:focus-visible),.rc a:is(:hover,:focus-visible) :is(small,em,.ic){color:#fffaf0}
+.rc-b{display:flex;justify-content:center;gap:3px;height:clamp(24px,5vh,46px);margin-top:12px}.rc-b i{background:var(--acc)}
+@keyframes rc-sway{from{transform:rotate(-.3deg)}to{transform:rotate(.3deg)}}@keyframes rc-print{from{transform:translateY(-100%)}}
 .hs{position:relative;z-index:10;width:min(700px,100%);margin:0 auto}
 .hs-in{display:flex;align-items:center;gap:10px;height:70px;padding:0 9px 0 30px;background:linear-gradient(100deg,#6c4d44,#742c26 52%,#a8452a);color:#fff;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),0 24px 44px -20px rgba(60,20,10,.6)}
 .hs-in:focus-within{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5),0 24px 44px -20px rgba(60,20,10,.6)}
@@ -98,15 +107,6 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .hs-at{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin-top:10px;border-radius:12px;text-align:left;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}.hs-at:hover{background:var(--acc-soft)}.hs-at>.ic{width:23px;height:23px;color:var(--acc);flex:none}
 .hs-at span{min-width:0}.hs-at span>*{display:block}.hs-at small{color:var(--mut);font-size:13.5px}
 .hs-sold h3{padding:2px 0 8px}.hs-sold div{display:grid;grid-template-columns:1fr auto;gap:1px 8px;padding:4px 0;font-size:14px}.hs-sold b{font-weight:600}.hs-sold i{grid-column:1/3;height:5px;border-radius:5px;background:var(--soft)}.hs-sold u{display:block;height:100%;border-radius:5px;background:var(--acc)}
-.sp{position:absolute;left:0;right:0;top:190px;bottom:26px;min-height:calc(var(--ag)*6 + 70px)}
-.sp-p{position:absolute;left:50%;top:0;bottom:8px;width:26px;margin-left:-13px;border-radius:5px 5px 0 0;background:linear-gradient(90deg,#8d6a48,#6f5137)}
-.sp-g{position:absolute;left:50%;bottom:0;width:170px;height:20px;margin-left:-85px;border-radius:50%;background:#6f8157}
-.sp-a{position:absolute;top:calc(24px + var(--i)*var(--ag));width:372px;height:calc(var(--ag)*.85);font:400 27px/1 Gloock;text-decoration:none;outline:0;filter:drop-shadow(0 6px 6px rgba(42,31,28,.25));transition:transform .2s var(--out)}
-.sp-a.r{left:calc(50% - 31px);rotate:-1deg}.sp-a.l{right:calc(50% - 31px);rotate:1deg}.sp-a:nth-of-type(3n){rotate:.7deg}
-.sp-a span{display:flex;align-items:center;gap:14px;height:100%;transition:background .15s}.sp-a .ic{width:27px;height:27px}
-.sp-a.r span{padding-left:60px;background:var(--acc);color:#fff;clip-path:polygon(0 0,91% 0,100% 50%,91% 100%,0 100%)}
-.sp-a.l span{flex-direction:row-reverse;padding-right:60px;background:#faf5ea;color:var(--acc-deep);clip-path:polygon(9% 0,100% 0,100% 100%,9% 100%,0 50%)}
-.sp-a.r:is(:hover,:focus-visible){transform:translateX(10px)}.sp-a.l:is(:hover,:focus-visible){transform:translateX(-10px)}.sp-a.r:is(:hover,:focus-visible) span{background:var(--acc-deep)}.sp-a.l:is(:hover,:focus-visible) span{background:#fff}.sp-a:focus-visible span{text-decoration:underline;text-underline-offset:6px}
 /* all stores fit on one screen: the floor plans take the height that is left. Only a very low window scrolls */
 .screen.plans{overflow:auto;padding:84px 24px 20px;display:flex;flex-direction:column}
 .pl-sum{flex:none;border-radius:26px;padding:20px 28px 18px}.pl-sum h1,.ib h1{font-size:40px;letter-spacing:-.6px;color:var(--acc)}
