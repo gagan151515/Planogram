@@ -85,12 +85,13 @@ begin
 end $$;
 
 -- The staff list: the owner, and whoever the owner gave the Users page, see everybody and change what the others may do.
--- Nobody can make an owner, or change the owner's row, on the website.
+-- Nobody can make an owner, or change the owner's row or their own row, on the website.
 drop policy if exists "owner reads staff" on public.staff;
 create policy "owner reads staff" on public.staff for select to authenticated using ((select private.level(private.my_access(), 'users')) >= 3);
 drop policy if exists "owner changes staff" on public.staff;
 create policy "owner changes staff" on public.staff for update to authenticated
-  using ((select private.level(private.my_access(), 'users')) >= 3 and not owner) with check ((select private.level(private.my_access(), 'users')) >= 3 and not owner);
+  using ((select private.level(private.my_access(), 'users')) >= 3 and not owner and email <> lower((select auth.jwt() ->> 'email')))
+  with check ((select private.level(private.my_access(), 'users')) >= 3 and not owner and email <> lower((select auth.jwt() ->> 'email')));
 revoke insert, update, delete, truncate on public.staff from anon, authenticated;
 grant update (name, access, stores) on public.staff to authenticated;
 grant select, insert, update, delete on public.staff to service_role; -- for the function "users"
