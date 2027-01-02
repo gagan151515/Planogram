@@ -58,7 +58,7 @@ export function copyScreen(node, route) {
     const lists = { off: had.filter(x => off.has(x.id)).map(x => row(x, WHY[off.get(x.id)](x.id))), less: less.map(x => row(x, `${x.f} facings, now ${r.facings[x.id]}. ${sells(x.id)}`)), alien: kept.filter(x => notHere(x.id)).map(x => row(x, `${to.name} does not carry it yet`)) };
     const bigger = cap[1] >= cap[0], dupes = r.off.filter(x => x.why === 'else').length, now = own.size;
     const secsNow = part.secs.map((s, d) => ({ w: s.w, shelves: s.shelves.map((sh, i) => ({ h: sh.h, w: sh.w, blocks: r.blocks[d][i] })) }));
-    const months = salesMonths(), full = m => `${monthName(m)} ${m.slice(0, 4)}`, rest = had.filter(x => sold(x.id) && !(yearOf(P[x.id].plu)[5][no] > 0)).length, none = had.filter(x => !sold(x.id)).length;
+    const months = salesMonths(), full = m => `${monthName(m)} ${m.slice(0, 4)}`, rest = had.filter(x => sold(x.id) && !(yearOf(P[x.id].plu)?.[5][no] > 0)).length, none = had.filter(x => !sold(x.id)).length;
     const dataUsed = !months.length ? 'the sales did not load, so products are not ranked by sales. Reload the page to try again.' : `sales in dollars at ${esc(to.name)}, ${full(months[0])} to ${full(months.at(-1))}, for ${had.length - rest - none} of the ${count(had.length, 'product')}.${rest ? ` For the ${count(rest, 'product')} it did not sell: the average of the stores that did.` : ''}${none ? ` ${count(none, 'product')} ${none === 1 ? 'has' : 'have'} no sales in any store.` : ''}`;
     const open = $('.bt-how', card) && !$('.bt-how', card).hidden;
     card.innerHTML = `<div class="cpy-hd"><div><h2>Copy ${esc(from.title)}</h2><div class="mut">Nothing changes until you press Save.</div></div>

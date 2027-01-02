@@ -112,6 +112,20 @@ export async function feed(name) {
   return data && data.data;
 }
 
+// Changes staff made to the products list (js/listedit.js), one row each. shortcut: at most 1000, the database's limit for one answer.
+const EKEY = 'planogram.items.v1', localEdits = () => JSON.parse(localStorage.getItem(EKEY) || '{}');
+export async function loadEdits() {
+  if (!remote) return Object.values(localEdits());
+  const { data, error } = await client().from('planogram_docs').select('data').like('id', 'feed:item:%');
+  if (error) throw error;
+  return data.map(r => r.data);
+}
+export async function saveEdit(e) {
+  if (!remote) { localStorage.setItem(EKEY, JSON.stringify({ ...localEdits(), [e.plu]: e })); return; }
+  const { error } = await client().from('planogram_docs').upsert({ id: 'feed:item:' + e.plu, data: e, updated_at: new Date().toISOString(), updated_by: userEmail() });
+  if (error) throw error;
+}
+
 let timer = null, pending = null, inflight = Promise.resolve();
 let localStores = {};
 export function saveState(s) {

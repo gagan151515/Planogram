@@ -265,10 +265,9 @@ if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() 
     await boot(t => msg && (msg.textContent = t));
     msg && msg.remove();
     syncPill();
-    addRail(nav, {
-      email: remote ? userEmail() : '',
-      signOut: () => { if (!current.api.guard || current.api.guard(leaveSite) !== false) leaveSite(); }, // an open page asks about its changes first
-    });
+    const signOut = () => { if (!current.api.guard || current.api.guard(leaveSite) !== false) leaveSite(); }; // an open page asks about its changes first
+    addRail(nav, { email: remote ? userEmail() : '', signOut });
+    addEventListener('app-signout', signOut); // the icon at the top right (js/ui.js)
     render();
   } catch (e) {
     console.error(e);

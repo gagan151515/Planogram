@@ -2,13 +2,16 @@ import { icon } from './icons.js';
 // Products: every item by PLU, with its category, which stores carry it, and whether the other stores should list it.
 // A store carries an item if it sold at least one in the last 2 months (the list only holds items sold somewhere).
 // The rows never go in this public repository: see js/sales.js.
-import { state, P } from './data.js';
-import { loadItems, loadSales } from './sales.js';
+import { state, P, useList } from './data.js';
+import { can, EDIT } from './access.js';
+import { saveEdit } from './storage.js';
+import { ownPhotos, checkItem, clearBack, boxOf } from './listedit.js';
+import { loadItems, loadSales, lay } from './sales.js';
 import { tiles, mini, countUp, itemPanel } from './dash.js';
 import { advisor, YES, MAYBE, NO } from './suggest.js';
 import { COOLER, sizeOf, brandsOf, drawPack } from './goods.js';
 import { libFor, factsOf, typedSize } from './products.js';
-import { esc, $, $$, dialog, sendOff, plain, wordsOf } from './util.js';
+import { esc, $, $$, toast, dialog, sendOff, plain, wordsOf } from './util.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 import { q as ask } from './planhelp.js';
@@ -42,9 +45,9 @@ const drawn = new Map();
 export function pictureOf(r) {
   const lib = libFor(r[PLU]), f = factsOf(r[PLU]), on = lib && P[lib.id] || P['u' + r[PLU]], own = typedSize({ id: lib && lib.id, plu: r[PLU] });
   const size = on || lib && lib.w && lib || sizeOf(r[PLU], r[NAME], r[CAT], r[SUB]);
-  const photo = lib && lib.photo || f && f.photo;
+  const photo = ownPhotos[r[PLU]] || lib && lib.photo || f && f.photo;
   if (!photo && !drawn.has(r[PLU])) drawn.set(r[PLU], 'data:image/svg+xml,' + encodeURIComponent(drawPack({ ...sizeOf(r[PLU], r[NAME], r[CAT], r[SUB]), name: r[NAME], brand: brand(r[NAME]) })));
-  return { src: photo || drawn.get(r[PLU]), photo: !!photo, by: lib && lib.photo ? null : f && f.by, w: size.w, h: size.h, d: size.d, est: !own && !!size.est, f: lib || own ? null : f, own: !!own };
+  return { src: photo || drawn.get(r[PLU]), photo: !!photo, by: ownPhotos[r[PLU]] || lib && lib.photo ? null : f && f.by, w: size.w, h: size.h, d: size.d, est: !own && !!size.est, f: lib || own ? null : f, own: !!own };
 }
 const cm = v => (v ? `${Math.round(v * 10) / 10} cm` : 'Not known yet');
 function pictureDialog(r, stores) {
@@ -58,13 +61,26 @@ function pictureDialog(r, stores) {
       ${p.by ? `<div class="mut pd-by">Photo: <a href="${esc(p.by[1])}" target="_blank" rel="noopener">${esc(p.by[0])}</a></div>` : ''}
     </div></div>`, d => d.classList.add('wide-pd'));
 }
+// A picked photo, ready for a shelf: background cleared, empty edges off, small enough to save with the item.
+const TALL = 480; // pixels, sharp enough on a big screen
+async function cutOut(file, clear) {
+  const pic = await createImageBitmap(file), k = Math.min(1, 1400 / Math.max(pic.width, pic.height));
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k); g.drawImage(pic, 0, 0, c.width, c.height);
+  const all = g.getImageData(0, 0, c.width, c.height), plain = !clear || clearBack(all.data, c.width, c.height), b = boxOf(all.data, c.width, c.height);
+  g.putImageData(all, 0, 0);
+  const s = Math.min(1, TALL / Math.max(b.w, b.h)), o = document.createElement('canvas'), q = o.getContext('2d');
+  o.width = Math.max(1, Math.round(b.w * s)); o.height = Math.max(1, Math.round(b.h * s)); q.imageSmoothingQuality = 'high'; q.drawImage(c, b.x, b.y, b.w, b.h, 0, 0, o.width, o.height);
+  return { src: o.toDataURL('image/webp', .86), plain, small: Math.max(b.w, b.h) < 250 };
+}
 // The pages of Products. The others: js/topsell.js, js/advice.js and js/fixlist.js.
 export const itemTabs = on => `<div class="seg-tg" role="group" aria-label="Products">${[['list', '#/items', 'All products'], ['top', '#/items/top', 'Top sellers'], ['advice', '#/items/advice', 'Sales advice'], ['fix', '#/items/fix', 'Needs fixing']].map(([k, to, l]) => `<button data-nav="${to}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
 export function itemsScreen(node) {
   const stores = state().stores, names = stores.map(s => s.name.replace(/^LFM\s+/, ''));
+  const edits = can('items', EDIT);
   let rows = [], shown = [], parts = [], menu = null, tips = new Map();
-  node.innerHTML = topbar([['Home page', '#/'], ['Products']], '') + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Products']], edits ? `<button class="pill" data-gone hidden></button><button class="pill dk" data-add>${icon('plus')} Add item</button>` : '') + `
   <div class="it-top"></div>
   <div class="card items">
     <div class="it-bar">${itemTabs('list')}
@@ -79,18 +95,21 @@ export function itemsScreen(node) {
   bindNav(node, nav);
   const wrap = $('.it-wrap', node), table = $('table', node), none = $('.it-none', node);
 
-  loadItems().then(d => {
+  const load = d => {
     if (!d) { none.textContent = 'The product list is not here yet. It arrives every morning around 6 from your Google script “Products”. If it stays empty, run setupProducts there again.'; return; }
-    if (!ready || ready.d !== d) {
+    if (!ready || ready.of !== d.items) {
       const sortedRows = d.items.slice().sort((a, b) => cool(a) - cool(b) || byText(a[CAT], b[CAT]) || byText(a[SUB], b[SUB]) || byText(a[NAME], b[NAME]));
       brand = brandsOf(d.items.map(r => r[NAME]));
       const advise = advisor(d.items, d.weeks);
-      ready = { d, rows: sortedRows, tips: new Map(sortedRows.map(r => [r, stores.map((s, i) => (carries(r, i) ? null : advise(r, i)))])) };
+      ready = { of: d.items, rows: sortedRows, tips: new Map(sortedRows.map(r => [r, stores.map((s, i) => (carries(r, i) ? null : advise(r, i)))])) };
     }
     ({ rows, tips } = ready);
     drawTiles();
     draw(true);
-  }).catch(e => { none.textContent = `Could not load the product list. Check your internet, then reload the page. (${e.message})`; });
+    const b = $('[data-gone]', node), n = d.edits.filter(e => e.off).length;
+    if (b) { b.hidden = !n; b.innerHTML = `${icon('undo-2')} Removed items ${n}`; }
+  };
+  loadItems().then(load).catch(e => { none.textContent = `Could not load the product list. Check your internet, then reload the page. (${e.message})`; });
 
   // The tiles over the list: each one shows its items in the list, and a second press shows everything again.
   const few = { at: 0, go: {} }; // at: the store with the fewest items
@@ -119,6 +138,76 @@ export function itemsScreen(node) {
     const say = t && t.say !== NO && { do: `${t.say === YES ? YES : 'Maybe list it'} in ${names[t.i]}`, tone: t.say === YES ? 0 : 1, why: t.why };
     if (node.isConnected && !(d && itemPanel(d, plu, names, { stores: stores.map((_, i) => i), n: Math.min(3, Math.floor(d.months.length / 2)), who: 'all stores' }, say))) pictureDialog(r, names.filter((n, i) => carries(r, i)));
   }
+
+  // ---------- adding, changing and removing ----------
+  // Saved for everybody first, then shown here and on the planograms.
+  async function keep(e, say) {
+    const d = await loadItems(), edit = { ...e, at: new Date().toISOString() };
+    await saveEdit(edit);
+    d.edits = [...d.edits.filter(x => x.plu !== e.plu), edit];
+    useList(lay(d)); drawn.delete(e.plu);
+    if (node.isConnected) { load(d); toast(say); }
+  }
+  const tryIt = async (btn, err, work, close) => { btn.disabled = true; err.textContent = ''; try { await work(); close(); return true; } catch (x) { btn.disabled = false; err.textContent = `Not saved. Check your internet and try again. ${x.message || ''}`; } };
+
+  // Without a PLU: a new item. An item from the sales list keeps its name and category: those come from there every day.
+  async function editItem(plu) {
+    const d = await loadItems(), had = plu ? d.edits.find(e => e.plu === plu) || { plu } : {}, r = plu && rows.find(x => x[PLU] === plu);
+    const own = !plu || !!had.name && !d.sent.some(x => x[PLU] === plu), v = own ? { stores: stores.map(() => true), ...had } : { name: r[NAME], cat: r[CAT], sub: r[SUB] };
+    const all = c => [...new Set(d.sent.map(x => x[c]).filter(Boolean))].sort(byText), subs = cat => [...new Set(d.sent.filter(x => x[CAT] === cat).map(x => x[SUB]).filter(Boolean))].sort(byText);
+    const opts = (l, on) => `<option value="">Choose</option>${[...new Set([...l, ...(on ? [on] : [])])].map(o => `<option${o === on ? ' selected' : ''}>${esc(o)}</option>`).join('')}`, off = own ? '' : ' disabled';
+    const f = (id, l, input, small = '') => `<label class="pr-f" for="ie-${id}"><span>${l}</span>${input}${small ? `<small>${small}</small>` : ''}</label>`;
+    let photo = had.photo || '', file = null;
+    dialog(`<h2>${plu ? 'Change item' : 'Add item'}</h2><p class="mut">${own ? 'The item goes on the products list for everyone, and can be put on the planograms of every store.' : 'This item comes from your sales list, so its name and category are changed there. Here you can give it a photo or remove it.'}</p><form novalidate>
+      <div class="ie"><div class="ie-pic"><div class="ie-see"></div><input type="file" id="ie-file" accept="image/*" hidden><button type="button" class="pill flat sm" data-pick>${icon('image')} <span></span></button><label class="ie-clr" hidden><input type="checkbox" checked> Clear the background</label><p class="mut" role="status"></p></div>
+      <div><div class="pr-new">${f('plu', 'PLU or barcode', `<input class="field" id="ie-plu" inputmode="numeric" maxlength="16" autocomplete="off" value="${esc(plu || '')}"${plu ? ' disabled' : ''}>`)}${f('name', 'Name, with the pack size', `<input class="field" id="ie-name" maxlength="120" autocomplete="off" placeholder="Silk Oat Milk (1.75 L)" value="${esc(v.name || '')}"${off}>`)}
+      ${f('cat', 'Main category', `<select class="field" id="ie-cat"${off}>${opts(all(CAT), v.cat)}</select>`)}${f('sub', 'Subcategory', `<select class="field" id="ie-sub"${off}>${opts(subs(v.cat), v.sub)}</select>`)}</div>
+      ${own ? `<fieldset class="ie-st"><legend>Stores that carry it</legend>${names.map((n, i) => `<label><input type="checkbox" id="ie-store${i || ''}"${v.stores[i] ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</fieldset>` : ''}</div></div>
+      <p class="pr-err" role="alert"></p><div class="foot">${plu ? `<button type="button" class="pill danger" data-del>${icon('trash-2')} Remove item</button>` : '<span></span>'}<span class="row"><button type="button" class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>${icon(plu ? 'save' : 'plus')} ${plu ? 'Save' : 'Add item'}</button></span></div></form>`, (dlg, close) => {
+      dlg.classList.add('ie-dlg');
+      const at = id => $('#ie-' + id, dlg), err = $('.pr-err', dlg), go = $('[data-go]', dlg), del = $('[data-del]', dlg), say = $('.ie-pic p', dlg), clr = $('.ie-clr', dlg);
+      const see = () => {
+        const now = photo || (r ? pictureOf(r).src : '');
+        $('.ie-see', dlg).innerHTML = now ? `<img src="${now}" alt="The photo as it will be on the shelf">` : '<span class="mut">No photo yet. A plain pack with the name on it is drawn.</span>';
+        $('[data-pick] span', dlg).textContent = photo ? 'Another photo' : 'Add a photo';
+      };
+      const clean = async () => {
+        say.textContent = 'Working on the photo…'; go.disabled = true;
+        try { const p = await cutOut(file, $('input', clr).checked); photo = p.src; say.textContent = [p.plain ? '' : "The background isn't plain, so it was not cleared. Take the photo on a white sheet, or keep it like this.", p.small ? 'This photo is small, so it can look blurry on the shelf.' : ''].filter(Boolean).join(' '); clr.hidden = false; }
+        catch (x) { say.textContent = 'This file could not be opened as a picture. Try a JPG or PNG.'; }
+        go.disabled = false; see();
+      };
+      see();
+      $('[data-pick]', dlg).addEventListener('click', () => at('file').click());
+      at('file').addEventListener('change', e => { if (e.target.files[0]) { file = e.target.files[0]; $('input', clr).checked = true; clean(); } });
+      $('input', clr).addEventListener('change', clean);
+      at('cat').addEventListener('change', () => { at('sub').innerHTML = opts(subs(at('cat').value)); });
+      $('[data-x]', dlg).addEventListener('click', close);
+      if (del) del.addEventListener('click', () => {
+        if (!del.dataset.sure) { del.dataset.sure = 1; del.lastChild.textContent = ' Press again to remove it'; err.textContent = 'It goes off the list for every store. Shelves it is on now keep it, and Removed items brings it back.'; return; }
+        tryIt(del, err, () => keep({ ...had, plu, label: v.name, off: true }, `${v.name} is removed. Removed items brings it back.`), close);
+      });
+      $('form', dlg).addEventListener('submit', async e => {
+        e.preventDefault(); if (go.disabled) return;
+        let item = { ...had, plu, photo };
+        if (own) {
+          const got = checkItem({ plu: at('plu').value, name: at('name').value, cat: at('cat').value, sub: at('sub').value, stores: $$('.ie-st input', dlg).map(x => x.checked) }, d.items, d.edits, !plu);
+          if (got.error) { err.textContent = got.error; at(got.field).focus(); return; }
+          item = { ...item, ...got.item };
+        }
+        const done = await tryIt(go, err, () => keep(item, plu ? 'Saved' : `${item.name} is added`), close);
+        if (!plu && done && node.isConnected) { clear('all'); $('#it-q', node).value = view.q = item.plu; draw(); }
+      });
+      if (!plu) at('plu').focus();
+    });
+  }
+  async function showGone() {
+    const d = await loadItems(), gone = d.edits.filter(e => e.off).sort((a, b) => b.at.localeCompare(a.at));
+    dialog(`<h2>Removed items</h2><p class="mut">These are not offered on the planograms any more. Sales reports still count what they sold.</p><div class="ie-gone">${gone.map(e => `<div><span><b>${esc(e.label || e.name)}</b> <span class="mut">PLU ${esc(e.plu)}</span></span><button class="pill flat sm" data-back="${esc(e.plu)}">${icon('undo-2')} Bring back</button></div>`).join('')}</div><p class="pr-err" role="alert"></p>`, (dlg, close) => {
+      $$('[data-back]', dlg).forEach(b => b.addEventListener('click', () => { const e = gone.find(x => x.plu === b.dataset.back); tryIt(b, $('.pr-err', dlg), () => keep({ ...e, off: false }, `${e.label || e.name} is back`), close); }));
+    });
+  }
+  if (edits) { $('[data-add]', node).addEventListener('click', () => rows.length && editItem()); $('[data-gone]', node).addEventListener('click', showGone); }
 
   // The suggestions that matter now: for the stores picked in "Not carried by", else for every store without the item.
   const tipsOf = r => { const only = picked('no'); return tips.get(r).map((t, i) => t && (!only.length || only.includes(i)) ? { ...t, i } : null).filter(Boolean); };
@@ -185,7 +274,7 @@ export function itemsScreen(node) {
     return add.length;
   }
   function lines(i) {
-    return shown.slice(i * PAGE, (i + 1) * PAGE).map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1"><button data-item="${esc(r[PLU])}">${esc(r[NAME])}</button></td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
+    return shown.slice(i * PAGE, (i + 1) * PAGE).map(r => `<tr><td class="pic"><button data-pic="${esc(r[PLU])}" title="See the picture" aria-label="Picture of ${esc(r[NAME])}"><img src="${pictureOf(r).src}" alt="" loading="lazy" decoding="async"></button></td><td class="c1"><button data-item="${esc(r[PLU])}">${esc(r[NAME])}</button>${edits ? `<button class="it-ed" data-edit="${esc(r[PLU])}" title="Change or remove this item" aria-label="Change or remove ${esc(r[NAME])}">${icon('pencil')}</button>` : ''}</td><td class="c0">${esc(r[PLU])}</td><td class="c2">${esc(r[CAT])}</td><td class="c3">${esc(r[SUB])}</td>${
       stores.map((s, i) => (carries(r, i) ? `<td class="st yes" aria-label="Carried">${icon('check')}</td>` : '<td class="st no" aria-label="Not carried">–</td>')).join('')}<td class="sug">${tipCell(r)}</td></tr>`).join('');
   }
   // Every filter that is on: [key, its heading, what it is set to]. The key goes to clear().
@@ -232,6 +321,8 @@ export function itemsScreen(node) {
     if (off) { clear(off.dataset.off); return; }
     const pic = e.target.closest('[data-pic]');
     if (pic) { closeMenu(); const r = rows.find(x => x[PLU] === pic.dataset.pic); if (r) pictureDialog(r, names.filter((n, i) => carries(r, i))); return; }
+    const ed = e.target.closest('[data-edit]');
+    if (ed) { closeMenu(); editItem(ed.dataset.edit); return; }
     const row = e.target.closest('.it-wrap tbody tr'), item = row && $('[data-item]', row);
     if (item && !String(getSelection())) { closeMenu(); openItem(item.dataset.item); return; } // not while copying a PLU
     const h = e.target.closest('[data-h]');

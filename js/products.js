@@ -1,6 +1,8 @@
 // One place for product data: data/library.json (name, photo, size), plus the sizes staff type on the site.
 // Planograms and endcaps both read from here, so a change to a product shows on both.
 
+import { ownPhotos } from './listedit.js';
+
 let BY_PLU = {}, BY_ID = {}, BY_SHORT = {}; // short: the PLU without its last (check) digit
 let sizes = {}; // product key -> { w, h, d, was } typed by staff. was = the library's size at that moment.
 
@@ -14,7 +16,8 @@ export function setLibrary(list) {
 let facts = { items: {}, sources: [] };
 export function setFacts(f) { facts = f; }
 export function factsOf(plu) {
-  const r = facts.items[plu];
+  const r = facts.items[plu], own = ownPhotos[plu];
+  if (own) return { ...(r ? { w: r[0], h: r[1], d: r[2], how: r[3], source: facts.sources[r[5]] || null } : {}), photo: own, front: true, by: null };
   return r ? { w: r[0], h: r[1], d: r[2], how: r[3], photo: r[4] ? `img/goods/${plu}.webp` : null, front: r[4] === 1, source: facts.sources[r[5]] || null, by: r[4] && facts.photos && facts.photos[r[6]] || null } : null;
 }
 let loading = null;
