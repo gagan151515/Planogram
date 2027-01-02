@@ -98,15 +98,16 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .sp-a.r span{padding-left:60px;background:var(--acc);color:#fff;clip-path:polygon(0 0,91% 0,100% 50%,91% 100%,0 100%)}.sp-a.r .sg{fill:#fff}
 .sp-a.l span{flex-direction:row-reverse;padding-right:60px;background:#faf5ea;color:var(--acc-deep);clip-path:polygon(9% 0,100% 0,100% 100%,9% 100%,0 50%)}
 .sp-a.r:is(:hover,:focus-visible){transform:translateX(10px)}.sp-a.l:is(:hover,:focus-visible){transform:translateX(-10px)}.sp-a.r:is(:hover,:focus-visible) span{background:var(--acc-deep)}.sp-a.l:is(:hover,:focus-visible) span{background:#fff}.sp-a:focus-visible span{text-decoration:underline;text-underline-offset:6px}
-.screen.plans{overflow:auto;padding:84px 24px 24px}
-.pl-sum{border-radius:26px;padding:20px 28px 18px}.pl-sum h1,.ib h1{font-size:40px;letter-spacing:-.6px;color:var(--acc)}
+/* all stores fit on one screen: the floor plans take the height that is left. Only a very low window scrolls */
+.screen.plans{overflow:auto;padding:84px 24px 20px;display:flex;flex-direction:column}
+.pl-sum{flex:none;border-radius:26px;padding:20px 28px 18px}.pl-sum h1,.ib h1{font-size:40px;letter-spacing:-.6px;color:var(--acc)}
 .pl-bars{display:flex;gap:14px;margin-top:16px;font-size:14px;color:var(--mut)}.pl-bars>div{flex:1;min-width:0}.pl-bars .bar{display:block;width:100%;height:12px;border-radius:9px;margin-bottom:8px;background:#eee4d8}.pl-bars .bar i{border-radius:9px;background:var(--acc)}
-.stores{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.store-card{border-radius:26px;padding:12px;cursor:pointer;transition:box-shadow .2s ease,transform .16s var(--out),scale .16s var(--out)}
+.stores{flex:1;margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(150px,1fr);gap:16px}
+.store-card{display:flex;flex-direction:column;min-height:0;border-radius:26px;padding:12px;cursor:pointer;transition:box-shadow .2s ease,transform .16s var(--out),scale .16s var(--out)}
 .store-card:hover{box-shadow:0 0 0 2px var(--acc),var(--shadow)}
-.store-card .thumb{background:#f4efe5;border-radius:18px;padding:6px}
-.store-card .thumb svg{display:block;width:100%;height:170px}
-.store-card .ft{display:flex;align-items:center;gap:14px;padding:12px 8px 4px}
+.store-card .thumb{position:relative;flex:1;min-height:0;background:#f4efe5;border-radius:18px}
+.store-card .thumb svg{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
+.store-card .ft{flex:none;display:flex;align-items:center;gap:14px;padding:12px 8px 4px}
 .store-card .ft>.ic{color:var(--acc);transition:transform .2s var(--out)}.store-card:hover .ft>.ic{transform:translateX(3px)}
 .store-card .tx{flex:1;min-width:0;font-size:14px}
 .store-card .nl{display:flex;align-items:flex-start}
@@ -289,8 +290,9 @@ textarea.field{min-height:110px;font-family:'Geist Mono',monospace;font-size:12p
   .spinner,.pill.spin .ic-refresh-cw{animation:ic-turn 1.6s linear infinite!important}
   :is(button,.chip,.store-card):active{scale:none!important;transform:none!important}
 }
-@media (max-width:1250px){
-  .stores{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-height:860px){
+  .pl-sum{padding:12px 24px}.pl-sum>.mut{display:none}.pl-sum h1{font-size:30px}.pl-bars{margin-top:10px}.pl-bars .bar{height:9px;margin-bottom:5px}
+  .store-card{padding:10px}.store-card .ft{padding:8px 6px 0}.store-card .nm{font-size:20px}.ring{width:50px}.ring b{font-size:13px}
 }
 
 /* Lucide icons + light motion, in the spirit of "Icons in motion" */
@@ -1341,7 +1343,7 @@ button.ds-t:hover{transform:translateY(-3px);box-shadow:0 18px 34px -18px rgba(7
 .ds-um{display:flex;gap:6px;align-items:flex-end;height:132px;font-variant-numeric:tabular-nums}.ds-um div{flex:1;min-width:0;text-align:center;font-size:11.5px;color:var(--mut)}.ds-um small{font-size:11.5px}.ds-um i{display:block;border-radius:8px;margin:3px 0;background:repeating-linear-gradient(-45deg,#dfb1a8 0 2px,#fbf0ed 2px 7px)}.ds-um .on i{background:var(--acc)}.ds-um b{font-weight:400}
 /* the tiles over the products list */
 .it-top{position:absolute;left:24px;right:24px;top:84px}.it-top:not(:empty)+.card.items{top:212px}.it-wrap tbody tr:has([data-item]){cursor:pointer}.it-wrap [data-item]{text-align:left;font:inherit}.it-wrap tr:hover [data-item]{color:var(--acc)}
-@media (max-height:760px){.it-top :is(small,.ds-mb,.ds-sp,.ds-rg){display:none}.it-top .ds-t{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px}.it-top .ds-in{margin:0}.it-top [data-v]{font-size:22px}.it-top:not(:empty)+.card.items{top:146px}}
+@media (max-height:860px){.it-top :is(small,.ds-mb,.ds-sp,.ds-rg){display:none}.it-top .ds-t{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px}.it-top .ds-in{margin:0}.it-top [data-v]{font-size:22px}.it-top:not(:empty)+.card.items{top:146px}}
 @media (max-width:1100px){.it-top{display:none}.it-top:not(:empty)+.card.items{top:84px}.ds-ts,.ds-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.ds-list{grid-template-columns:minmax(0,1fr)}}
 .rp-tiles{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:12px;font-size:13px}.rp-tiles b{display:block;font-size:20px;font-weight:600;letter-spacing:-.6px;line-height:1.2;font-variant-numeric:tabular-nums}.rp-tiles small{font-size:13px}
