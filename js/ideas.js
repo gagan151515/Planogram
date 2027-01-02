@@ -38,7 +38,13 @@ const START = [
   ['Sales heat map for each store', 'A Heat map button on the store map colours every shelf section, from light (sells the least) to dark red (sells the most). It uses the sales of the last 2 months for each foot of shelf, so a long shelf doesn\'t look better just for being long. Point at a section to see its sales and best sellers, or click it to open the shelf. The numbers come from the monthly sales file. It can\'t show where shoppers walk, or profit, and sections with no products placed stay grey. The demo is built and can go live any time.', 7],
   ['Cooler endcaps: rank drinks by items sold', 'Auto-fill puts the items with the highest sales $ first, so on a cooler endcap 12-packs and big juice jugs come before single cans. Near the cashiers people grab singles, so there the items that sell the most pieces would go first.', 30],
   ['Pitt Meadows Dairy & drinks cooler: a planogram to raise sales', 'Put the cooler in an order that helps shoppers buy more. Suggested order, left to right if shoppers come from the meat side: chilled drinks, yogurt, cheese and dips, eggs, butter and sour cream, cream and creamers, then milk and plant-based milk. If they come from the checkout side, turn the order around. How many sections each one gets comes from the store\'s sales. Still to answer: do shoppers reach this cooler from the meat side or the checkout side?'],
+  ['User types: who can see what', 'A Users page that only the owner sees. Press Add a person, type their email and a first password, pick their type, and they can log in right away. Planner: planograms and endcaps to work on, products and sales reports to look at. Grocery team: products and sales reports. Produce team: only Produce Live Price. Store manager: looks at the planograms of their own store, without sales and without changing anything. Any line can be changed for one person. People who log in today keep full access until they are changed. Needs a one-time setup in Supabase. The figures in the pictures are made up.', 7],
 ];
+// Pictures anyone may see (made-up figures), by idea. The others are locked, see showPics.
+const OPEN = {
+  i25: [['users-7-add.webp', 'Video: add a person', 'users-add.mp4'], ['users-1-owner.webp', 'Owner'], ['users-2-planner.webp', 'Planner'], ['users-3-grocery-team.webp', 'Grocery team'], ['users-4-produce-team.webp', 'Produce team'], ['users-5-store-manager-map.webp', 'Store manager'], ['users-6-store-manager-shelf.webp', 'Store manager, one aisle']]
+    .map(([file, label, video]) => ({ file, label, video })),
+};
 // The measuring page to print, under its idea.
 const MEASURE = '<div class="id-pics"><a href="print/measuring-page.pdf" target="_blank" rel="noopener"><img src="img/measuring-page.webp" alt="A bag of coffee standing on the measuring page">Open the page to print</a></div>';
 const seed = () => START.map(([title, note, d], i) => ({ id: 'i' + (i + 1), title, note, remind: d ? inDays(d) : '', done: false, added: localDay() }));
@@ -48,7 +54,7 @@ export function ideas() {
   let changed = !S.ideas;
   if (changed) S.ideas = seed();
   // Lists saved before these ideas existed get each one once. The mark keeps it away after someone deletes it.
-  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20'], ['ideaCategories', 'i21'], ['ideaHeat', 'i22'], ['ideaEndUnits', 'i23'], ['ideaPittCooler', 'i24']]) {
+  for (const [mark, id] of [['ideaShelves', 'i13'], ['ideaDrive', 'i14'], ['ideaGoogle', 'i15'], ['ideaPlant', 'i16'], ['ideaMonths', 'i17'], ['ideaMeasure', 'i18'], ['ideaServer', 'i19'], ['ideaOdoo', 'i20'], ['ideaCategories', 'i21'], ['ideaHeat', 'i22'], ['ideaEndUnits', 'i23'], ['ideaPittCooler', 'i24'], ['ideaUsers', 'i25']]) {
     if (S.settings[mark]) continue;
     if (!S.ideas.some(x => x.id === id)) S.ideas.push(seed().find(x => x.id === id));
     S.settings[mark] = changed = true;
@@ -65,14 +71,15 @@ export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remin
 
 // Pictures under an idea. They may show sales figures, so they sit locked in layouts/photos/<set>/ like the store photos;
 // the key comes with a link and is saved on the idea (x.pics = "<set>.<key>"). A picture with `video` opens that video.
-async function showPics(box, code) {
+async function showPics(box, code, open) {
+  const at = (file, type) => open ? `img/ideas/${file}` : picUrl(code, file, type);
   try {
-    const { pics } = (await loadPics(code))[0], urls = await Promise.all(pics.map(p => picUrl(code, p.file)));
+    const pics = open || (await loadPics(code))[0].pics, urls = await Promise.all(pics.map(p => at(p.file)));
     box.innerHTML = pics.map((p, i) => `<button data-pic="${i}" title="Open it bigger"><img src="${urls[i]}" alt=""><span>${esc(p.label)}</span></button>`).join('');
     $$('[data-pic]', box).forEach((b, i) => b.addEventListener('click', async () => {
       const { label, video } = pics[i];
       let url = urls[i];
-      if (video) try { b.disabled = true; url = await picUrl(code, video, 'video/mp4'); } catch (e) { toast('The video could not be loaded. Try again.', 'ac'); return; } finally { b.disabled = false; }
+      if (video) try { b.disabled = true; url = await at(video, 'video/mp4'); } catch (e) { toast('The video could not be loaded. Try again.', 'ac'); return; } finally { b.disabled = false; }
       if (!b.isConnected) return;
       dialog(`<div class="lay-h"><h2>${esc(label)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div>${video ? `<video class="lay-pic-big" src="${url}" controls autoplay muted playsinline></video>` : `<img class="lay-pic-big" src="${url}" alt="${esc(label)}">`}`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); });
     }));
@@ -142,10 +149,10 @@ export function ideasScreen(node, route = {}) {
     <label class="t">Note<textarea class="field" data-ed="note" rows="6">${esc(x.note || '')}</textarea></label>
     <div class="ib-two"><label class="t">Column<select class="field" data-to>${COLS.map(([k, name]) => `<option value="${k}"${colOf(x, localDay()) === k ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
     <label class="t">Remind me on<input class="field" type="date" data-rem value="${esc(x.remind || '')}"></label></div>
-    ${x.pics ? '<div class="id-pics"></div>' : x.id === 'i18' ? MEASURE : ''}
+    ${x.pics || OPEN[x.id] ? '<div class="id-pics"></div>' : x.id === 'i18' ? MEASURE : ''}
     <div class="ib-ft"><button class="pill danger" data-del>${icon('trash-2')} Delete</button><button class="pill ac" data-x>Done</button></div>`, (d, close) => {
     d.classList.add('ib-dlg');
-    if (x.pics) showPics($('.id-pics', d), x.pics);
+    if (x.pics || OPEN[x.id]) showPics($('.id-pics', d), x.pics, OPEN[x.id]);
     $$('[data-x]', d).forEach(b => b.addEventListener('click', close));
     $$('[data-ed]', d).forEach(ed => ed.addEventListener('input', () => {
       const v = ed.value.trim(), card = $(`[data-id="${CSS.escape(x.id)}"]`, node);
