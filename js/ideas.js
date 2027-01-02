@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 // Future ideas: things we agreed to bring in later, so they aren't forgotten.
-// Each idea can have a "remind me" date; when it comes, the card turns red
-// and the home page shows a badge. Saved with the rest of the planogram data (shared).
+// Each idea can have a "remind me" date; when it comes, the card turns red.
+// Saved with the rest of the planogram data (shared).
 import { state, persist } from './data.js';
 import { esc, $, $$, toast, dialog, localDay } from './util.js';
 import { loadPics, picUrl, ownCode } from './sitepics.js';
@@ -67,7 +67,6 @@ export function ideas() {
   if (changed) persist();
   return S.ideas;
 }
-export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= localDay()).length;
 
 // Pictures under an idea. They may show sales figures, so they sit locked in layouts/photos/<set>/ like the store photos;
 // the key comes with a link and is saved on the idea (x.pics = "<set>.<key>"). A picture with `video` opens that video.

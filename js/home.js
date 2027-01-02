@@ -1,13 +1,11 @@
 import { icon } from './icons.js';
 import { state, storeFill, persist, findStore } from './data.js';
 import { remote, userEmail, signOut, flush, unsaved } from './storage.js';
-import { loadItems } from './sales.js';
 import { floorMap } from './floormap.js';
 import { esc, $, $$, toast, dialog } from './util.js';
 import { loadPics } from './sitepics.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
-import { dueCount } from './ideas.js';
 import { homeSearch } from './homesearch.js';
 
 // Put the photos from a link on their stores, then say so.
@@ -42,10 +40,9 @@ async function refresh(btn) {
 
 export function homeScreen(node, route = {}) {
   node.classList.add('home', 'front');
-  node.innerHTML = topbar([['Home page']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button><a class="pill" href="#/ideas" data-nav="#/ideas" title="Things we agreed to bring in later">${icon('flask-conical')} Future ideas${dueCount() ? `<span class="badge">${dueCount()} due</span>` : ''}</a><a class="pill" href="#/items" data-nav="#/items" title="Every item by PLU, and which stores carry it">${icon('shopping-bag')} <span>Products<span data-count></span></span></a>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
+  node.innerHTML = topbar([['Home page']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
   const search = homeSearch(node);
   bindNav(node, nav);
-  loadItems().then(d => { if (d) $('[data-count]', node).textContent = ` · ${d.items.length.toLocaleString()}`; }).catch(() => { /* the button works without its count */ });
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
   so && so.addEventListener('click', async () => { await flush(); if (unsaved()) { toast('Not signed out: your last change is not saved yet. Check your internet and try again.', 'ac'); return; } await signOut(); location.reload(); });
