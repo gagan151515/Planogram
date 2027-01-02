@@ -78,19 +78,17 @@ a.pill{text-decoration:none}
 h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 
 /* home */
-/* the valley drawing stays at the foot of the page, behind the receipt */
-.screen.home{overflow:auto;padding:34px 80px 0;background:url(../img/home-valley.svg) no-repeat bottom/100% auto}
-/* home page: a receipt that prints out of the search bar (js/homesearch.js) */
-.rc{width:600px;margin:-35px auto 0;padding-bottom:10px;clip-path:inset(0 -60px -40px);transform-origin:50% 0;animation:rc-sway 4.2s ease-in-out infinite alternate}.rc:hover,.rc:focus-within{animation-play-state:paused}
-.rc-w{filter:drop-shadow(0 16px 18px rgba(40,10,0,.3))}.rc.new .rc-w{animation:rc-print 1.7s steps(24) backwards}
-.rc-p{padding:54px 44px 32px;background:linear-gradient(90deg,#ebe2cf,#fffaf0 7%,#fffaf0 92%,#e9dfcb);mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/25px 100%}
-.rc h1{font-size:31px;line-height:1.1;color:var(--acc);text-align:center}.rc time{display:block;margin:7px 0 12px;padding-bottom:13px;border-bottom:2px dashed #b98f83;text-align:center;font:500 14px 'Geist Mono',monospace;color:var(--mut)}
-.rc a{position:relative;display:grid;grid-template-columns:44px 1fr auto;align-items:center;height:clamp(50px,8.7vh,78px);outline:0;color:var(--ink);text-decoration:none;transition:color .15s}.rc a>*{position:relative}
-.rc a::before{content:"";position:absolute;inset:3px -16px;background:var(--acc);transform:scaleX(0);transform-origin:0 50%;transition:transform .28s var(--out)}
-.rc a .ic{width:25px;height:25px}.rc :is(a .ic,em){color:var(--acc);transition:color .15s}.rc b{display:block;font:400 clamp(24px,3.5vh,31px)/1.1 Gloock}.rc small{display:block;margin-top:4px;font:500 13.5px 'Geist Mono',monospace;color:var(--mut);transition:color .15s}.rc em{font:500 19px 'Geist Mono',monospace}
-.rc a:is(:hover,:focus-visible)::before{transform:none}.rc a:is(:hover,:focus-visible),.rc a:is(:hover,:focus-visible) :is(small,em,.ic){color:#fffaf0}
-.rc-b{display:flex;justify-content:center;gap:3px;height:clamp(24px,5vh,46px);margin-top:12px}.rc-b i{background:var(--acc)}
-@keyframes rc-sway{from{transform:rotate(-.3deg)}to{transform:rotate(.3deg)}}@keyframes rc-print{from{transform:translateY(-100%)}}
+.screen.home{overflow:hidden;padding:34px 80px 0;background:#f3ead9}
+/* home page: a cut onion that grows from the foot of the page, one ring for each section (js/homesearch.js). --u is one unit of the drawing, so it always fits under the search bar. */
+.onion{--u:calc((100vh - 128px)/745);position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.onion>*{position:absolute;left:calc(50% - var(--r)*var(--u));bottom:calc((-30 - var(--r))*var(--u));width:calc(var(--r)*2*var(--u));aspect-ratio:1;border-radius:50%;background:#fff8ec;box-shadow:inset 0 0 0 calc(7*var(--u)) #7a2222,inset 0 0 0 calc(26*var(--u)) #e7b7a2}
+.onion a{outline:0;color:#6b1d1d;pointer-events:auto;transition:background .2s,box-shadow .2s,color .2s,transform .3s var(--out)}.onion a:first-child{filter:drop-shadow(0 0 24px rgba(70,20,10,.22))}
+.onion i{--r:110;background:#e7b7a2}
+.onion a:is(:hover,:focus-visible){background:var(--acc);box-shadow:inset 0 0 0 calc(7*var(--u)) var(--acc),inset 0 0 0 calc(26*var(--u)) var(--acc);color:#fff8ec;transform:scale(1.012)}
+.onion svg{display:block;width:100%;height:100%;will-change:transform;animation:on-turn 130s linear infinite}.onion a:nth-child(even) svg{animation-direction:reverse}
+.onion path{fill:none}.onion circle{fill:none;stroke:currentColor;stroke-width:2;opacity:.17}.onion text{font-family:Gloock;fill:currentColor;text-anchor:middle}
+.onion.new>*{animation:on-grow .75s var(--out) backwards calc((5 - var(--i,5))*.1s)}
+@keyframes on-turn{to{transform:rotate(1turn)}}@keyframes on-grow{from{transform:scale(0)}}
 .hs{position:relative;z-index:10;width:min(700px,100%);margin:0 auto}
 .hs-in{display:flex;align-items:center;gap:10px;height:70px;padding:0 9px 0 30px;background:linear-gradient(100deg,#6c4d44,#742c26 52%,#a8452a);color:#fff;border-radius:99px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),0 24px 44px -20px rgba(60,20,10,.6)}
 .hs-in:focus-within{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5),0 24px 44px -20px rgba(60,20,10,.6)}
