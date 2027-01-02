@@ -19,6 +19,7 @@ import { copyScreen } from './copyplan.js';
 import { pricesScreen } from './prices.js';
 import { reportsScreen } from './reports.js';
 import { addRail, markRail } from './rail.js';
+import { silk } from './silk.js';
 
 const app = $('#app');
 let current = null;      // { node, api, route }
@@ -176,27 +177,33 @@ async function signInGate(msg) {
   if (!remote) return;
   if (await currentUser() && await staffOrSignOut(msg)) return;
   msg.remove();
-  const box = el(`<div class="ov" style="background:none;animation:none"><form class="dlg card" style="width:400px" autocomplete="on">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">${icon('store')}<h2>Planogram</h2></div>
-    <div class="mut" style="margin-bottom:16px">Sign in with the email and password you were given.</div>
-    <label><div class="mut" style="font-size:13px">Email</div><input class="field" id="si-email" type="email" autocomplete="username" required style="margin:4px 0 12px"></label>
-    <label><div class="mut" style="font-size:13px">Password</div><input class="field" id="si-pw" type="password" autocomplete="current-password" required style="margin-top:4px"></label>
-    <div class="si-err" style="color:var(--red);font-size:14px;margin-top:10px;min-height:20px"></div>
-    <button class="pill ac" type="submit" style="width:100%;justify-content:center;margin-top:6px">Sign in</button>
+  const box = el(`<div class="si"><canvas aria-hidden="true"></canvas><form autocomplete="on" aria-label="Sign in">
+    <img src="img/lfm-logo.png" width="84" height="69" alt="Langley Farm Market">
+    <div class="si-f"><input id="si-email" type="email" autocomplete="username" required placeholder=" "><label for="si-email">Email</label></div>
+    <div class="si-f"><input id="si-pw" type="password" autocomplete="current-password" required placeholder=" "><label for="si-pw">Password</label><button type="button" class="si-eye" aria-label="Show password" aria-pressed="false">${icon('eye')}${icon('eye-off')}</button></div>
+    <div class="si-err" role="alert"></div>
+    <button class="si-go" type="submit"><span>Sign in</span>${icon('arrow-right')}</button>
+    <p>No password yet? Ask the owner to add you.</p>
   </form></div>`);
   document.body.appendChild(box);
+  silk($('canvas', box));
+  $('.si-eye', box).addEventListener('click', e => {
+    const show = $('#si-pw', box).type === 'password';
+    $('#si-pw', box).type = show ? 'text' : 'password';
+    e.currentTarget.setAttribute('aria-pressed', show);
+  });
   $('#si-email', box).focus();
   await new Promise(resolve => {
     $('form', box).addEventListener('submit', async e => {
       e.preventDefault();
-      const err = $('.si-err', box), btn = $('button', box);
-      err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
+      const err = $('.si-err', box), btn = $('.si-go', box), word = $('span', btn);
+      err.textContent = ''; btn.disabled = true; word.textContent = 'Signing in…';
       try {
         await signIn($('#si-email', box).value, $('#si-pw', box).value);
         if (await staffOrSignOut(null)) { box.remove(); resolve(); return; }
         err.textContent = 'This email is not on the staff list yet. Ask the owner to add it.';
       } catch (x) { err.textContent = /invalid/i.test(x.message) ? 'Wrong email or password.' : 'Could not sign in. Check your internet and try again. ' + x.message; }
-      btn.disabled = false; btn.textContent = 'Sign in';
+      btn.disabled = false; word.textContent = 'Sign in';
     });
   });
   document.body.appendChild(el('<div class="loading">Loading layouts…</div>'));
