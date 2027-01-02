@@ -50,8 +50,8 @@ export function homeSearch(node) {
     if (all.length > few.length) hits.push({ g: 'Items', ic: 'list', name: `See all ${all.length.toLocaleString()} in Products`, go: () => { showItems(q); nav('#/items'); } });
     produce.filter(i => words.every(w => plain(`${i.name} ${i.plu}`).includes(w))).slice(0, 3)
       .forEach(i => hits.push({ g: 'Produce prices', ic: 'apple-tag', name: i.name, sub: `PLU ${i.plu}`, side: 'Produce Live Price', go: () => { showPrices({ q: i.plu }); nav('#/prices'); } }));
-    if (all.length) hits.push({ g: 'More about it', ic: 'planogram', name: `Find “${q}” on the shelves of a store`, side: 'Planogram', go: () => openShelves(q) },
-      { g: 'More about it', ic: 'chart-column', name: `How “${q}” is selling`, side: 'Sales reports', go: () => { showReport('best', q); nav('#/reports'); } });
+    if (all.length) hits.push({ g: 'More about it', ic: 'layout-grid', name: `Find “${q}” on the shelves of a store`, side: 'Planogram', go: () => openShelves(q) },
+      { g: 'More about it', ic: 'trending-up', name: `How “${q}” is selling`, side: 'Sales reports', go: () => { showReport('best', q); nav('#/reports'); } });
     draw();
   }
   function draw() {
@@ -71,8 +71,8 @@ export function homeSearch(node) {
     const places = stores.flatMap(s => { const l = spotsOf(s, widthOf).filter(x => P[x.id] && String(P[x.id].plu) === r[0]); return l.length ? [{ s, id: l[0].id, text: l[0].where + (l.length > 1 ? ` and ${l.length - 1} more` : '') }] : []; });
     const sold = r[4].map(v => v / weeks), top = Math.max(...sold), n = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en');
     open(`<div class="hs-one"><div class="hs-pic"><img src="${esc(pictureOf(r.slice(0, 4)).src)}" alt=""></div><div>${back}<h2>${esc(r[1])}</h2><div class="mut">PLU ${esc(r[0])}, ${esc(r[3] || r[2])}</div>
-      ${places.map((w, i) => `<button class="hs-at" data-w="${i}">${icon('planogram')}<span><b>${esc(w.s.name)}</b><small>${esc(w.text)}</small></span><em>Show on map ${arrow}</em></button>`).join('') || '<p class="mut">Not on the shelves of any store plan yet.</p>'}
-      <button class="hs-at" data-plu="${esc(r[0])}">${icon('shopping-bag')}<span><b>Products</b><small>Stores, category and size</small></span><em>Open ${arrow}</em></button></div>
+      ${places.map((w, i) => `<button class="hs-at" data-w="${i}">${icon('layout-grid')}<span><b>${esc(w.s.name)}</b><small>${esc(w.text)}</small></span><em>Show on map ${arrow}</em></button>`).join('') || '<p class="mut">Not on the shelves of any store plan yet.</p>'}
+      <button class="hs-at" data-plu="${esc(r[0])}">${icon('shopping-basket')}<span><b>Products</b><small>Stores, category and size</small></span><em>Open ${arrow}</em></button></div>
       <div class="hs-sold"><h3>Sold a week</h3>${stores.map((s, i) => `<div><span>${esc(short(s))}</span><b>${sold[i] > 0 ? n(sold[i]) : 'not carried'}</b><i><u style="width:${Math.max(0, sold[i] / top * 100)}%"></u></i></div>`).join('')}</div></div>`, places);
   }
   // Every matching item that stands on a shelf, store by store
