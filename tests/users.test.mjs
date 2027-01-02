@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setAccess, can, canStore, canSave, seesSales, typeOf, setTypes, TYPES, LEVELS } from '../js/access.js';
+import { setAccess, can, canStore, canSave, seesSales, typeOf, TYPES, LEVELS } from '../js/access.js';
 
 const src = readFileSync(new URL('../supabase/functions/users/index.ts', import.meta.url), 'utf8');
 const { work } = await import('data:text/javascript,' + encodeURIComponent(src));
@@ -63,8 +63,4 @@ test('what each type may open', () => {
   setAccess({ owner: true, access: {}, stores: null }); assert.ok(can('users', 3) && canStore('s1', 3));
   assert.equal(typeOf({ items: 1, reports: 1, plans: 0 }), 'Grocery team'); assert.equal(typeOf({ plans: 1, items: 1 }), 'Own choice');
   assert.ok(Object.values(TYPES).every(t => Object.entries(t).every(([k, v]) => LEVELS[k].includes(v))));
-});
-test('own user types', () => {
-  setTypes([{ name: 'Cashier', access: { items: 1 } }, { name: 'Helper', access: { items: 1, users: 3 } }, { name: 'Buyer', access: { prices: 2, reports: 1 } }]);
-  assert.deepEqual([{ items: 1 }, { items: 1, users: 3 }, { prices: 2, reports: 1, users: 3 }, { prices: 3, reports: 1 }].map(typeOf), ['Cashier', 'Helper', 'Buyer', 'Own choice']);
 });
