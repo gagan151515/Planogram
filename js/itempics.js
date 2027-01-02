@@ -51,7 +51,7 @@ export async function loadItemPics(code, plan) {
   }
 
   function big(list, at, title) {
-    dialog(`<div class="lay-h"><h2>${esc(title)}</h2><div class="row">${list.length > 1 ? `<button class="pill flat sm" data-go="-1">${icon('arrow-left')} Back</button><button class="pill flat sm" data-go="1">Next</button>` : ''}<button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div></div><div class="ip-big"><span><img alt=""></span></div><div class="ip-bigcap"></div>`, (d, close) => {
+    dialog(`<div class="lay-h"><h2>${esc(title)}</h2><div class="row">${list.length > 1 ? `<button class="pill flat sm" data-go="-1">${icon('arrow-left')} Back</button><button class="pill flat sm" data-go="1">Next</button>` : ''}</div></div><div class="ip-big"><span><img alt=""></span></div><div class="ip-bigcap"></div>`, d => {
       d.classList.add('lay-pic-dlg');
       const show = i => {
         at = (i + list.length) % list.length; const o = list[at], box = $('.ip-big span', d);
@@ -60,15 +60,13 @@ export async function loadItemPics(code, plan) {
         $('.ip-bigcap', d).innerHTML = `${list.length > 1 ? `<span class="mut">${at + 1} of ${list.length}</span> ` : ''}${esc(from(o))} <span class="mut">From ${esc(data.src[o.p] || 'your store photos')}</span>`;
       };
       $$('[data-go]', d).forEach(b => b.addEventListener('click', () => show(at + +b.dataset.go)));
-      $('[data-x]', d).addEventListener('click', close);
       show(at);
     });
   }
 
   function choose(has, title, pick) {
-    dialog(`<div class="lay-h"><h2>Pick a photo of ${esc(title)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div><div class="ip-grid"></div>`, (d, close) => {
+    dialog(`<div class="lay-h"><h2>Pick a photo of ${esc(title)}</h2></div><div class="ip-grid"></div>`, (d, close) => {
       d.classList.add('lay-pic-dlg');
-      $('[data-x]', d).addEventListener('click', close);
       // small photos load when they scroll into view
       const see = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { see.unobserve(e.target); put($('img', e.target), 't' + e.target.dataset.p); } }), { root: $('.ip-grid', d), rootMargin: '200px' });
       Object.keys(data.src).sort((a, b) => data.src[a].localeCompare(data.src[b], 'en', { numeric: true })).filter(p => !has.includes(p)).forEach(p => {

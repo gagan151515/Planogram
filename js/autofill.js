@@ -307,7 +307,7 @@ const helpText = () => `<ul>
   <li><b>Facings:</b> every item gets 1. Of each category on these shelves, only the top 10% gets 2, by the same average sales. Eggs always get 1. Add more by hand.</li>
   <li><b>Drinks:</b> pop, juice and water only go in a cooler when you tick them. On a cooler endcap they are ticked already.</li>
   <li><b>Shelves by sales:</b> how many shelves a category gets follows this store's own sales $ of 12 months, but never more than it has items for. See the percentages, give a category more or fewer shelves and move the blocks under "See or change the shelves". The items on them are picked as above.</li></ul>`;
-export const autoFillHelp = () => dialog(`<h2>How does Auto-fill decide?</h2><div class="af-help">${helpText()}</div><div class="foot"><span></span><button class="pill ac" data-x>OK</button></div>`, (d, close) => $('[data-x]', d).addEventListener('click', close));
+export const autoFillHelp = () => dialog(`<h2>How does Auto-fill decide?</h2><div class="af-help">${helpText()}</div>`);
 
 export function autoFillDialog({ flow, holder, side, aisles = [holder], also = [], hist, onDone, label, defCats, scope, store }) {
   const secs = holder.sides[side];

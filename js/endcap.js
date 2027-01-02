@@ -12,7 +12,6 @@ import { capZoom, zoomCtl } from './capzoom.js';
 import { parseCSV } from './sheet.js';
 import { rowsFromPaste, fetchFeed, feedInfo, themesOf, themeId, itemFromRow, feedRow, diffFeed, estimateDims } from './formsheet.js';
 import { photoOf, photoAspect, ensurePhotos } from './photos.js';
-import { googleSignedIn, preloadGoogle } from './google.js';
 import { nav } from './app.js';
 
 const fmtDate = d => { if (!d) return ''; const t = new Date(d + 'T12:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -28,7 +27,6 @@ export function endcapScreen(node) {
   let sel = null;          // selected item key
   let dropKey = null;
   let pending = null;      // differences between the form and this endcap (null = not checked yet)
-  const api = () => S.settings.api;
   const byKey = () => Object.fromEntries(ec.items.map(i => [i.key, i]));
   // Endcap 1 rows live in ec.shelves, endcap 2 in ec.shelves2. Both share width, shelf count and eye level.
   const caps = () => [ec.shelves, ec.shelves2];
@@ -58,8 +56,8 @@ export function endcapScreen(node) {
   const commit = () => { persist(); unsaved = true; drawSave(); };
   const srcOf = it => (P[it.id] && P[it.id].src) || photoOf(it);
 
-  node.innerHTML = topbar([['Home page', '#/'], ['Endcap']],
-    `<button class="pill" data-history title="Past endcaps and planograms">${icon('history')} History</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
+  node.innerHTML = topbar([['Home page', '#/'], ['Endcaps']],
+    `<button class="pill" data-history title="Every endcap you sent to the stores">${icon('history')} Sent endcaps</button><button class="pill" data-sheet aria-haspopup="menu" title="The Weekly Specials Form: check for changes or import a promo">${icon('sheet')} Sheet<span class="badge sheet-n" hidden></span>${icon('chevron-down')}</button><span class="tsep" aria-hidden="true"></span><button class="pill" data-undo disabled title="Nothing to undo yet">${icon('undo-2')} Undo</button><button class="pill" data-keep title="Save this endcap in History (Ctrl+S). Saving again updates the same one.">${icon('save')} <span data-keep-t>Save</span><span class="unsaved-dot" hidden></span></button><button class="pill dk" data-send>${icon('rocket')} Send</button>`) + `
   <div class="card ec-main">
     <div class="ec-head"><b class="ec-title" style="outline:none" spellcheck="false" title="Click to rename">${esc(ec.title)}</b><span class="tag ec-meta"></span><button class="pill sm" data-drafts title="Endcaps you saved but have not sent">${icon('pencil')} Drafts</button><button class="pill sm" data-clear title="Take everything off and start with an empty endcap">${icon('trash-2')} Clear</button><span class="tsep" aria-hidden="true"></span><button class="pill sm" data-shelves title="Number of shelves and their height">${icon('rows-3')} Shelves</button><button class="pill sm" data-spread title="Move items between shelves, in the same order, so each shelf is filled about the same and none hangs over">${icon('move-horizontal')} Spread evenly</button><span class="ec-src mut"></span><span class="ec-fit"></span></div>
     <div class="ec-row">
@@ -110,7 +108,7 @@ export function endcapScreen(node) {
     drawSel();
     drawMissing();
     drawBadge();
-    ensurePhotos(ec.items, api(), photosIn);
+    ensurePhotos(ec.items, photosIn);
   }
 
   // A photo arrived: use its shape to correct the estimated size once, then redraw.
@@ -431,9 +429,7 @@ export function endcapScreen(node) {
   draw(true);
   fit();
   requestAnimationFrame(fit);
-  // (with Google sign-in, the check waits for a click: a sign-in window should never pop up by itself)
-  preloadGoogle();
-  loadLibrary().then(() => { if (!api() || api().url) checkQuietly(); });
+  loadLibrary().then(checkQuietly);
 
   // ---------- History ----------
   const snapshot = () => clone({ title: ec.title, sign: ec.sign, sign2: ec.sign2, w: ec.w, shelves: ec.shelves, shelves2: ec.shelves2, eye: ec.eye, items: ec.items, feed: ec.feed || null });
@@ -459,7 +455,7 @@ export function endcapScreen(node) {
     const clear = () => { hist.push(); blankEndcap(); commit(); unsaved = false; drawSave(); draw(); fit(); toast('This is an empty endcap now. Undo brings the last one back.'); };
     const kept = ec.archId ? 'The copy in Drafts stays as you last saved it.' : 'It is not in Drafts yet.';
     dialog(`<h2>Clear this endcap?</h2><div class="mut" style="margin-top:4px">Everything comes off both endcaps. ${kept} Endcaps you sent are not changed.</div>
-      <div class="foot"><button class="pill flat" data-x>Cancel</button><span class="row"><button class="pill" data-keepit>${icon('save')} Save it, then clear</button><button class="pill ac" data-ok>${icon('trash-2')} Clear</button></span></div>`, (d, close) => {
+      <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill" data-keepit>${icon('save')} Save it, then clear</button><button class="pill ac" data-ok>${icon('trash-2')} Clear</button></span></div>`, (d, close) => {
       $('[data-x]', d).addEventListener('click', close);
       $('[data-ok]', d).addEventListener('click', () => { close(); clear(); });
       $('[data-keepit]', d).addEventListener('click', async e => {
@@ -471,9 +467,7 @@ export function endcapScreen(node) {
   }
   // Endcaps saved but never sent. (History lists only the sent ones.)
   function draftsDialog() {
-    dialog(`<h2>Drafts</h2><div class="mut" style="margin:4px 0 14px">Endcaps you saved but have not sent. Opening one saves the endcap on screen first.</div><div class="hist-list" style="max-height:50vh"><div class="mut">Loading…</div></div>
-      <div class="foot"><span></span><button class="pill flat" data-x>Close</button></div>`, async (d, close) => {
-      $('[data-x]', d).addEventListener('click', close);
+    dialog(`<h2>Drafts</h2><div class="mut" style="margin:4px 0 14px">Endcaps you saved but have not sent. Opening one saves the endcap on screen first.</div><div class="hist-list" style="max-height:50vh"><div class="mut">Loading…</div></div>`, async (d, close) => {
       const box = $('.hist-list', d);
       let rows;
       try { rows = (await listArchive()).filter(r => r.meta && r.meta.kind === 'endcap' && !r.meta.hidden && !isSent(r) && r.id !== ec.archId).sort((a, b) => b.meta.at.localeCompare(a.meta.at)); }
@@ -534,14 +528,14 @@ export function endcapScreen(node) {
     if (!productCount()) { toast('Put some items on the endcap first.'); return; }
     sendEndcapDialog(ec, {
       from: ec.feed && ec.feed.start, to: ec.feed && ec.feed.end,
-      note: 'After sending, this endcap is saved in History as sent and the endcap screen starts empty for the next one.',
-      confirmMore: 'It is then saved in History as sent, and the endcap screen starts empty.',
+      note: 'After sending, this endcap is kept in Sent endcaps and the endcap screen starts empty for the next one.',
+      confirmMore: 'It is then kept in Sent endcaps, and the endcap screen starts empty.',
       async onSent(dt, names, label, sentAt) {
         try { await archive(`Sent to ${label} · runs ${fmtDate(dt.from)} – ${fmtDate(dt.to)}`, { status: 'sent', sentAt, sentTo: names, from: dt.from, until: dt.to }); }
-        catch (e) { throw new Error(e.message + '. It is added by itself the next time you open History.'); }
+        catch (e) { throw new Error(e.message + '. It is added by itself the next time you open Sent endcaps.'); }
         finally { sent.add(ec.archId); commit(); }
         hist.push(); blankEndcap(); commit(); draw(); fit();
-        toast(`Sent to ${label} ✓ Saved in History. This is a fresh endcap for the next theme.`, 'ac');
+        toast(`Sent to ${label} ✓ It is in Sent endcaps. This is a fresh endcap for the next theme.`, 'ac');
       }
     });
   }
@@ -549,7 +543,7 @@ export function endcapScreen(node) {
   // ---------- import from the Weekly Specials Form ----------
   async function loadFeed(force) {
     if (!force && feedCache && Date.now() - feedCache.at < 3 * 60e3) return feedCache.rows;
-    const rows = await fetchFeed(api());
+    const rows = await fetchFeed();
     feedCache = { at: Date.now(), rows };
     return rows;
   }
@@ -557,14 +551,12 @@ export function endcapScreen(node) {
   // paste: open on Paste rows
   function importDialog(paste) {
     let rows = null, pasted = false, themes = [], from = localDay();
-    const connected = !!api();
     dialog(`<div><h2>Import from the Weekly Specials Form</h2><div class="mut" style="font-size:15px">Every row marked End Cap in column AE comes in (also “Flyer + End Cap”), for the theme you pick from column C. 1 facing each, spread over both endcaps.</div></div>
       <div class="tabs"><button class="chip on" data-t="sheet">${icon('sheet')} From the sheet</button><button class="chip" data-t="paste">${icon('clipboard-paste')} Paste rows</button><button class="chip" data-t="connect">${icon('link')} Connection</button></div>
       <div data-pane="sheet"></div>
       <div data-pane="paste" style="display:none"><label><div class="mut" style="font-size:13px;margin-bottom:6px">Rows from the form. Select them with the header row, columns A to AE, and paste them here.</div><textarea class="field" data-csv></textarea></label><button class="pill dk sm" data-parse style="margin-top:8px">Read rows</button></div>
       <div data-pane="connect" style="display:none">
         <div class="gconn"><div><b style="font-size:16px">Your Google script sends the form here</b><div class="mut" style="font-size:14px;line-height:1.5;margin-top:4px">A small script in your Google account checks the Weekly Specials Form every minute and sends this site only the End Cap rows (no costs or margins). The form stays private and there is nothing to type here. Set it up once with <b>supabase/endcap-feed.sql</b> and <b>apps-script/EndcapPush.gs</b>.</div><div class="mut" style="font-size:13px;margin-top:6px" data-pushst></div></div></div>
-        <div class="foot"><span class="mut" style="font-size:13px" data-cmsg></span><span class="row">${connected ? `<button class="pill flat" data-disc>Disconnect the old script</button>` : ''}</span></div>
       </div>
       <div data-preview style="margin-top:16px"></div>`, (d, close) => {
       const panes = $$('[data-pane]', d);
@@ -574,12 +566,6 @@ export function endcapScreen(node) {
       const sheetPane = $('[data-pane="sheet"]', d);
       import('./storage.js').then(m => m.getFeedDoc()).then(doc => { const n = $('[data-pushst]', d); if (n) n.innerHTML = doc ? `<span style="color:var(--green)">● Connected</span> · last sent ${ago(doc.at || doc.saved)} · ${(doc.rows || []).length} End Cap rows` : 'Not set up yet: nothing has been sent.'; }).catch(() => {});
       async function fromSheet(force) {
-        if (api() && api().mode === 'google' && !googleSignedIn() && !force) {
-          // the Google window must open from a click, or the browser blocks it
-          sheetPane.innerHTML = `<button class="pill ac" data-gsign>${icon('sheet')} Sign in with Google to read the form</button>`;
-          $('[data-gsign]', d).addEventListener('click', () => fromSheet(true));
-          return;
-        }
         const kOf = r => (r.theme || '') + '|' + (r.plu || r.desc || '');
         const before = force && rows ? new Map(rows.map(r => [kOf(r), JSON.stringify(r)])) : null;
         sheetPane.innerHTML = `<div class="mut">${before ? 'Checking the form…' : 'Reading the form…'}</div>`;
@@ -600,8 +586,7 @@ export function endcapScreen(node) {
               ? `<span class="fresh up">${icon('check')} Updated at ${t}: ${parts.join(', ')}</span>`
               : `<span class="fresh">${icon('check')} Checked at ${t}: no changes</span>`;
           }
-          sheetPane.innerHTML = api() ? `<div class="mut" style="font-size:13px">Read just now. <button class="linkbtn" data-reload>Read again</button></div>`
-            : `<div class="mut" style="font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">${note}<span>Last change from the form arrived ${ago(feedInfo && feedInfo.at)}. Edits reach here about a minute after you make them.</span><button class="pill sm" data-reload title="Read the latest from the form">${icon('refresh-cw')} Refresh</button></div>`;
+          sheetPane.innerHTML = `<div class="mut" style="font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">${note}<span>Last change from the form arrived ${ago(feedInfo && feedInfo.at)}. Edits reach here about a minute after you make them.</span><button class="pill sm" data-reload title="Read the latest from the form">${icon('refresh-cw')} Refresh</button></div>`;
           const rl = $('[data-reload]', d); rl && rl.addEventListener('click', () => fromSheet(true));
         } catch (e) {
           if (/not connected/.test(e.message)) { sheetPane.innerHTML = `<div class="mut">The form is not connected yet. <button class="pill sm" data-go-connect>${icon('link')} How to connect</button> or use Paste rows for now.</div>`; $('[data-go-connect]', d).addEventListener('click', () => show('connect')); return; }
@@ -613,20 +598,6 @@ export function endcapScreen(node) {
         pasted = true; setRows(rowsFromPaste(parseCSV($('[data-csv]', d).value)));
         if (themes.length === 1) preview(themes[0]);
       });
-      const gc = $('[data-gconnect]', d);
-      gc && gc.addEventListener('click', async () => {
-        const msg = $('[data-cmsg]', d);
-        msg.textContent = 'Signing in with Google and reading the form…';
-        try {
-          const r = await fetchFeed({ mode: 'google' });
-          S.settings.api = { mode: 'google' }; commit(); feedCache = { at: Date.now(), rows: r };
-          msg.textContent = `Connected ✓ ${r.length} End Cap rows found.`;
-          show('sheet'); fromSheet();
-        } catch (e) { msg.textContent = 'Did not work: ' + e.message; }
-      });
-      const disc = $('[data-disc]', d);
-      disc && disc.addEventListener('click', () => { delete S.settings.api; feedCache = null; commit(); close(); toast('Disconnected from the sheet'); });
-
       function setRows(r) {
         rows = r;
         themes = themesOf(rows);
@@ -652,7 +623,7 @@ export function endcapScreen(node) {
         const drawPv = () => {
           pv.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="pill sm flat" data-back>${icon('arrow-left')} Themes</button><b style="font-size:17px">${esc(t.name)}</b><span class="mut">${t.start ? `${fmtDate(t.start)} – ${fmtDate(t.end)}` : ''}</span></div>
             <table><tr><th>Photo</th><th>Item</th><th>Size</th><th>PLU</th><th>Ad</th></tr>${items.map(it => { const s = photoOf(it); return `<tr><td>${s ? `<img src="${s}" style="width:30px;height:34px;object-fit:contain">` : '<span class="mut" style="font-size:12px">…</span>'}</td><td>${esc(it.name)}<div class="mut" style="font-size:12px">${esc(it.sub)}</div></td><td class="mut">${esc(it.size)}</td><td class="mut" style="font-family:'Geist Mono',monospace;font-size:12px">${esc(it.plu)}</td><td><span class="tag">${esc(it.adType)}</span></td></tr>`; }).join('')}</table>
-            <div class="foot"><span class="mut" style="font-size:13px">${items.length} items · 1 facing each · spread over both endcaps<br>${onBoard().size && !(ec.feed && ec.feed.id === themeId(t)) ? 'The endcap on screen now is saved first.' : 'You can undo.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-go>${icon('download')} Import ${items.length} items</button></span></div>`;
+            <div class="foot"><span class="mut" style="font-size:13px">${items.length} items · 1 facing each · spread over both endcaps<br>${onBoard().size && !(ec.feed && ec.feed.id === themeId(t)) ? 'The endcap on screen now is saved first.' : 'You can undo.'}</span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>${icon('download')} Import ${items.length} items</button></span></div>`;
           $('[data-back]', pv).addEventListener('click', pickTheme);
           $('[data-x]', pv).addEventListener('click', close);
           $('[data-go]', pv).addEventListener('click', async () => {
@@ -677,7 +648,7 @@ export function endcapScreen(node) {
           });
         };
         drawPv();
-        ensurePhotos(items, api(), () => { if (pv.isConnected && $('[data-go]', pv)) drawPv(); });
+        ensurePhotos(items, () => { if (pv.isConnected && $('[data-go]', pv)) drawPv(); });
       }
     });
   }
@@ -705,17 +676,17 @@ export function endcapScreen(node) {
       const label = { new: ['New End Cap item', 'Add to the endcap'], gone: ['No longer End Cap in the form', 'Take off the endcap'], changed: ['Details changed', 'Update name and size'] };
       const render = () => {
         if (err) { bodyEl.innerHTML = `<div style="color:var(--red)">${esc(err)}</div>`; return; }
-        if (!diffs.length) { bodyEl.innerHTML = `<div class="mut">No changes. The endcap matches the form.</div><div class="foot"><span></span><button class="pill ac" data-x>OK</button></div>`; $('[data-x]', d).addEventListener('click', close); return; }
+        if (!diffs.length) { bodyEl.innerHTML = `<div class="mut">No changes. The endcap matches the form.</div>`; return; }
         bodyEl.innerHTML = `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="linkbtn" data-all>${tick.size === diffs.length ? 'Untick all' : 'Tick all'}</button></div>
           ${diffs.map((x, i) => `<button class="srow" data-i="${i}"><span class="chk${tick.has(i) ? ' on' : ''}">${tick.has(i) ? '✓' : ''}</span><span style="flex:1"><span class="tag dk-${x.kind}">${label[x.kind][0]}</span> <b style="font-weight:600">${esc([x.row.brand, x.row.desc].filter(Boolean).join(' '))}</b> <span class="mut">${esc(x.row.size)}</span>${x.kind === 'changed' ? `<div class="mut" style="font-size:12px">was: ${esc([x.old.brand, x.old.desc, x.old.size].filter(Boolean).join(' · '))}</div>` : ''}</span><span class="mut" style="font-size:13px">${label[x.kind][1]}</span></button>`).join('')}
-          <div class="foot"><span class="mut" style="font-size:13px">Unticked changes stay here for next time.</span><span class="row"><button class="pill flat" data-x>Close</button><button class="pill ac" data-ok ${tick.size ? '' : 'disabled title="Tick at least one change first"'}>${icon('check')} Update ${tick.size || ''} on the endcap</button></span></div>`;
+          <div class="foot"><span class="mut" style="font-size:13px">Unticked changes stay here for next time.</span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok ${tick.size ? '' : 'disabled title="Tick at least one change first"'}>${icon('check')} Update ${tick.size || ''} on the endcap</button></span></div>`;
         $$('[data-i]', bodyEl).forEach(r => r.addEventListener('click', () => { const i = +r.dataset.i; tick.has(i) ? tick.delete(i) : tick.add(i); render(); }));
         $('[data-all]', bodyEl).addEventListener('click', () => { tick = tick.size === diffs.length ? new Set() : new Set(diffs.map((_, i) => i)); render(); });
         $('[data-x]', bodyEl).addEventListener('click', close);
         $('[data-ok]', bodyEl).addEventListener('click', () => { apply(diffs.filter((_, i) => tick.has(i))); close(); });
       };
       try { diffs = diffFor(await loadFeed(true)); pending = diffs; drawBadge(); }
-      catch (e) { err = 'Could not read the form: ' + e.message + (api() ? '' : '. See Import from Google Sheet → Connection.'); }
+      catch (e) { err = 'Could not read the form: ' + e.message + '. See Sheet → Import → Connection.'; }
       render();
     });
   }

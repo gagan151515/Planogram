@@ -24,7 +24,7 @@ export function sendEndcapDialog(ec, opts = {}) {
       <div data-list>${all.map(s => `<button class="srow" data-id="${s.id}"><span class="chk on">✓</span><span style="flex:1;font-size:15px">${esc(s.name)}</span>${s.region ? `<span class="mut" style="font-size:13px">${esc(s.region)}</span>` : ''}</button>`).join('')}</div>
       <div style="display:flex;gap:12px;margin:14px 0 0"><label style="flex:1"><div class="mut" style="font-size:13px">Runs from</div><input class="field" type="date" value="${from0}" data-from style="margin-top:4px"></label><label style="flex:1"><div class="mut" style="font-size:13px">To</div><input class="field" type="date" value="${to0}" data-to style="margin-top:4px"></label></div>
     </div><div><div class="mut" style="font-size:13px;margin-bottom:6px">What the stores will see</div><div class="send-pv" data-pv>${ecViewHTML(ec, 250)}</div></div></div>
-    <div class="foot"><span class="mut" style="font-size:12px;max-width:300px" data-note>${remote ? esc(opts.note || '') : 'Emails need the shared database. This copy only works in this browser.'}</span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${label()}</button></span></div>`, (d, close) => {
+    <div class="foot"><span class="mut" style="font-size:12px;max-width:300px" data-note>${remote ? esc(opts.note || '') : 'Emails need the shared database. This copy only works in this browser.'}</span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok>${icon('send')} Send to ${label()}</button></span></div>`, (d, close) => {
     const ok = $('[data-ok]', d), note = $('[data-note]', d), note0 = note.textContent;
     $$('.srow', d).forEach(r => r.addEventListener('click', () => {
       const id = r.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id);
@@ -57,7 +57,7 @@ export function sendEndcapDialog(ec, opts = {}) {
         if (remote) sentAt = new Date(+(await mail([...pick], false, dt)).slice('outbox:'.length)).toISOString(); // the email's own time: js/history.js matches on it
       } catch (err) { ok.disabled = false; ok.innerHTML = `${icon('send')} Send to ${label()}`; note.textContent = 'Nothing was sent. Check your internet and press Send again. ' + err.message; return; }
       try { if (opts.onSent) await opts.onSent(dt, names, lab, sentAt); }
-      catch (err) { ok.remove(); $('[data-x]', d).textContent = 'Close'; note.textContent = 'The email is on its way, so there is no need to send it again. History could not be updated: ' + err.message; return; }
+      catch (err) { ok.remove(); $('[data-x]', d).textContent = 'Close'; note.textContent = 'The email is on its way, so there is no need to send it again. Sent endcaps could not be updated: ' + err.message; return; }
       close();
     });
   });

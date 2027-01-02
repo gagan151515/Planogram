@@ -84,7 +84,7 @@ async function showPics(box, code, open) {
       let url = urls[i];
       if (video) try { b.disabled = true; url = await at(video, 'video/mp4'); } catch (e) { toast('The video could not be loaded. Try again.', 'ac'); return; } finally { b.disabled = false; }
       if (!b.isConnected) return;
-      dialog(`<div class="lay-h"><h2>${esc(label)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div>${video ? `<video class="lay-pic-big" src="${url}" controls autoplay muted playsinline></video>` : `<img class="lay-pic-big" src="${url}" alt="${esc(label)}">`}`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); });
+      dialog(`<div class="lay-h"><h2>${esc(label)}</h2></div>${video ? `<video class="lay-pic-big" src="${url}" controls autoplay muted playsinline></video>` : `<img class="lay-pic-big" src="${url}" alt="${esc(label)}">`}`, d => { d.classList.add('lay-pic-dlg'); });
     }));
   } catch (e) { box.innerHTML = '<span class="mut">The pictures could not be loaded. Reload the page to try again.</span>'; }
 }
@@ -147,7 +147,7 @@ export function ideasScreen(node, route = {}) {
   });
   board.addEventListener('dragend', () => { drag = null; $$('.ib-col', board).forEach(c => c.classList.remove('on')); draw(); });
 
-  const open = x => dialog(`<div class="lay-h"><h2>Idea</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div>
+  const open = x => dialog(`<div class="lay-h"><h2>Idea</h2></div>
     <label class="t">Name<input class="field" data-ed="title" maxlength="200" value="${esc(x.title)}"></label>
     <label class="t">Note<textarea class="field" data-ed="note" rows="6">${esc(x.note || '')}</textarea></label>
     <div class="ib-two"><label class="t">Column<select class="field" data-to>${COLS.map(([k, name]) => `<option value="${k}"${colOf(x, localDay()) === k ? ' selected' : ''}>${name}</option>`).join('')}</select></label>

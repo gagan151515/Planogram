@@ -1,9 +1,7 @@
 import { factsOf } from './products.js';
 // Product photos for items that came from the form.
-// 1. The LBoss file's image link (column V), fetched through the private Google script, because the
-//    image server is plain http and the website is https.
-// 2. If there is none, Open Food Facts by barcode (a free product photo database). Not for items in data/goods.json:
-//    those photos were already checked, and one that isn't a clean front stays off the endcap.
+// From Open Food Facts by barcode (a free product photo database). Not for items in data/goods.json: those photos were
+// already checked, and one that isn't a clean front stays off the endcap.
 // Photos are shrunk and kept in this browser (IndexedDB), so each one is fetched once per computer.
 
 const mem = new Map();      // plu -> object URL, or '' when nothing was found
@@ -37,31 +35,19 @@ export const photoOf = it => (it && it.lib) || (it && it.plu && mem.get(it.plu))
 export const photoAspect = new Map(); // plu -> height / width of the photo's product
 
 // Load photos for these items; calls onReady() when any new one is in.
-export async function ensurePhotos(items, api, onReady) {
+export async function ensurePhotos(items, onReady) {
   const need = items.filter(it => it.plu && !it.lib && !mem.has(it.plu) && !waiting.has(it.plu));
   if (!need.length) return;
   need.forEach(it => waiting.add(it.plu));
   // 1. this browser's copy
   const miss = [];
   await Promise.all(need.map(async it => {
-    if (factsOf(it.plu) && !(it.img && api && api.url)) { mem.set(it.plu, ''); return; } // an old copy may be an unchecked Open Food Facts photo
+    if (factsOf(it.plu)) { mem.set(it.plu, ''); return; } // an old copy may be an unchecked Open Food Facts photo
     const rec = await idb('readonly', st => st.get(it.plu));
     if (rec && rec.blob) { setPhoto(it.plu, rec.blob, rec.aspect); } else if (rec && rec.none && Date.now() - rec.at < 7 * 864e5) { mem.set(it.plu, ''); } else miss.push(it);
   }));
   if (need.length > miss.length) onReady();
-  // 2. LBoss through the Google script, 6 at a time
-  const viaScript = miss.filter(it => it.img && api && api.url);
-  for (let i = 0; i < viaScript.length; i += 6) {
-    const batch = viaScript.slice(i, i + 6);
-    try {
-      const u = new URL(api.url);
-      u.searchParams.set('key', api.key || ''); u.searchParams.set('action', 'img'); u.searchParams.set('u', batch.map(it => it.img).join('|'));
-      const j = await (await fetch(u)).json();
-      await Promise.all(batch.map(async it => { const d = j.imgs && j.imgs[it.img]; if (d) await store(it.plu, fromDataUrl(d)); }));
-      onReady();
-    } catch (e) { console.warn('photos', e); }
-  }
-  // 3. Open Food Facts
+  // 2. Open Food Facts
   const rest = miss.filter(it => !mem.get(it.plu));
   await Promise.all(rest.map(async it => {
     const blob = factsOf(it.plu) ? null : await openFoodFacts(it.plu);
@@ -70,13 +56,6 @@ export async function ensurePhotos(items, api, onReady) {
   }));
   rest.length && onReady();
   need.forEach(it => waiting.delete(it.plu));
-}
-
-function fromDataUrl(u) {
-  const [head, b64] = u.split(',');
-  const bin = atob(b64), bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: (head.match(/data:([^;]+)/) || [])[1] || 'image/png' });
 }
 
 async function openFoodFacts(plu) {

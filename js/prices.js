@@ -258,7 +258,7 @@ function askItem() {
     <h3>Product pages at the stores (optional)</h3>
     <p class="mut">A price check reads a store only when it knows the product there. Open the product on the store's website and paste the address. It doesn't search for a match by itself. You can also add links later with Add on the item's row.</p>
     <div class="pr-new">${ST.map(([k, n]) => f(k, n, box(k, 'type="url" placeholder="https://"'))).join('')}</div>
-    <div class="pr-end"><p class="pr-err" role="alert"></p><div class="foot"><button type="button" class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>${icon('plus')} Add item</button></div></div></form>`, (d, close) => {
+    <div class="pr-end"><p class="pr-err" role="alert"></p><div class="foot"><span></span><span class="row"><button type="button" class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>${icon('plus')} Add item</button></span></div></div></form>`, (d, close) => {
     d.classList.add('pr-dlg', 'pr-add');
     const v = id => $('#ni-' + id, d).value, ov = d.parentElement;
     const kind = () => { const p = v('sold') === 'pack'; $('[data-pack]', d).hidden = !p; $('[data-one]', d).hidden = p; };
@@ -292,7 +292,7 @@ function askCheck() {
   dialog(`<h2>Check prices now</h2><p class="mut">Reads today's price for the ${list.length} item${list.length === 1 ? '' : 's'} in the list${list.length < items.size ? '. Clear the search and filters to check all of them' : ''}. Everyone who may edit prices can do this.</p>
     <div class="pr-ticks">${boxes(plan.stores)}</div>
     <p class="mut">It goes on by itself, so you can keep working or close the website. Only items with a product at a store are read there. Checking everything takes several minutes.</p>
-    <div class="foot"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-go ${list.length ? '' : 'disabled'}>Check ${list.length} item${list.length === 1 ? '' : 's'}</button></div>`, (d, close) => {
+    <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-go ${list.length ? '' : 'disabled'}>Check ${list.length} item${list.length === 1 ? '' : 's'}</button></span></div>`, (d, close) => {
     d.classList.add('pr-dlg');
     $('[data-x]', d).addEventListener('click', close);
     d.addEventListener('change', () => { $('[data-go]', d).disabled = !ticked(d).length || !list.length; });
@@ -345,7 +345,7 @@ function editPlan() {
     <label class="pr-tick"><input type="checkbox" id="pr-on"${plan.on ? ' checked' : ''}><span><b>Check every week</b></span></label>
     <div class="pr-days" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="chip" data-d="${d}" aria-pressed="${plan.days.includes(d)}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}<label>at <input class="field" type="time" id="pr-time" value="${plan.time}"></label></div>
     <div class="pr-ticks">${boxes(plan.stores)}</div>
-    <div class="foot"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>Save</button></div>`, (d, close) => {
+    <div class="foot"><span></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-go>Save</button></span></div>`, (d, close) => {
     d.classList.add('pr-dlg');
     $('[data-x]', d).addEventListener('click', close);
     $$('[data-d]', d).forEach(b => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
@@ -357,14 +357,13 @@ function editPlan() {
 }
 
 function changes() {
-  dialog(`<div class="pr-top"><h2>Recent changes</h2><div class="seg-tg" role="group" aria-label="Show"><button data-w="" class="on">By people</button><button data-w="all">With price checks</button></div></div><ul class="pr-log"></ul><div class="foot"><span></span><button class="pill ac" data-x>Close</button></div>`, (d, close) => {
+  dialog(`<div class="pr-top"><h2>Recent changes</h2><div class="seg-tg" role="group" aria-label="Show"><button data-w="" class="on">By people</button><button data-w="all">With price checks</button></div></div><ul class="pr-log"></ul>`, d => {
     d.classList.add('pr-dlg');
     const fill = all => {
       const a = [...items.values()].flatMap(it => (it.log || []).filter(e => all || e.via !== 'check').map(e => [e, it.name])).sort((x, y) => (x[0].at < y[0].at ? 1 : -1));
       $('.pr-log', d).innerHTML = a.slice(0, 200).map(([e, n]) => change(e, n)).join('') || '<li class="mut">Nobody has typed a price yet.</li>';
     };
     $$('[data-w]', d).forEach(b => b.addEventListener('click', () => { $$('[data-w]', d).forEach(o => o.classList.toggle('on', o === b)); fill(!!b.dataset.w); }));
-    $('[data-x]', d).addEventListener('click', close);
     fill(false);
   });
 }
