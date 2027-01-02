@@ -38,6 +38,12 @@ async function refresh(btn) {
   }
 }
 
+export async function leaveSite() {
+  await flush();
+  if (unsaved()) { toast('Not signed out: your last change is not saved yet. Check your internet and try again.', 'ac'); return; }
+  await signOut(); location.reload();
+}
+
 export function homeScreen(node, route = {}) {
   node.classList.add('home', 'front');
   node.innerHTML = topbar([['Home page']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
@@ -45,7 +51,7 @@ export function homeScreen(node, route = {}) {
   bindNav(node, nav);
   if (route.photos) addPhotos(route.photos);
   const so = $('[data-signout]', node);
-  so && so.addEventListener('click', async () => { await flush(); if (unsaved()) { toast('Not signed out: your last change is not saved yet. Check your internet and try again.', 'ac'); return; } await signOut(); location.reload(); });
+  so && so.addEventListener('click', leaveSite);
 
   $('[data-refresh]', node).addEventListener('click', e => refresh(e.currentTarget));
 

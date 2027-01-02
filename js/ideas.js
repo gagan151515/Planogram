@@ -68,6 +68,9 @@ export function ideas() {
   return S.ideas;
 }
 
+// How many ideas are due, for the menu (js/rail.js).
+export const dueCount = () => ideas().filter(x => !x.done && x.remind && x.remind <= localDay()).length;
+
 // Pictures under an idea. They may show sales figures, so they sit locked in layouts/photos/<set>/ like the store photos;
 // the key comes with a link and is saved on the idea (x.pics = "<set>.<key>"). A picture with `video` opens that video.
 async function showPics(box, code, open) {
