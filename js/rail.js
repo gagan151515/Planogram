@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 import { $, $$, el, esc } from './util.js';
 
-// The floating menu on the left of every page: icons, and with the arrow the names and the count of due ideas.
+// The floating menu on the left of every page: icons, and with the mouse over it (or the arrow, by touch and keyboard) the names and the count of due ideas.
 // [address, icon, name, page names of js/app.js]
 export const LINKS = [
   ['#/', 'store', 'Home page', ['home']],
@@ -25,12 +25,18 @@ export function addRail(nav, { email, signOut }) {
   const toggle = $('.rail-t', rail), hi = $('.rail-hi', rail);
   const mark = (a = $('[aria-current]', rail)) => { hi.hidden = !a; if (a) hi.style.transform = `translateY(${a.getBoundingClientRect().top - rail.getBoundingClientRect().top}px)`; };
   const open = on => { rail.classList.toggle('open', on); toggle.setAttribute('aria-expanded', on); toggle.setAttribute('aria-label', on ? 'Close the menu' : 'Open the menu'); mark(); };
+  // A mouse opens it by being there. The short wait keeps it shut when the mouse only passes by, and a drag never opens it.
+  let wait;
+  const soon = (on, ms) => { clearTimeout(wait); wait = setTimeout(() => open(on), ms); };
+  rail.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !e.buttons) soon(true, 90); });
+  rail.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') soon(false, 180); });
   toggle.addEventListener('click', () => open(!rail.classList.contains('open')));
   rail.addEventListener('click', e => {
     const a = e.target.closest('a');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return; // a new tab or window
     e.preventDefault();
-    open(false); a.blur();
+    if (e.pointerType !== 'mouse') open(false); // the mouse is still on it
+    a.blur();
     nav(a.getAttribute('href'));
   });
   // The highlight follows the mouse and the keyboard.
