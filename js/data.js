@@ -3,6 +3,7 @@
 import { advisor } from './suggest.js';
 import { loadState, saveState } from './storage.js';
 import { loadItems, loadSales } from './sales.js';
+import { can, canStore } from './access.js';
 import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown, narrowCoolers } from './plan.js';
 import { flowFill, wideOf } from './flow.js';
@@ -134,12 +135,20 @@ export async function boot(onProgress) {
   setTimeout(() => own.forEach(id => { if (P[id].src) { const im = new Image(); im.src = P[id].src; im.decode && im.decode().catch(() => {}); } }), 300);
   const saved = await loadState();
   S = saved || seed(planner);
+  if (saved) fillHidden(S, seed(planner));
   const changed = migrate(S);
   S.stores.forEach(useKept);
   syncProducts();
   loadGoods();
   if (!saved || changed) saveState(S); // first run: store the starting layouts
   return S;
+}
+
+// What this person may not open is not sent by the database. An empty stand-in keeps the order of the six stores; it is never saved (canSave).
+function fillHidden(s, fresh) {
+  const off = fresh.stores.filter(x => !canStore(x.id) && !s.stores.some(y => y.id === x.id));
+  if (off.length) s.stores = [...s.stores, ...off].sort((a, b) => a.id.localeCompare(b.id));
+  if (!s.endcap && !can('endcap')) s.endcap = { ...fresh.endcap, items: [], shelves: fresh.endcap.shelves.map(() => []), shelves2: fresh.endcap.shelves.map(() => []) };
 }
 
 const emptyShelves = (n, h) => Array.from({ length: n }, () => ({ h, blocks: [] }));

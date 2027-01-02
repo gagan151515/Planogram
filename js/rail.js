@@ -11,6 +11,7 @@ export const LINKS = [
   ['#/items', 'shopping-basket', 'Products', ['items', 'fix', 'advice', 'top']],
   ['#/reports', 'trending-up', 'Sales reports', ['reports']],
   ['#/ideas', 'flask-conical', 'Future ideas', ['ideas']],
+  ['#/users', 'users', 'Users', ['users']],
 ];
 let rail = null;
 

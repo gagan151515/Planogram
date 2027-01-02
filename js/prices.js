@@ -2,6 +2,7 @@
 // Kept apart from the planograms on purpose: it only imports the site's look and helpers, never js/data.js, and no planogram screen reads a price.
 import { icon } from './icons.js';
 import { $, $$, el, esc, dialog, toast, localDay, keepScroll } from './util.js';
+import { can, COMMENT, EDIT } from './access.js';
 import { topbar, bindNav, askSave } from './ui.js';
 import { nav } from './app.js';
 import { ST, BRANCH, U, calc, calcLb, m, near, per, converted } from './pricecalc.js';
@@ -185,9 +186,9 @@ function editPrice(key) {
   };
 }
 function comments(key) {
-  const [plu, f] = key.split('|'), list = notes.get(key) || [];
-  const box = openPop(key, `<h3>${esc(items.get(plu).name)} · ${esc(NAME[f])}</h3>${list.map(c => `<div class="pr-cm"><p>${esc(c.text)}<small>${esc(nameOf(c.by))} · ${esc(when(c.at))}</small></p><button class="pill flat sm" data-done="${esc(c.id)}">${icon('check')} Resolve</button></div>`).join('')}
-    <textarea class="field" id="pr-note" aria-label="Comment" placeholder="${list.length ? 'Reply or add a comment' : 'Add a comment'}"></textarea><div class="foot"><button class="pill flat sm" data-x>Close</button><button class="pill ac sm" data-send>Comment</button></div>`);
+  const [plu, f] = key.split('|'), list = notes.get(key) || [], mayComment = can('prices', COMMENT);
+  const box = openPop(key, `<h3>${esc(items.get(plu).name)} · ${esc(NAME[f])}</h3>${list.map(c => `<div class="pr-cm"><p>${esc(c.text)}<small>${esc(nameOf(c.by))} · ${esc(when(c.at))}</small></p>${mayComment ? `<button class="pill flat sm" data-done="${esc(c.id)}">${icon('check')} Resolve</button>` : ''}</div>`).join('')}
+    ${mayComment ? '' : '<p class="mut">You can look at this, but not comment.</p>'}<textarea${mayComment ? '' : ' hidden'} class="field" id="pr-note" aria-label="Comment" placeholder="${list.length ? 'Reply or add a comment' : 'Add a comment'}"></textarea><div class="foot"><button class="pill flat sm" data-x>Close</button><button class="pill ac sm" data-send${mayComment ? '' : ' hidden'}>Comment</button></div>`);
   const text = $('#pr-note', box), again = () => { draw(); comments(key); };
   text.focus();
   const send = pop.save = async () => {
@@ -436,7 +437,7 @@ export function pricesScreen(n) {
   body.addEventListener('contextmenu', e => { const c = e.target.closest('[data-k]'); if (c) { e.preventDefault(); whenFree(() => comments(c.dataset.k)); } });
   body.addEventListener('keydown', e => {
     if (e.target.matches('input') && e.key === 'Enter') e.target.blur();
-    if (e.target.matches('td[data-e]') && e.key === 'Enter') { e.preventDefault(); whenFree(() => editPrice(e.target.dataset.e)); }
+    if (e.target.matches('td[data-e]') && e.key === 'Enter') { e.preventDefault(); if (can('prices', EDIT)) whenFree(() => editPrice(e.target.dataset.e)); }
   });
   body.addEventListener('change', async e => {
     if (e.target.id !== 'pr-start') { typedIn(e); return; }

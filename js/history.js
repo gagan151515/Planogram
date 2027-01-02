@@ -11,6 +11,7 @@ import { ecViewHTML } from './ecview.js';
 import { capZoom, zoomCtl } from './capzoom.js';
 import { sendEndcapDialog } from './send.js';
 import { esc, $, $$, toast, clone } from './util.js';
+import { can, EDIT } from './access.js';
 import { topbar, bindNav } from './ui.js';
 import { bayHTML } from './shelves.js';
 import { asSent } from './products.js';
@@ -21,6 +22,7 @@ const fmtDay = day => fmt(day + 'T12:00');
 const fmtTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 
 async function bringBack(list, stores) {
+  if (!can('endcap', EDIT)) return; // it saves what it finds
   const names = { ho: 'Head Office', ...Object.fromEntries(stores.map(s => [s.id, s.name])) };
   for (const m of lostSends(await sentMails(), list)) {
     const at = mailTime(m), mail = m.data, far = r => Math.abs(Date.parse(r.meta.sentAt || r.meta.at) - at);

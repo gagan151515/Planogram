@@ -4,6 +4,7 @@
 // Local mode (config empty): this browser only (localStorage), like the old planner.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { localDay } from './util.js';
+import { setAccess, canSave } from './access.js';
 
 const KEY = 'planogram.v1';
 let memory = null;          // fallback when localStorage is blocked
@@ -45,10 +46,11 @@ export async function signIn(email, password) {
 }
 export async function signOut() { await client().auth.signOut(); user = null; }
 export const userEmail = () => (user && user.email) || '';
-// Signed in, but is this email on the staff list? (Rows are invisible to anyone who is not.)
+// Signed in, but is this email on the staff list? (Rows are invisible to anyone who is not.) The row says what the person may open.
 export async function isStaff() {
-  const { data, error } = await client().from('staff').select('email').limit(1);
+  const { data, error } = await client().from('staff').select('*').eq('email', userEmail().toLowerCase());
   if (error) throw error;
+  if (data[0]) setAccess(data[0]);
   return data.length > 0;
 }
 
@@ -58,7 +60,7 @@ const docsOf = s => {
   if (s.settings) d.settings = s.settings;
   if (s.ideas) d.ideas = s.ideas;
   s.stores.forEach((st, i) => { d['store:' + st.id] = { ...st, order: i }; });
-  return d;
+  return Object.fromEntries(Object.entries(d).filter(([id]) => canSave(id)));
 };
 
 function readLocal() {

@@ -7,6 +7,7 @@ import { loadPics } from './sitepics.js';
 import { topbar, bindNav } from './ui.js';
 import { nav } from './app.js';
 import { homeSearch } from './homesearch.js';
+import { canStore } from './access.js';
 
 // Put the photos from a link on their stores, then say so.
 async function addPhotos(text) {
@@ -60,14 +61,15 @@ export function homeScreen(node, route = {}) {
 
 // The stores, one card each.
 export function plansScreen(node) {
-  const S = state();
-  const all = storeFill({ aisles: S.stores.flatMap(s => s.aisles), cooler: { doors: S.stores.flatMap(s => s.cooler.doors) } });
+  const S = state(), mine = S.stores.filter(s => canStore(s.id));
+  const all = storeFill({ aisles: mine.flatMap(s => s.aisles), cooler: { doors: mine.flatMap(s => s.cooler.doors) } });
   const fills = S.stores.map(storeFill), short = st => st.name.replace(/^LFM\s+/, '');
   node.classList.add('plans');
   node.innerHTML = topbar([['Home page', '#/'], ['Planogram']]) + `
-  <section class="card pl-sum"><div class="mut">All ${S.stores.length} stores</div><h1>${all}% of the shelves are planned</h1>
-    <div class="pl-bars">${S.stores.map((st, i) => `<div><span class="bar"><i style="width:${Math.min(100, fills[i])}%"></i></span>${esc(short(st))}</div>`).join('')}</div></section>
+  <section class="card pl-sum"><div class="mut">All ${mine.length} stores</div><h1>${all}% of the shelves are planned</h1>
+    <div class="pl-bars">${mine.map(st => `<div><span class="bar"><i style="width:${Math.min(100, fills[S.stores.indexOf(st)])}%"></i></span>${esc(short(st))}</div>`).join('')}</div></section>
   <div class="stores">${S.stores.map((st, i) => {
+    if (!canStore(st.id)) return `<a class="card store-card locked" href="#/store/${st.id}" data-nav="#/store/${st.id}" aria-label="${esc(st.name)}, no access">${icon('lock')}<b class="nm">${esc(short(st))}</b><span class="mut">No access</span></a>`;
     const f = Math.min(100, fills[i]);
     return `<div class="card store-card" data-store="${st.id}" tabindex="0" role="button" aria-label="Open ${esc(st.name)}, ${fills[i]}% planned">
       <div class="thumb">${floorMap(330, 178, st, { sm: 1 })}</div>

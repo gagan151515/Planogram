@@ -20,6 +20,9 @@ import { pricesScreen } from './prices.js';
 import { reportsScreen } from './reports.js';
 import { addRail, markRail } from './rail.js';
 import { silk } from './silk.js';
+import { usersScreen } from './users.js';
+import { denied, deniedScreen, lookOnly } from './look.js';
+import { can, canSave } from './access.js';
 
 const app = $('#app');
 let current = null;      // { node, api, route }
@@ -65,10 +68,11 @@ function parse() {
   if (parts[0] === 'ideas') { if (parts[1]) history.replaceState(null, '', '#/ideas'); return { name: 'ideas', pics: parts[1] === 'pics' ? parts[2] : null }; }
   if (parts[0] === 'reports') return { name: 'reports' };
   if (parts[0] === 'plans') return { name: 'plans' };
+  if (parts[0] === 'users') return { name: 'users' };
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, plans: plansScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen, reports: reportsScreen };
+const SCREENS = { home: homeScreen, plans: plansScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen, reports: reportsScreen, users: usersScreen };
 
 // Back goes one page up, as the path at the top shows it: not to the side, door or aisle that was open before. Only
 // Products or the promo endcap, opened from inside a store, go back to that spot in the store (kept for a reload).
@@ -88,18 +92,19 @@ function render() {
   const was = current ? at || '#/' : '';
   at = location.hash;
   track(was);
-  const ctx = pendingCtx || {};
+  const no = denied(route), ctx = (!no && pendingCtx) || {};
   pendingCtx = null;
   // leaving without the guard (browser back): let the screen auto-save
   if (current && current.api.leave) current.api.leave();
   const prev = current;
   const node = document.createElement('div');
   node.className = 'screen';
-  const api = SCREENS[route.name](node, route, ctx) || {};
+  const api = (no ? deniedScreen(no) : SCREENS[route.name])(node, route, ctx) || {};
   if (!api.ok && api.redirect) { location.replace('#/plans'); return; }
+  if (!no) lookOnly(node, route);
   app.appendChild(node);
   current = { node, api, route };
-  markRail(route.name, dueCount());
+  markRail(route.name, can('ideas') ? dueCount() : 0);
   transition(prev, current, ctx);
 }
 
@@ -216,7 +221,7 @@ async function staffOrSignOut(msg) {
 
 // The save status, at the foot of the icon strip: the top bar is full on some pages (shared mode).
 function syncPill() {
-  if (!remote) return;
+  if (!remote || !canSave('settings')) return; // nothing this person can save here
   const p = el(`<button class="sync-pill"><span role="status"></span></button>`);
   document.body.appendChild(p);
   const txt = { loading: ['Loading…'], saving: ['Saving…'], saved: ['Saved', 'All changes saved'], error: ['Not saved. Retry', 'Not saved, click to retry'], clash: ['Not saved. Choose', 'Not saved, click to choose'], idle: [''] };
