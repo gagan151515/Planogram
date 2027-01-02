@@ -46,6 +46,7 @@ language sql immutable set search_path = '' as $$
     when id like 'archive:%' then private.store_level(a, split_part(id, ':', 3))
     when id = 'ideas' then private.level(a, 'ideas')
     when id = 'settings' then case when greatest(private.level(a, 'plans'), private.level(a, 'endcap'), private.level(a, 'ideas')) = 3 then 3 else 1 end
+    when id = 'feed:usertypes' then least(private.level(a, 'users'), 1) -- only the owner changes the user types
     when id = 'feed:endcap' then least(private.level(a, 'endcap'), 1)
     -- sales: Products, Sales reports, and whoever edits planograms (Auto-fill and Suggestions need them)
     when id in ('feed:sales', 'feed:items') then case when private.level(a, 'items') > 0 or private.level(a, 'reports') > 0 or private.level(a, 'plans') = 3 then 1 else 0 end
