@@ -17,7 +17,7 @@ export function denied(route) {
   if (!can(sec)) return linkOf(route)[2];
   const st = route.store && findStore(route.store);
   if (st && !canStore(st.id)) return st.name;
-  return ['layout', 'copy', 'sales'].includes(route.name) && !can(sec, EDIT) ? 'editing the planograms' : '';
+  return ['layout', 'copy', 'sales', 'older'].includes(route.name) && !can(sec, EDIT) ? 'editing the planograms' : '';
 }
 export function deniedScreen(what) {
   return (node, route) => {

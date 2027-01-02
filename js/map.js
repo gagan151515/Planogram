@@ -11,6 +11,7 @@ import { spotsOf, findPlaced } from './finder.js';
 import { lookOf, aislesOf, canOff, isOff, titleOf } from './plan.js';
 import { esc, $, $$, toast, clone, dialog, keepScroll } from './util.js';
 import { topbar, bindNav } from './ui.js';
+import { canStore, EDIT } from './access.js';
 import { nav } from './app.js';
 
 // One line of the store's list: what it is, how full, and a bar under the name.
@@ -36,7 +37,7 @@ export function mapScreen(node, route, ctx = {}) { // ctx.find: a product to poi
   <div class="card side-panel">
     <div class="heat-box" hidden></div>
     <div style="display:flex;align-items:center;gap:6px"><div class="ttl" spellcheck="false">${esc(st.name)}</div><button class="edit-btn" style="opacity:.6" title="Rename store" aria-label="Rename store">${icon('pencil')}</button></div>
-<div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors</div>
+<div class="mut">${st.aisles.length} aisles · ${st.cooler.doors.length} cooler doors${canStore(st.id, EDIT) ? `<br><button class="older" data-nav="#/store/${st.id}/older">${icon('history')} Older versions</button>` : ''}</div>
     <h3>Aisles</h3>
     <div class="alist">${st.aisles.map((a, i) => { const nm = a.name || 'Aisle ' + a.num; return row(`data-aisle="${a.num}"`, a.num, nm, fills[i]) + (isIce[i] ? row(`data-aisle="${a.num}" data-part="dry"`, a.num, nm + ', dry on top', part([...a.sides.A, ...a.sides.B], true)) : ''); }).join('')}</div>
     ${fixtures.length ? `<h3>Coolers</h3>

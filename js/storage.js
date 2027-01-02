@@ -75,7 +75,7 @@ function writeLocal(s) {
 export async function loadState() {
   if (!remote) return readLocal();
   setStatus('loading');
-  // Past endcaps and planograms (archive:…) are loaded only when the History screen opens.
+  // Past endcaps and planograms (archive:…) are loaded only when their page opens.
   const { data, error } = await client().from('planogram_docs').select('id,data,updated_at').not('id', 'like', 'archive:%').not('id', 'like', 'feed:%').not('id', 'like', 'outbox:%');
   if (error) { setStatus('error'); throw error; }
   setStatus('saved');
@@ -156,7 +156,7 @@ export function flush() {
     const saved = [];
     try { for (const r of rows) if (await saveRow(r)) saved.push(r); else clash.push(r.id); }
     catch (e) { console.error(e); pending = pending || s; setStatus('error'); clearTimeout(timer); timer = setTimeout(flush, 15000); return; } // and again by itself
-    // One copy per store per day it was edited, for the History screen.
+    // One copy per store per day it was edited, for Older versions (js/older.js).
     saved.filter(r => r.id.startsWith('store:')).forEach(r => storeSnapshot(r.data));
     if (clash.length) { pending = pending || s; setStatus('clash'); return; }
     setStatus(pending ? 'saving' : 'saved');
@@ -213,10 +213,17 @@ export async function saveArchive(id, meta, data) {
   const { error } = await client().from('planogram_docs').upsert({ id, data: doc, updated_at: new Date().toISOString(), updated_by: userEmail() });
   if (error) throw error;
 }
-// Past endcaps. The daily store copies are left out: nothing lists them, and the database returns at most 1000 rows.
+// Past endcaps. The store copies are left out (listVersions): the database returns at most 1000 rows.
 export async function listArchive() {
   if (!remote) return Object.entries(readArch()).map(([id, d]) => ({ id, meta: d.meta }));
   const { data, error } = await client().from('planogram_docs').select('id,meta:data->meta').like('id', 'archive:endcap:%');
+  if (error) throw error;
+  return data;
+}
+// The kept copies of one store, newest last: one a day, and one before each big change.
+export async function listVersions(store) {
+  if (!remote) return Object.entries(readArch()).filter(([id]) => id.split(':')[2] === store).map(([id, d]) => ({ id, meta: d.meta }));
+  const { data, error } = await client().from('planogram_docs').select('id,meta:data->meta').like('id', `archive:%:${store}:%`);
   if (error) throw error;
   return data;
 }
@@ -263,10 +270,11 @@ export async function getFeedDoc() {
 }
 const snapped = {};
 function storeSnapshot(st) {
-  const day = localDay(), id = `archive:store:${st.id}:${day}`;
+  const id = st.id;
   // re-written through the day, so the copy is how the store looked at the end of that day
   clearTimeout(snapped[id]);
-  snapped[id] = setTimeout(() => saveArchive(id, { kind: 'store', store: st.id, name: st.name, day }, st).catch(e => console.error(e)), 5000);
+  snapped[id] = setTimeout(() => saveDay(st).catch(e => console.error(e)), 5000);
 }
+export function saveDay(st) { const day = localDay(); return saveArchive(`archive:store:${st.id}:${day}`, { kind: 'store', store: st.id, name: st.name, day }, st); }
 
 export function resetState() { memory = null; try { localStorage.removeItem(KEY); } catch (e) {} }
