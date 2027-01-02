@@ -5,7 +5,7 @@ import { $, $$, el, esc } from './util.js';
 // [address, icon, name, page names of js/app.js]
 export const LINKS = [
   ['#/', 'store', 'Home page', ['home']],
-  ['#/plans', 'layout-grid', 'Planogram', ['plans', 'map', 'layout', 'aisle', 'end', 'island', 'cooler', 'multideck', 'sales', 'copy']],
+  ['#/plans', 'layout-grid', 'Planogram', ['plans', 'map', 'layout', 'aisle', 'end', 'island', 'cooler', 'multideck', 'sales', 'copy', 'older']],
   ['#/endcap', 'badge-percent', 'Endcaps', ['endcap', 'history']],
   ['#/prices', 'apple-tag', 'Produce Live Price', ['prices']],
   ['#/items', 'shopping-basket', 'Products', ['items', 'fix', 'advice', 'top']],

@@ -97,7 +97,7 @@ export function keepGoods(st) {
   eachBlock(st, b => { const p = P[b.id]; if (p && b.id === goodId(p.plu)) used[b.id] = [p.name, p.brand, p.cat, p.sub]; else if (st.goods && st.goods[b.id]) used[b.id] = st.goods[b.id]; });
   if (Object.keys(used).length) st.goods = used; else delete st.goods;
 }
-function useKept(st) { Object.entries(st.goods || {}).forEach(([id, [name, brand, cat, sub]]) => P[id] || addProduct({ id, plu: id.slice(1), name, brand, cat, sub, ...sizeOf(id.slice(1), name, cat, sub) })); }
+export function useKept(st) { Object.entries(st.goods || {}).forEach(([id, [name, brand, cat, sub]]) => P[id] || addProduct({ id, plu: id.slice(1), name, brand, cat, sub, ...sizeOf(id.slice(1), name, cat, sub) })); }
 // Should this store list a product it doesn't carry: { say, why, money } (js/suggest.js), null if it isn't in the list.
 let feed = null, advise = null, rowOf = null;
 export function adviceFor(p, store) {
@@ -305,4 +305,6 @@ export const fillHex = f => f >= 85 ? '#5b7f4c' : f >= 40 ? '#d39b3a' : '#d9d2c5
 export function storeFill(st) { return fillAll([...st.aisles.flatMap(a => [a.sides.A, a.sides.B]), ...st.cooler.doors.map(d => [d])]); }
 
 export function persist() { S.stores.forEach(keepGoods); S.savedAt = new Date().toISOString(); return saveState(S); }
+// The store with its products, shelves and layout from an older copy. Its name and the link to its photos stay as they are now.
+export const withVersion = (now, old) => { const st = { ...structuredClone(old), id: now.id, name: now.name }; if (now.photos) st.photos = now.photos; return st; };
 export const findStore = id => S.stores.find(s => s.id === id);

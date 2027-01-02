@@ -8,6 +8,7 @@ import { mapScreen } from './map.js';
 import { aisleScreen, endScreen } from './editors.js';
 import { endcapScreen } from './endcap.js';
 import { historyScreen } from './history.js';
+import { olderScreen } from './older.js';
 import { ideasScreen, dueCount } from './ideas.js';
 import { itemsScreen } from './items.js';
 import { fixScreen } from './fixlist.js';
@@ -56,6 +57,7 @@ function parse() {
       if (parts[3]) history.replaceState(null, '', `#/store/${encodeURIComponent(parts[1])}/layout`);
       return { name: 'layout', store: parts[1], open, photos };
     }
+    if (parts[2] === 'older') return { name: 'older', store: parts[1] };
     return { name: 'map', store: parts[1] };
   }
   // #/photos/s3:<set>.<key>,s4:…  adds the store photos of several stores at once
@@ -72,7 +74,7 @@ function parse() {
   return { name: 'home' };
 }
 
-const SCREENS = { home: homeScreen, plans: plansScreen, map: mapScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen, reports: reportsScreen, users: usersScreen };
+const SCREENS = { home: homeScreen, plans: plansScreen, map: mapScreen, older: olderScreen, end: endScreen, layout: layoutScreen, aisle: aisleScreen, multideck: aisleScreen, cooler: aisleScreen, island: aisleScreen, sales: salesScreen, copy: copyScreen, endcap: endcapScreen, history: historyScreen, prices: pricesScreen, ideas: ideasScreen, items: itemsScreen, fix: fixScreen, advice: adviceScreen, top: topScreen, reports: reportsScreen, users: usersScreen };
 
 // Back goes one page up, as the path at the top shows it: not to the side, door or aisle that was open before. Only
 // Products or the promo endcap, opened from inside a store, go back to that spot in the store (kept for a reload).
