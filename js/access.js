@@ -1,8 +1,8 @@
 // What the signed-in person may open: a level per section (the address of the section without #/), and which stores.
 // This only decides what the website shows. The database keeps the same rules (supabase/users.sql), so change both together.
 export const SEE = 1, COMMENT = 2, EDIT = 3;
-// The levels a section has: only prices have comments, and there is nothing to edit in Products and Sales reports.
-export const LEVELS = { plans: [0, SEE, EDIT], endcap: [0, SEE, EDIT], prices: [0, SEE, COMMENT, EDIT], items: [0, SEE], reports: [0, SEE], ideas: [0, SEE, EDIT], users: [0, EDIT] };
+// The levels a section has: only prices have comments, and there is nothing to edit in Sales reports.
+export const LEVELS = { plans: [0, SEE, EDIT], endcap: [0, SEE, EDIT], prices: [0, SEE, COMMENT, EDIT], items: [0, SEE, EDIT], reports: [0, SEE], ideas: [0, SEE, EDIT], users: [0, EDIT] };
 const ALL = { ...Object.fromEntries(Object.entries(LEVELS).map(([k, l]) => [k, l.at(-1)])), users: 0 }; // Users: only the owner, until the owner gives it to someone
 export const TYPES = {
   'Store manager': { plans: SEE },

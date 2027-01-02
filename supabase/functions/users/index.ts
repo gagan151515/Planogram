@@ -1,7 +1,7 @@
 // Users page (#/users): makes a login, sets a new password or removes a person. Only the owner and whoever has the Users page may (supabase/users.sql).
 // Deploy as the Supabase Edge Function "users" with "Verify JWT" OFF: it checks who is calling by itself, below. It needs no secrets of its own.
 // Plain JavaScript on purpose, so tests/users.test.mjs can load this file as it is.
-const SECTIONS = { plans: 3, endcap: 3, prices: 3, items: 1, reports: 1, ideas: 3, users: 3 }; // and the highest level of each
+const SECTIONS = { plans: 3, endcap: 3, prices: 3, items: 3, reports: 1, ideas: 3, users: 3 }; // and the highest level of each
 const fail = (status, error) => Object.assign(new Error(error), { status });
 
 export async function work(env, ask, token, body) {

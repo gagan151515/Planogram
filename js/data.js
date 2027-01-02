@@ -3,6 +3,7 @@
 import { advisor } from './suggest.js';
 import { loadState, saveState } from './storage.js';
 import { loadItems, loadSales } from './sales.js';
+import { ownPhotos } from './listedit.js';
 import { can, canStore } from './access.js';
 import { toProducts, sizeOf, drawPack, goodId, FROM_OLD } from './goods.js';
 import { entranceDown, narrowCoolers } from './plan.js';
@@ -71,15 +72,21 @@ export let goodsState = 'loading';
 let goodsDone;
 export const goodsReady = new Promise(res => { goodsDone = res; });
 function addProduct(g) {
-  if (P[g.id]) { Object.assign(P[g.id], g); return; }
-  const lib = libFor(g.plu), facts = factsOf(g.plu), p = P[g.id] = { color: '#d9d2c5', est: true, ...g };
+  if (P[g.id]) { const p = P[g.id], was = p.name; Object.assign(p, g); if (was !== p.name && p.redraw) p.redraw(); return; }
+  const lib = libFor(g.plu), p = P[g.id] = { color: '#d9d2c5', est: true, ...g };
   let url = null; // drawn the first time it is on screen
-  Object.defineProperty(p, 'src', { get: () => lib && lib.photo || facts && facts.front && facts.photo || (url = url || URL.createObjectURL(new Blob([drawPack(p)], { type: 'image/svg+xml' }))) });
+  Object.defineProperty(p, 'src', { get: () => ownPhotos[p.plu] || lib && lib.photo || (f => f && f.front && f.photo)(factsOf(p.plu)) || (url = url || URL.createObjectURL(new Blob([drawPack(p)], { type: 'image/svg+xml' }))) });
   p.redraw = () => { url = null; };
 }
 export function addGoods(rows) {
   const aisle = Object.fromEntries(PIDS.map(id => [id, 1]));
   toProducts(rows, plu => { const l = libFor(plu); return l && l.aisle ? l : null; }).forEach(g => { addProduct(g); if (!aisle[g.id]) { aisle[g.id] = 1; PIDS.push(g.id); } });
+}
+// The list with what staff changed on it. An item that was taken off is not offered any more, but stays on the shelves it is on.
+export function useList(d) {
+  feed = d; advise = null;
+  d.edits.filter(e => e.off).forEach(e => { const lib = libFor(e.plu), i = PIDS.indexOf(lib && lib.aisle ? lib.id : goodId(e.plu)); if (i >= 0) PIDS.splice(i, 1); });
+  addGoods(d.items); applyToProducts(P);
 }
 // Every shelf of a store, wherever it is.
 function eachBlock(o, fn) { if (!o || typeof o !== 'object') return; if (Array.isArray(o.blocks)) o.blocks.forEach(fn); else Object.entries(o).forEach(([k, v]) => { if (!/^(plan|planDraft|goods)$/.test(k)) eachBlock(v, fn); }); }
@@ -107,9 +114,9 @@ let year = new Map(), months = [];
 export const yearOf = plu => year.get(plu);
 export const salesMonths = () => months;
 // The products list with the sales $ of 12 months.
-export const yearRows = () => (year.size ? feed.items.map(r => [...r.slice(0, 5), year.get(r[0])[5]]) : salesRows());
+export const yearRows = () => (year.size ? feed.items.map(r => [...r.slice(0, 5), (year.get(r[0]) || r)[5]]) : salesRows());
 function loadGoods() {
-  Promise.all([loadItems(), loadSales().catch(() => null)]).then(([d, y]) => { if (y) { months = y.months; year = new Map(y.rows.map(r => [r[0], r])); } if (d) { feed = d; addGoods(d.items); applyToProducts(P); } goodsState = d ? 'ready' : 'none'; })
+  Promise.all([loadItems(), loadSales().catch(() => null)]).then(([d, y]) => { if (y) { months = y.months; year = new Map(y.rows.map(r => [r[0], r])); } if (d) useList(d); goodsState = d ? 'ready' : 'none'; })
     .catch(e => { console.error(e); goodsState = 'error'; }).then(goodsDone);
 }
 

@@ -25,7 +25,7 @@ export function advisor(rows, weeks) {
   const shelf = new Map(); // "store|sub" and "store|category" -> sales $ of each item sold there
   const groups = r => [r[CAT] + '|' + r[SUB], r[CAT]];
   rows.forEach(r => r[UNITS].forEach((u, i) => {
-    if (u > 0) groups(r).forEach(g => { const k = i + '|' + g; if (!shelf.has(k)) shelf.set(k, []); shelf.get(k).push(r[SALES][i]); });
+    if (u >= 1) groups(r).forEach(g => { const k = i + '|' + g; if (!shelf.has(k)) shelf.set(k, []); shelf.get(k).push(r[SALES][i]); });
   }));
   const total = {};
   shelf.forEach((l, k) => { l.sort((a, b) => a - b); total[k] = l.reduce((a, b) => a + b, 0); });
@@ -45,6 +45,7 @@ export function advisor(rows, weeks) {
     const out = (say, why) => ({ say, why, units: sell, money });
     const pace = `sells ${rate(each)} a week ${has.length === 1 ? 'in the 1 store that has it' : `on average in the ${has.length} stores that have it`}`;
     if (SEASONAL.test(r[1])) return out(NO, 'Seasonal, look at it again next season');
+    if (units < 1) return out(MAYBE, 'New item, no sales yet');
     if (!r[RECENT]) return out(NO, 'No sales in any store lately');
     if (!here) return out(NO, `This store sells no ${r[SUB]}`);
     const near = shelf.get(i + '|' + sub), peers = near.length >= FEW ? near : shelf.get(i + '|' + cat);

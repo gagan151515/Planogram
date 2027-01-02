@@ -49,6 +49,8 @@ language sql immutable set search_path = '' as $$
     when id = 'feed:endcap' then least(private.level(a, 'endcap'), 1)
     -- sales: Products, Sales reports, and whoever edits planograms (Auto-fill and Suggestions need them)
     when id in ('feed:sales', 'feed:items') then case when private.level(a, 'items') > 0 or private.level(a, 'reports') > 0 or private.level(a, 'plans') = 3 then 1 else 0 end
+    -- items added, removed or given a photo on the Products page
+    when id like 'feed:item:%' then case when private.level(a, 'items') = 3 then 3 when private.level(a, 'items') > 0 or private.level(a, 'reports') > 0 or private.level(a, 'plans') = 3 then 1 else 0 end
     when id like 'outbox:%' then greatest(private.level(a, 'endcap'), case when private.level(a, 'plans') = 3 then 3 else 0 end)
     else 0 end;
 $$;

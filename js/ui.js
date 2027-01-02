@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { esc, $$, dialog } from './util.js';
+import { remote, userEmail } from './storage.js';
 import { P, itemW, itemH } from './data.js';
 import { photoOf } from './photos.js';
 
@@ -8,7 +9,8 @@ export function topbar(crumbs, actions = '') {
   const c = crumbs.map(([l, h], i) => i === crumbs.length - 1 ? `<em>${esc(l)}</em>` : `<a href="${h}" data-nav="${h}">${esc(l)}</a><span class="sep">/</span>`).join(' ');
   // Back: one page up (js/app.js)
   const back = crumbs.length > 1 ? `<button class="backbtn" data-back="${crumbs[crumbs.length - 2][1] || '#/'}" title="Back to the previous page" aria-label="Back">${icon('arrow-left')} Back</button>` : '';
-  return `<div class="top"><div class="topl">${back}${crumbs.length ? `<div class="crumb"><a class="logo" href="#/" data-nav="#/" aria-label="Home"><img src="img/lfm-logo.png" alt="Langley Farm Market"></a>${c}</div>` : ''}</div><div class="actions">${actions}</div></div>`;
+  const out = remote && userEmail() ? `<button class="pill so" data-signout title="Sign out ${esc(userEmail())}" aria-label="Sign out">${icon('log-out')}</button>` : '';
+  return `<div class="top"><div class="topl">${back}${crumbs.length ? `<div class="crumb"><a class="logo" href="#/" data-nav="#/" aria-label="Home"><img src="img/lfm-logo.png" alt="Langley Farm Market"></a>${c}</div>` : ''}</div><div class="actions">${actions}${out}</div></div>`;
 }
 
 // Small read-only endcap picture (home card).
@@ -29,6 +31,7 @@ export function endcapMini(ec, W = 280, H = 210) {
 
 export function bindNav(node, nav) {
   node.querySelectorAll('[data-nav]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); nav(a.dataset.nav, { kind: a.dataset.kind || '' }); }));
+  node.querySelectorAll('[data-signout]').forEach(b => b.addEventListener('click', () => dispatchEvent(new Event('app-signout'))));
   node.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => dispatchEvent(new CustomEvent('app-back', { detail: b.dataset.back }))));
 }
 

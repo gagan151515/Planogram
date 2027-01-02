@@ -29,14 +29,14 @@ function world() {
   };
   return { staff, logins, go: (as, body) => work(env, ask, as, body) };
 }
-const person = { act: 'add', email: ' New@X.co ', name: 'New', password: 'long-enough', access: { plans: 9, items: 3, owner: 1 }, stores: ['s1', 'x'] };
+const person = { act: 'add', email: ' New@X.co ', name: 'New', password: 'long-enough', access: { plans: 9, items: 9, owner: 1 }, stores: ['s1', 'x'] };
 
 test('only the owner, and who has the Users page, makes logins', async () => {
   for (const as of ['', 'nobody@x.co', 'ann@x.co']) { const w = world(); await assert.rejects(w.go(as, person)); assert.equal(w.staff.length, 3); }
   for (const as of ['boss@x.co', 'help@x.co']) {
     const w = world(); await w.go(as, person);
     const p = w.staff.at(-1);
-    assert.deepEqual([p.email, p.owner, p.access.plans, p.access.items, p.access.reports, p.stores], ['new@x.co', undefined, 3, 1, 0, ['s1']]);
+    assert.deepEqual([p.email, p.owner, p.access.plans, p.access.items, p.access.reports, p.stores], ['new@x.co', undefined, 3, 3, 0, ['s1']]);
     assert.equal(w.logins.at(-1).password, 'long-enough');
   }
 });
