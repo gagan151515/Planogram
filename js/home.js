@@ -46,7 +46,7 @@ export async function leaveSite() {
 
 export function homeScreen(node, route = {}) {
   node.classList.add('home', 'front');
-  node.innerHTML = topbar([['Home page']], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
+  node.innerHTML = topbar([], `<button class="pill" data-refresh title="Refresh: get the newest version of the website" aria-label="Refresh the website">${icon('refresh-cw')}</button>${remote ? `<button class="pill" data-signout title="Sign out">${esc(userEmail())} · Sign out</button>` : ''}`);
   const search = homeSearch(node);
   bindNav(node, nav);
   if (route.photos) addPhotos(route.photos);
