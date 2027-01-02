@@ -1,15 +1,16 @@
 import { icon } from './icons.js';
 // Future ideas: things we agreed to bring in later, so they aren't forgotten.
-// Each idea can have a "remind me" date; when it comes, the idea moves to "Due now"
+// Each idea can have a "remind me" date; when it comes, the card turns red
 // and the home page shows a badge. Saved with the rest of the planogram data (shared).
 import { state, persist } from './data.js';
 import { esc, $, $$, toast, dialog, localDay } from './util.js';
 import { loadPics, picUrl, ownCode } from './sitepics.js';
 import { topbar, bindNav, askSave } from './ui.js';
 import { nav } from './app.js';
+import { COLS, colOf, place } from './board.js';
 
 const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return localDay(d); };
-const fmtDay = day => { const d = new Date(day + 'T12:00'); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
+const fmtDay = day => { const d = new Date(day + 'T12:00'); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(day.slice(0, 4) === localDay().slice(0, 4) ? {} : { year: 'numeric' }) }); };
 
 // Ideas Gagan already said to bring later (Dec 2026). No private details here: the code is public.
 const START = [
@@ -78,64 +79,111 @@ async function showPics(box, code) {
   } catch (e) { box.innerHTML = '<span class="mut">The pictures could not be loaded. Reload the page to try again.</span>'; }
 }
 
+const left = x => Math.round((new Date(x.remind + 'T12:00') - new Date(localDay() + 'T12:00')) / 864e5);
+const soon = x => !x.done && !!x.remind && left(x) <= 7;
+function when(x) {
+  if (x.done) return `${icon('check')} ${x.doneOn ? fmtDay(x.doneOn) : 'Done'}`;
+  if (!x.remind) return '';
+  const n = left(x);
+  return n <= 0 ? 'Due now' : n <= 7 ? `Due in ${n} day${n > 1 ? 's' : ''}, ${fmtDay(x.remind)}` : fmtDay(x.remind);
+}
+
+// A board with four columns. Drag a card to another column or to another place, or open it and pick the column there.
 export function ideasScreen(node, route = {}) {
   node.innerHTML = topbar([['Home page', '#/'], ['Future ideas']], '') + `
-  <div class="card ideas">
-    <div class="id-head"><div><h2>Future ideas</h2><div class="mut">Things we agreed to bring in later. Set a date and it comes back to remind you.</div></div></div>
-    <form class="id-add"><label class="t">New idea<input class="field" data-t autocomplete="off" maxlength="200"></label><label>Remind me on<input class="field" type="date" data-d></label><button class="pill ac">${icon('plus')} Add</button></form>
-    <div class="id-list"></div>
+  <div class="ib">
+    <div class="ib-h"><h1>What comes next</h1>
+      <form class="ib-add">${icon('flask-conical')}<input data-t autocomplete="off" maxlength="200" placeholder="Write a new idea" aria-label="New idea"><label>Remind me on <input type="date" data-d></label><button class="pill ac">Add</button></form></div>
+    <div class="ib-b">${COLS.map(([k, name]) => `<section class="ib-col ${k}" data-col="${k}" aria-label="${name}"><h2><i></i>${name}<small></small></h2><div class="ib-l"></div></section>`).join('')}</div>
   </div>`;
   bindNav(node, nav);
   $('[data-d]', node).value = inDays(30);
   const save = () => { persist(); };
+  const find = id => ideas().find(x => x.id === id);
+  const face = x => `<b>${esc(x.title)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}${when(x) ? `<small>${when(x)}</small>` : ''}`;
   const draw = () => {
     const L = ideas(), t = localDay();
-    const due = L.filter(x => !x.done && x.remind && x.remind <= t);
-    const later = L.filter(x => !x.done && !(x.remind && x.remind <= t)).sort((a, b) => (a.remind || '9').localeCompare(b.remind || '9'));
-    const done = L.filter(x => x.done);
-    const row = x => `<div class="id-row${x.done ? ' done' : ''}" data-id="${esc(x.id)}">
-      <label class="id-ck" title="${x.done ? 'Not done yet' : 'Mark as brought in'}"><input type="checkbox" data-done ${x.done ? 'checked' : ''}></label>
-      <div class="id-tx"><b contenteditable="true" spellcheck="false" data-ed="title">${esc(x.title)}</b><div class="mut" contenteditable="true" spellcheck="false" data-ed="note" data-ph="Add a note">${esc(x.note || '')}</div>${x.pics ? '<div class="id-pics"></div>' : x.id === 'i18' ? MEASURE : ''}</div>
-      ${x.done ? '' : `<label class="id-rm" title="Remind me on">${icon('history')}<input type="date" data-rem aria-label="Remind me on" value="${esc(x.remind || '')}"></label>`}
-      <button class="hx" data-del title="Delete" aria-label="Delete ${esc(x.title)}">${icon('x')}</button></div>`;
-    const group = (h, xs, cls = '') => xs.length ? `<div class="id-g ${cls}"><div class="id-gh">${h}<span class="tag">${xs.length}</span></div>${xs.map(row).join('')}</div>` : '';
-    $('.id-list', node).innerHTML = group(`${icon('history')} Due now`, due, 'due') + group('Later', later) + group('Brought in', done, 'dn') || '<div class="mut">No ideas yet. Type one above and pick a date. On that day it shows as due on the home page.</div>';
-    $$('.id-row', node).forEach(r => {
-      const x = L.find(i => i.id === r.dataset.id);
-      if (x.pics) showPics($('.id-pics', r), x.pics);
-      $('[data-done]', r).addEventListener('change', e => { x.done = e.target.checked; save(); draw(); });
-      const rem = $('[data-rem]', r); if (rem) rem.addEventListener('change', () => { x.remind = rem.value; save(); draw(); });
-      $('[data-del]', r).addEventListener('click', () => { L.splice(L.indexOf(x), 1); save(); draw(); toast('Idea deleted'); });
-      $$('[data-ed]', r).forEach(ed => {
-        ed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ed.blur(); } });
-        ed.addEventListener('blur', () => { const v = ed.textContent.trim(); if (ed.dataset.ed === 'title' && !v) { ed.textContent = x.title; return; } if (v !== (x[ed.dataset.ed] || '')) { x[ed.dataset.ed] = v; save(); } });
-      });
+    $$('.ib-col', node).forEach(c => { // the cards are not <button>s: Firefox can't drag those
+      const xs = L.filter(x => colOf(x, t) === c.dataset.col);
+      $('small', c).textContent = xs.length;
+      $('.ib-l', c).innerHTML = xs.map(x => `<div class="ib-c${soon(x) ? ' hot' : ''}" role="button" tabindex="0" draggable="true" data-id="${esc(x.id)}">${face(x)}</div>`).join('');
     });
   };
+
+  // While a card is dragged it already sits where it would land.
+  const board = $('.ib-b', node);
+  let drag = null;
+  board.addEventListener('dragstart', e => {
+    drag = e.target.closest('.ib-c');
+    if (!drag) return;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', drag.dataset.id);
+    requestAnimationFrame(() => drag && drag.classList.add('drag')); // after the browser took its picture of the card
+  });
+  board.addEventListener('dragover', e => {
+    const col = e.target.closest('.ib-col');
+    if (!drag || !col) return;
+    e.preventDefault();
+    const below = $$('.ib-c', col).find(c => c !== drag && e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2) || null, list = $('.ib-l', col);
+    if (drag.parentNode !== list || (drag.nextElementSibling !== below)) list.insertBefore(drag, below);
+    $$('.ib-col', board).forEach(c => c.classList.toggle('on', c === col));
+  });
+  board.addEventListener('drop', e => {
+    const col = e.target.closest('.ib-col');
+    if (!drag || !col) return;
+    e.preventDefault();
+    const x = find(drag.dataset.id), next = drag.nextElementSibling;
+    if (x) { place(ideas(), x, col.dataset.col, next && find(next.dataset.id), localDay()); save(); }
+  });
+  board.addEventListener('dragend', () => { drag = null; $$('.ib-col', board).forEach(c => c.classList.remove('on')); draw(); });
+
+  const open = x => dialog(`<div class="lay-h"><h2>Idea</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div>
+    <label class="t">Name<input class="field" data-ed="title" maxlength="200" value="${esc(x.title)}"></label>
+    <label class="t">Note<textarea class="field" data-ed="note" rows="6">${esc(x.note || '')}</textarea></label>
+    <div class="ib-two"><label class="t">Column<select class="field" data-to>${COLS.map(([k, name]) => `<option value="${k}"${colOf(x, localDay()) === k ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
+    <label class="t">Remind me on<input class="field" type="date" data-rem value="${esc(x.remind || '')}"></label></div>
+    ${x.pics ? '<div class="id-pics"></div>' : x.id === 'i18' ? MEASURE : ''}
+    <div class="ib-ft"><button class="pill danger" data-del>${icon('trash-2')} Delete</button><button class="pill ac" data-x>Done</button></div>`, (d, close) => {
+    d.classList.add('ib-dlg');
+    if (x.pics) showPics($('.id-pics', d), x.pics);
+    $$('[data-x]', d).forEach(b => b.addEventListener('click', close));
+    $$('[data-ed]', d).forEach(ed => ed.addEventListener('input', () => {
+      const v = ed.value.trim(), card = $(`[data-id="${CSS.escape(x.id)}"]`, node);
+      if (!v && ed.dataset.ed === 'title') return; // an idea keeps its last name
+      x[ed.dataset.ed] = v; save();
+      if (card) card.innerHTML = face(x);
+    }));
+    $('[data-to]', d).addEventListener('change', e => { place(ideas(), x, e.target.value, undefined, localDay()); save(); draw(); });
+    $('[data-rem]', d).addEventListener('change', e => { x.remind = e.target.value; save(); draw(); $('[data-to]', d).value = colOf(x, localDay()); });
+    $('[data-del]', d).addEventListener('click', () => { const L = ideas(); L.splice(L.indexOf(x), 1); save(); draw(); close(); toast('Idea deleted'); });
+  });
+  board.addEventListener('click', e => { const c = e.target.closest('.ib-c'), x = c && find(c.dataset.id); if (x) open(x); });
+  board.addEventListener('keydown', e => { if (e.target.matches('.ib-c') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
+
   const add = () => {
     const t = $('[data-t]', node).value.trim(); if (!t) return;
-    ideas().unshift({ id: 'i' + Date.now(), title: t, note: '', remind: $('[data-d]', node).value || '', done: false, added: localDay() });
+    const x = { id: 'i' + Date.now(), title: t, note: '', remind: $('[data-d]', node).value || '', done: false, added: localDay() };
+    ideas().unshift(x);
     $('[data-t]', node).value = ''; save(); draw();
+    toast(`Added to ${COLS.find(c => c[0] === colOf(x, localDay()))[1]} ✓`);
   };
-  $('.id-add', node).addEventListener('submit', e => { e.preventDefault(); add(); });
+  $('.ib-add', node).addEventListener('submit', e => { e.preventDefault(); add(); });
   draw();
   if (route.pics) loadPics(route.pics).then(([{ idea }]) => {
-    const x = ideas().find(i => i.id === idea);
+    const x = find(idea);
     if (!x) { toast('The idea these pictures belong to was deleted', 'ac'); return; }
     if (x.pics !== route.pics) { x.pics = route.pics; save(); draw(); }
-    $(`[data-id="${idea}"]`, node).scrollIntoView({ block: 'center' });
+    open(x);
     toast('The pictures are in');
   }).catch(() => toast('That link does not hold pictures', 'ac'));
   else for (const [set, id] of [['ideas1', 'i13'], ['ideas2', 'i17'], ['ideas3', 'i14'], ['ideas4', 'i15'], ['ideas5', 'i19'], ['ideas6', 'i20'], ['ideas7', 'i22']]) {
-    const x = ideas().find(i => i.id === id);
-    if (x && !x.pics) ownCode(set).then(code => { if (code) { x.pics = code; save(); draw(); } });
+    const x = find(id);
+    if (x && !x.pics) ownCode(set).then(code => { if (code) { x.pics = code; save(); } });
   }
-  const typing = () => { const a = document.activeElement, x = a.dataset.ed && ideas().find(i => i.id === a.closest('.id-row').dataset.id); return !!x && a.textContent.trim() !== (x[a.dataset.ed] || ''); };
   const fresh = () => !!$('[data-t]', node).value.trim();
   return {
-    dirty: () => fresh() || typing(),
+    dirty: fresh,
     guard(go) {
-      if (typing()) document.activeElement.blur(); // saves it
       if (!fresh()) return true;
       askSave('your new idea', add, () => { $('[data-t]', node).value = ''; }, go);
       return false;
