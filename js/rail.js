@@ -23,7 +23,6 @@ export function addRail(nav, { pages, email, signOut }) {
   };
   rail = el(`<nav class="rail" aria-label="Main menu"><i class="rail-hi"></i>
     <div class="rail-h"><span><img src="img/lfm-logo.png" alt=""></span><b class="rail-n">Langley Farm Market</b><button class="rail-t" aria-expanded="false" aria-label="Open the menu">${icon('chevron-down')}</button></div>
-    <a class="rail-r find" href="#/" data-find aria-label="Search"><span class="rail-i">${icon('search')}</span><span class="rail-n">Search</span><span class="rail-tip" aria-hidden="true">Search</span></a>
     <h2>Menu</h2>${LINKS.filter(l => !l[4]).map(row).join('')}<hr><h2>Sections</h2>${LINKS.filter(l => l[4]).map(row).join('')}
     ${email ? `<div class="rail-u"><i title="${esc(email)}">${esc(email[0].toUpperCase())}</i><span class="rail-n">${esc(email)}</span><button title="Sign out" aria-label="Sign out">${icon('log-out')}</button></div>` : ''}</nav>`);
   const toggle = $('.rail-t', rail), hi = $('.rail-hi', rail);
@@ -38,7 +37,6 @@ export function addRail(nav, { pages, email, signOut }) {
     const p = pages[a.dataset.sub];
     if (p && p[3]) p[3]();
     nav(a.getAttribute('href'));
-    if ('find' in a.dataset) { const i = $('.screen:last-child .hs input'); i && i.focus(); }
   });
   // The highlight follows the mouse and the keyboard, and the side list stays inside the window.
   const over = e => {
