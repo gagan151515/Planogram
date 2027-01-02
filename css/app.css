@@ -34,7 +34,7 @@ input,select{font:inherit;color:inherit}
 .rail-h{position:relative;display:flex;align-items:center;height:44px;margin-bottom:6px}.rail-h>span{width:42px;height:42px;flex:none;border-radius:14px;background:#fffdf8;display:grid;place-items:center}.rail-h img{width:32px}.rail-h b{margin-left:11px;font:400 16.5px/1.3 Gloock,Georgia,serif}
 .rail-t{position:absolute;right:-18px;top:10px;width:24px;height:24px;border-radius:50%;background:#fff;color:#5a1a1a;display:grid;place-items:center;box-shadow:0 2px 7px rgba(40,10,5,.35);z-index:2}.rail-t::after{content:"";position:absolute;inset:-6px}.rail-t .ic{width:14px;height:14px;stroke-width:2.6;rotate:-90deg;transition:rotate .3s}.rail.open .rail-t{right:4px}.rail.open .rail-t .ic{rotate:90deg}
 .rail-r{position:relative;z-index:1;display:flex;align-items:center;height:var(--r);border-radius:21px;color:#fff;font-size:15px;text-decoration:none}
-.rail-i{width:42px;height:var(--r);flex:none;display:grid;place-items:center}.rail-i .ic{width:20px;height:20px}.rail-i .ic-apple-tag{width:22px;height:22px;stroke-width:1.6}.ic-endcaps .sg,.ic-planogram .sg{fill:var(--acc)}.rail .sg{fill:#fff}
+.rail-i{width:42px;height:var(--r);flex:none;display:grid;place-items:center}.rail-i .ic{width:20px;height:20px}.rail-i .ic-apple-tag{width:22px;height:22px;stroke-width:1.6}
 .rail-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:0;transition:opacity .2s}.rail.open .rail-n{opacity:1;transition-delay:.1s}
 .rail:not(.open) .rail-u button{display:none}
 .rail-due{margin-right:12px;padding:1px 8px;border-radius:99px;background:#c8321c;font-size:12px;font-weight:600;white-space:nowrap}.rail:not(.open) .rail-due{position:absolute;left:26px;top:8px;width:8px;height:8px;margin:0;padding:0;background:#ff6a4d;font-size:0}
@@ -103,7 +103,7 @@ h1{font-size:46px;font-weight:600;letter-spacing:-1.5px;line-height:1.05}
 .sp-a{position:absolute;top:calc(24px + var(--i)*var(--ag));width:372px;height:calc(var(--ag)*.85);font:400 27px/1 Gloock;text-decoration:none;outline:0;filter:drop-shadow(0 6px 6px rgba(42,31,28,.25));transition:transform .2s var(--out)}
 .sp-a.r{left:calc(50% - 31px);rotate:-1deg}.sp-a.l{right:calc(50% - 31px);rotate:1deg}.sp-a:nth-of-type(3n){rotate:.7deg}
 .sp-a span{display:flex;align-items:center;gap:14px;height:100%;transition:background .15s}.sp-a .ic{width:27px;height:27px}
-.sp-a.r span{padding-left:60px;background:var(--acc);color:#fff;clip-path:polygon(0 0,91% 0,100% 50%,91% 100%,0 100%)}.sp-a.r .sg{fill:#fff}
+.sp-a.r span{padding-left:60px;background:var(--acc);color:#fff;clip-path:polygon(0 0,91% 0,100% 50%,91% 100%,0 100%)}
 .sp-a.l span{flex-direction:row-reverse;padding-right:60px;background:#faf5ea;color:var(--acc-deep);clip-path:polygon(9% 0,100% 0,100% 100%,9% 100%,0 50%)}
 .sp-a.r:is(:hover,:focus-visible){transform:translateX(10px)}.sp-a.l:is(:hover,:focus-visible){transform:translateX(-10px)}.sp-a.r:is(:hover,:focus-visible) span{background:var(--acc-deep)}.sp-a.l:is(:hover,:focus-visible) span{background:#fff}.sp-a:focus-visible span{text-decoration:underline;text-underline-offset:6px}
 /* all stores fit on one screen: the floor plans take the height that is left. Only a very low window scrolls */

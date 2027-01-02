@@ -5,11 +5,11 @@ import { $, $$, el, esc } from './util.js';
 // [address, icon, name, page names of js/app.js]
 export const LINKS = [
   ['#/', 'store', 'Home page', ['home']],
-  ['#/plans', 'planogram', 'Planogram', ['plans', 'map', 'layout', 'aisle', 'end', 'island', 'cooler', 'multideck', 'sales', 'copy']],
-  ['#/endcap', 'endcaps', 'Endcaps', ['endcap', 'history']],
+  ['#/plans', 'layout-grid', 'Planogram', ['plans', 'map', 'layout', 'aisle', 'end', 'island', 'cooler', 'multideck', 'sales', 'copy']],
+  ['#/endcap', 'badge-percent', 'Endcaps', ['endcap', 'history']],
   ['#/prices', 'apple-tag', 'Produce Live Price', ['prices']],
-  ['#/items', 'shopping-bag', 'Products', ['items', 'fix', 'advice', 'top']],
-  ['#/reports', 'chart-column', 'Sales reports', ['reports']],
+  ['#/items', 'shopping-basket', 'Products', ['items', 'fix', 'advice', 'top']],
+  ['#/reports', 'trending-up', 'Sales reports', ['reports']],
   ['#/ideas', 'flask-conical', 'Future ideas', ['ideas']],
 ];
 let rail = null;
