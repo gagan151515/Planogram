@@ -87,7 +87,7 @@ export function picsStrip(node, code, all, planNow, onShow) {
     $('[data-close]', node).addEventListener('click', hide);
     $('[data-big]', node).addEventListener('click', () => {
       const src = $('img', node).src;
-      if (src) dialog(`<div class="lay-h"><h2>${esc(q.title)}</h2><button class="pill flat sm" data-x aria-label="Close">${icon('x')}</button></div><img class="lay-pic-big" src="${src}" alt="${esc(q.title)}">`, (d, close) => { d.classList.add('lay-pic-dlg'); $('[data-x]', d).addEventListener('click', close); });
+      if (src) dialog(`<div class="lay-h"><h2>${esc(q.title)}</h2></div><img class="lay-pic-big" src="${src}" alt="${esc(q.title)}">`, d => { d.classList.add('lay-pic-dlg'); });
     });
     image(); onShow();
   }

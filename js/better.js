@@ -232,9 +232,9 @@ export function betterPanel(node, { ed, cfg, eye, where, title }) {
       <div class="bt-how" hidden><b>How this is worked out</b><p><b>Lost</b> is what the items you took off sell a week in an average store. <b>Gained</b> is the same for the items you put on. Both use every store that sold the item.</p><p>It is an estimate. Some shoppers of an item you take off will buy one next to it, and a new item takes some sales from the items around it, so the real change is usually smaller. Facings and moving items to eye level are not counted.</p></div>
       <div class="bt-tiles"><div><b class="dn">${r.lost ? '−' : ''}${usd(r.lost)}</b><span>sales lost</span></div><div><b class="up">${r.gain ? '+' : ''}${usd(r.gain)}</b><span>sales gained</span></div><div class="net"><b>${net(r)}</b><span>difference a week, estimate</span></div></div>
       ${r.rows.length ? `<div class="mut">${news} new listing${news === 1 ? '' : 's'} for this store · ${gone} listed item${gone === 1 ? '' : 's'} taken off</div><div class="bt-tab"><table><thead><tr><th>Taken off</th><th class="num">Lost</th><th>Put on</th><th class="num">Gained</th><th class="num">Difference</th></tr></thead><tbody>${r.rows.map(x => `<tr>${cell(x.out, x.lost, '−')}${cell(x.in, x.gain, '+')}<td class="num">${net(x)}</td></tr>`).join('')}</tbody></table></div>` : '<p style="margin:18px 0">No items were exchanged, added or taken off yet.</p>'}
-      <div class="foot"><button class="pill flat" data-zero ${r.rows.length ? '' : 'disabled'}>Start counting from here</button><button class="pill ac" data-ok>Close</button></div>`, (d, shut) => {
+      <div class="foot"><button class="pill flat" data-zero ${r.rows.length ? '' : 'disabled'}>Start counting from here</button></div>`, (d, shut) => {
       d.classList.add('bt-dlg'); bindHelp(d);
-      $('[data-ok]', d).addEventListener('click', shut); $('[data-zero]', d).addEventListener('click', () => { starts.delete(key); c.start(); draw(); shut(); });
+      $('[data-zero]', d).addEventListener('click', () => { starts.delete(key); c.start(); draw(); shut(); });
     });
   }
   $('[data-better]', node).addEventListener('click', () => setOn(!on));

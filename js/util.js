@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -127,7 +128,7 @@ export function makeGhost(src, color, label) {
 }
 
 export function dialog(html, onMount) {
-  const ov = el(`<div class="ov"><div class="dlg card" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`);
+  const ov = el(`<div class="ov"><div class="dlg card" role="dialog" aria-modal="true" tabindex="-1"><button class="dlg-x" aria-label="Close" title="Close">${icon('x')}</button>${html}</div></div>`);
   document.body.appendChild(ov);
   const from = document.activeElement, app = $('#app');
   app.inert = true; // the keyboard stays in the dialog
@@ -135,6 +136,7 @@ export function dialog(html, onMount) {
   const key = e => { if (e.key === 'Escape') close(); };
   addEventListener('keydown', key);
   ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
+  $('.dlg-x', ov).addEventListener('click', close);
   onMount && onMount(ov.firstElementChild, close);
   if (ov.isConnected && !ov.contains(document.activeElement)) ov.firstElementChild.focus();
   return close;

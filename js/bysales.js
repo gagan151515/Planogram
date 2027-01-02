@@ -106,9 +106,7 @@ export function salesScreen(node, route) {
   const again = sel => { const b = $(sel, node); if (b) b.focus({ preventScroll: true }); };
   function choose(i) {
     const now = plan.tiles[i];
-    dialog(`<h2>What goes on this shelf?</h2><div class="mut">${esc(plan.slots[i].u.title)}, section ${esc(plan.slots[i].s.name)}</div><div class="sbs-ch">${[...cats, { key: '', name: 'Empty' }].map(c => `<button class="cel${c.key ? '' : ' none'}${c.key === now ? ' now' : ''}" data-k="${esc(c.key)}" aria-pressed="${c.key === now}" style="${c.key ? `background:${look[c.key][0]};color:${look[c.key][1]}` : ''}">${esc(c.name)}</button>`).join('')}</div>
-      <div class="foot"><span></span><button class="pill flat" data-x>Cancel</button></div>`, (d, close) => {
-      $('[data-x]', d).addEventListener('click', close);
+    dialog(`<h2>What goes on this shelf?</h2><div class="mut">${esc(plan.slots[i].u.title)}, section ${esc(plan.slots[i].s.name)}</div><div class="sbs-ch">${[...cats, { key: '', name: 'Empty' }].map(c => `<button class="cel${c.key ? '' : ' none'}${c.key === now ? ' now' : ''}" data-k="${esc(c.key)}" aria-pressed="${c.key === now}" style="${c.key ? `background:${look[c.key][0]};color:${look[c.key][1]}` : ''}">${esc(c.name)}</button>`).join('')}</div>`, (d, close) => {
       $$('[data-k]', d).forEach(b => b.addEventListener('click', () => { close(); if (b.dataset.k !== now) setTiles(plan.tiles.map((k, j) => (j === i ? b.dataset.k : k))); again(`[data-t="${i}"]`); }));
       $('.now', d).focus();
     });

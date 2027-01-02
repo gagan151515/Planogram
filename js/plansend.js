@@ -40,7 +40,7 @@ export async function sendPlanDialog({ st, title, secs, secsEl, flow, scope, nam
       <div class="pd-list">${off.map((g, i) => `<details><summary><input type="checkbox" data-cat="${i}" aria-label="All of ${esc(g.cat)}"><span><b>${esc(g.cat)}</b><i class="mut">${g.on} of ${g.all} have a place${g.ok ? '' : '. Not ticked: the rest may be planned on another shelf'}</i></span><em data-catn="${i}"></em></summary>
         ${g.items.map(p => `<label><input type="checkbox" data-off="${esc(p.id)}"><span>${esc(p.name)}<i class="mut">${(p.units[store] / salesWeeks()).toFixed(1)} sold a week</i></span></label>`).join('')}</details>`).join('')}</div>
     </div><iframe class="ps-pdf" aria-label="The PDF the store will get"></iframe></div>
-    <div class="foot"><span class="mut" style="font-size:13px" data-note></span><span class="row"><button class="pill flat" data-x>${icon('x')} Cancel</button><button class="pill ac" data-ok disabled>${icon('send')} Send</button></span></div>`, (d, close) => {
+    <div class="foot"><span class="mut" style="font-size:13px" data-note></span><span class="row"><button class="pill flat" data-x>Cancel</button><button class="pill ac" data-ok disabled>${icon('send')} Send</button></span></div>`, (d, close) => {
     d.classList.add('ps-dlg');
     const ok = $('[data-ok]', d), note = $('[data-note]', d), frame = $('.ps-pdf', d), date = localDay();
     const NOTE = remote ? 'The store gets this PDF and the picture on its first page.' : 'Emails need the shared database. This copy only works in this browser.';

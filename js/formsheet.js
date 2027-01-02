@@ -1,5 +1,5 @@
-// The Weekly Specials Form: reading its End Cap rows, with Google sign-in (js/google.js), through the private
-// Google script (apps-script/EndcapFeed.gs), or from rows copied out of the sheet and pasted. The sheet stays restricted.
+// The Weekly Specials Form: its End Cap rows, sent by the Google script (apps-script/EndcapPush.gs) or copied out of
+// the sheet and pasted. The sheet stays restricted.
 
 import { syncItem } from './products.js';
 import { localDay } from './util.js';
@@ -27,32 +27,15 @@ export function rowsFromPaste(table) {
   })).filter(r => isEndcap(r.ad) && (r.desc || r.plu));
 }
 
-// Private Google script. Returns { rows: [{ theme, sub, start, end, plu, brand, desc, size, ad, img, lbDesc, lbSize }] }
-// Where the rows come from: the Google script that sends them to the site's database about a minute after the form changes
-// (no settings needed), Google sign-in, or a Google script web app (address and key).
+// { theme, sub, start, end, plu, brand, desc, size, ad, img, … } per row, as the Google script (apps-script/EndcapPush.gs)
+// sent them to the site's database, about a minute after the form changes.
 export let feedInfo = null; // { at } of the last rows the Google script sent
-export async function fetchFeed(api) {
-  if (!api) {
-    const { getFeedDoc } = await import('./storage.js');
-    const doc = await getFeedDoc();
-    if (!doc) throw new Error('the sheet is not connected yet');
-    feedInfo = { at: doc.at || doc.saved };
-    return (doc.rows || []).filter(r => isEndcap(r.ad));
-  }
-  if (api.mode === 'google') { const { googleFeed } = await import('./google.js'); return (await googleFeed()).filter(r => isEndcap(r.ad)); }
-  if (!api || !api.url) throw new Error('the sheet is not connected yet');
-  const u = new URL(api.url);
-  u.searchParams.set('key', api.key || '');
-  u.searchParams.set('action', 'endcap');
-  let r;
-  try { r = await fetch(u, { redirect: 'follow' }); }
-  catch (e) { throw new Error('Google asked for a sign-in, so the site could not read it. In the script: Deploy → Manage deployments → edit → "Who has access" must be "Anyone" (not "Anyone within sft26.com"), then Deploy'); }
-  if (!r.ok) throw new Error('the Google script answered ' + r.status);
-  const t = await r.text();
-  let j;
-  try { j = JSON.parse(t); } catch (e) { throw new Error('the Google script did not answer with data. Check it is deployed for "Anyone"'); }
-  if (j.error) throw new Error(j.error);
-  return j.rows.filter(r => isEndcap(r.ad));
+export async function fetchFeed() {
+  const { getFeedDoc } = await import('./storage.js');
+  const doc = await getFeedDoc();
+  if (!doc) throw new Error('the sheet is not connected yet');
+  feedInfo = { at: doc.at || doc.saved };
+  return (doc.rows || []).filter(r => isEndcap(r.ad));
 }
 
 // One theme = one endcap pair. Grouped by Main Theme; the promo dates come from its rows.

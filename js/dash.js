@@ -112,11 +112,11 @@ export function itemPanel(sales, plu, names, { stores, n, who }, say) {
   const r = sales.rows.find(x => x[0] === plu), x = r && figuresOf({ months: sales.months, rows: [r] }, stores, n)[0];
   if (!x) return false;
   const w = weeksIn(sales.months, n), each = names.map((_, s) => sum(r[4][s].slice(-n)) / w), top = Math.max(...each, .1), L = x.u.length, high = Math.max(...x.u, 1), nm = i => monthName(sales.months[i], 'short');
-  dialog(`<button class="ds-x" data-x aria-label="Close">${icon('x')}</button><div class="rp-card"><img src="${esc(pictureOf(r.slice(0, 4)).src)}" alt=""><div><h2>${esc(r[1])}</h2><div class="mut">PLU ${esc(plu)} · ${esc(r[2])}${r[3] ? ' · ' + esc(r[3]) : ''}</div></div></div>
+  dialog(`<div class="rp-card"><img src="${esc(pictureOf(r.slice(0, 4)).src)}" alt=""><div><h2>${esc(r[1])}</h2><div class="mut">PLU ${esc(plu)} · ${esc(r[2])}${r[3] ? ' · ' + esc(r[3]) : ''}</div></div></div>
     ${say ? `<div class="rp-say"><em class="rp-t${say.tone}">${esc(say.do)}</em><p>${esc(say.why)}</p></div>` : ''}
     <div class="rp-tiles">${[['Sold a week', few(x.c / w)], ['Sales', usd(x.cm)], ['Change', diff(change(x.cm, x.pm))], ['Average price', x.c ? '$' + (x.cm / x.c).toFixed(2) : '–']].map(([t, v]) => `<div><span class="mut">${t}</span><b>${v}</b></div>`).join('')}</div>
     <h3>Units by month, ${esc(who)}</h3><div class="ds-um" role="img" aria-label="${x.u.map((v, i) => `${nm(i)} ${many(v)}`).join(', ')}">${x.u.map((v, i) => `<div class="${i >= L - n ? 'on' : ''}"><small>${v >= 1e4 ? Math.round(v / 1e3) + 'k' : many(v)}</small><i style="height:${v / high * 84}px"></i><b>${nm(i)}</b></div>`).join('')}</div>
     <h3>Sold a week in each store</h3>${names.map((s, i) => `<div class="rp-line"><span>${esc(s)}</span><div><i style="width:${each[i] / top * 100}%"></i></div><b>${each[i] ? few(each[i]) : 'none'}</b></div>`).join('')}`,
-  (d, close) => { d.classList.add('ds-panel'); d.parentElement.classList.add('ds-right'); $('[data-x]', d).addEventListener('click', close); });
+  d => { d.classList.add('ds-panel'); d.parentElement.classList.add('ds-right'); });
   return true;
 }

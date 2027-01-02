@@ -56,7 +56,7 @@ function pictureDialog(r, stores) {
       <div class="pd-how${p.est ? ' est' : ''}">${how}${p.f && p.f.source ? `. <a href="${esc(p.f.source[1])}" target="_blank" rel="noopener">${esc(p.f.source[0])}</a>` : ''}</div>
       <div class="pd-st">${stores.length ? `Carried in ${esc(stores.join(', '))}` : 'Not carried in any store'}</div>
       ${p.by ? `<div class="mut pd-by">Photo: <a href="${esc(p.by[1])}" target="_blank" rel="noopener">${esc(p.by[0])}</a></div>` : ''}
-    </div></div><div class="foot"><span></span><button class="pill ac" data-x>Close</button></div>`, (d, close) => { d.classList.add('wide-pd'); const x = $('[data-x]', d); x.addEventListener('click', close); x.focus(); });
+    </div></div>`, d => d.classList.add('wide-pd'));
 }
 // The pages of Products. The others: js/topsell.js, js/advice.js and js/fixlist.js.
 export const itemTabs = on => `<div class="seg-tg" role="group" aria-label="Products">${[['list', '#/items', 'All products'], ['top', '#/items/top', 'Top sellers'], ['advice', '#/items/advice', 'Sales advice'], ['fix', '#/items/fix', 'Needs fixing']].map(([k, to, l]) => `<button data-nav="${to}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
